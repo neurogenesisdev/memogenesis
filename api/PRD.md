@@ -118,12 +118,13 @@ interface TTSCacheEntry {
 |----------|--------|-------------|------|
 | `/auth/signup` | POST | Create account | None |
 | `/auth/login` | POST | Get session token | None |
-| `/auth/refresh` | POST | Refresh token | Required |
+| `/auth/refresh` | POST | Refresh token | None |
+| `/auth/me` | GET | Get authenticated user profile | Required |
 | `/cards/generate` | POST | Generate flashcards from content | Required |
 | `/cards/enhance` | POST | Enhance existing cards | Required |
 | `/assets/tts` | POST | Generate audio for text | Required |
 | `/assets/image` | POST | Search and return image | Required |
-| `/export/apkg` | POST | Generate .apkg file from cards | Required |
+| `/export/cards` | POST | Return card data as JSON for client-side .apkg generation | Required |
 | `/usage/current` | GET | Get current billing period usage | Required |
 | `/billing/portal` | GET | Stripe customer portal URL | Required |
 | `/health` | GET | Health check | None |
@@ -227,30 +228,35 @@ interface TTSCacheEntry {
 }
 ```
 
-**POST /export/apkg**
+**POST /export/cards**
+
+> **Note**: .apkg file generation is handled client-side. This endpoint returns structured JSON that clients use to build .apkg files locally. See [spike documentation](docs/spikes/apkg-generation.md) for rationale.
+
 ```typescript
 // Request
 {
   deck_name: string;
-  cards: Array<{
-    front: string;              // HTML allowed
-    back: string;
-    tags: string[];
-    notes: string;
-    media: Array<{              // Optional embedded media
-      filename: string;
-      url: string;              // Will be fetched and embedded
-      type: 'audio' | 'image';
-    }>;
-  }>;
+  card_ids?: string[];           // Optional: specific cards to export (omit for all pending)
+  include_media_urls: boolean;   // Whether to include TTS/image URLs in response
 }
 
 // Response (200)
 {
-  download_url: string;         // Temporary URL, 1 hour expiry
-  filename: string;             // e.g., "my-deck-2025-01-26.apkg"
+  request_id: string;
+  deck_name: string;
+  cards: Array<{
+    front: string;              // HTML allowed
+    back: string;
+    card_type: 'basic' | 'cloze';
+    tags: string[];
+    notes: string;
+    media: Array<{              // Only if include_media_urls: true
+      filename: string;
+      url: string;              // Temporary URL, 1 hour expiry
+      type: 'audio' | 'image';
+    }>;
+  }>;
   card_count: number;
-  file_size_bytes: number;
 }
 ```
 
@@ -324,7 +330,7 @@ flashcard-backend/
 │   │   ├── auth.ts             # Auth endpoints
 │   │   ├── cards.ts            # Generate/enhance endpoints
 │   │   ├── assets.ts           # TTS/image endpoints
-│   │   ├── export.ts           # .apkg generation
+│   │   ├── export.ts           # Card export (JSON for client-side .apkg)
 │   │   ├── billing.ts          # Usage and portal
 │   │   └── health.ts           # Health check
 │   ├── middleware/
@@ -337,7 +343,7 @@ flashcard-backend/
 │   │   ├── claude.ts           # Claude API wrapper
 │   │   ├── tts.ts              # OpenAI TTS wrapper
 │   │   ├── unsplash.ts         # Image search
-│   │   ├── apkg.ts             # .apkg file generation
+│   │   ├── export.ts            # Card export service
 │   │   └── stripe.ts           # Billing operations
 │   ├── lib/
 │   │   ├── supabase.ts         # Database client
@@ -553,31 +559,24 @@ npm run deploy           # wrangler deploy
 - [ ] Given search query, when calling `/assets/image`, then receive Unsplash URL + attribution
 - [ ] Given cards with `add_tts: true`, when enhancing, then `tts_front_url` and `tts_back_url` populated
 
-### Phase 5a: .apkg Export (5-6 hours)
+### Phase 5a: Card Export Endpoint (2-3 hours)
 
-**Objectives**: Working .apkg file generation.
+**Objectives**: Working `/export/cards` endpoint returning JSON for client-side .apkg generation.
 
-**SPIKE FIRST**: Before implementing, spend 2-3 hours validating that `sql.js` + zip generation works in Cloudflare Workers' in-memory environment. If it doesn't work, options are:
-1. Move export endpoint to a different runtime (Vercel Edge, Deno Deploy)
-2. Use a simpler text-based export format as fallback
-3. Generate .apkg client-side in the browser extension
-
-**Note on .apkg complexity**: The .apkg format is a renamed .zip containing a SQLite database with Anki's specific schema. `sql.js` operates entirely in memory with no filesystem access.
+**Background**: The .apkg spike (see [docs/spikes/apkg-generation.md](docs/spikes/apkg-generation.md)) confirmed that server-side .apkg generation is **not viable** in Cloudflare Workers due to `sql.js` WASM/asm.js incompatibilities with the Workers runtime. The pivot is to have the backend return card data as JSON and let each client generate .apkg files locally.
 
 **Requirements**:
-1. **Spike**: Test sql.js + JSZip in Workers (2-3 hours)
-2. If spike succeeds: Research .apkg format (SQLite + zip structure)
-3. Evaluate `anki-apkg-export` library for Workers compatibility
-4. Implement apkg service (use `sql.js` for SQLite in Workers)
-5. Handle media embedding (fetch URLs, include in archive)
-6. Implement `/export/apkg` endpoint
-7. Write integration tests for export
+1. Implement `/export/cards` endpoint returning structured JSON
+2. Add Zod validation for request body
+3. Support optional card ID filtering
+4. Include media URLs (TTS/images) when requested
+5. Write integration tests for export endpoint
 
 **Acceptance Criteria**:
-- [ ] Spike documented: sql.js works in Workers (or alternative approach chosen)
-- [ ] Given array of cards, when calling `/export/apkg`, then receive valid .apkg file
-- [ ] .apkg file imports successfully into Anki desktop
-- [ ] .apkg with media (images, audio) imports with media intact
+- [x] Spike documented: sql.js does NOT work in Workers — client-side generation chosen
+- [ ] Given array of card IDs, when calling `/export/cards`, then receive JSON with card data
+- [ ] Media URLs included when `include_media_urls: true`
+- [ ] Response includes deck_name and card_count metadata
 
 ### Phase 5b: Billing Integration (4-5 hours)
 
@@ -1188,20 +1187,23 @@ npm run test:e2e         # Playwright
 
 **Objectives**: Manage pending cards and export to Anki.
 
+**Note**: .apkg generation is done client-side using `sql.js` (WASM) + JSZip. The backend `POST /export/cards` endpoint provides card data as JSON. See [spike documentation](docs/spikes/apkg-generation.md).
+
 **Requirements**:
 1. Create card list view with preview
 2. Implement card deletion
 3. Implement bulk selection
 4. Implement tag management across cards
-5. Call `/export/apkg` endpoint
-6. Handle file download in extension context
-7. Clear exported cards from pending list
-8. Write integration tests
+5. Fetch card data from `POST /export/cards` endpoint
+6. Generate .apkg client-side using `sql.js` (WASM) + JSZip
+7. Handle file download in extension context
+8. Clear exported cards from pending list
+9. Write integration tests
 
 **Acceptance Criteria**:
 - [ ] Card list shows all pending cards
 - [ ] Cards can be selected and deleted
-- [ ] Export downloads .apkg file
+- [ ] Export generates .apkg file client-side
 - [ ] .apkg imports successfully into Anki
 - [ ] Exported cards cleared from list
 
@@ -1573,20 +1575,23 @@ eas build --platform android --profile preview  # Debug build
 
 **Objectives**: AnkiDroid export and production readiness.
 
+**Note**: .apkg generation is done client-side. Fetch card data from `POST /export/cards`, then generate .apkg locally using `sql.js` or native SQLite. See [spike documentation](docs/spikes/apkg-generation.md).
+
 **Requirements**:
 1. Create export screen
-2. Call `/export/apkg` API
-3. Download .apkg to device storage
-4. Use expo-sharing to open with AnkiDroid
-5. Clear cards after successful export
-6. Create settings screen
-7. Add logout functionality
-8. Handle Android back button properly
-9. Test full flow on physical device
-10. Configure EAS Build for production
+2. Fetch card data from `POST /export/cards` API
+3. Generate .apkg client-side using `sql.js` or native SQLite
+4. Save .apkg to device storage
+5. Use expo-sharing to open with AnkiDroid
+6. Clear cards after successful export
+7. Create settings screen
+8. Add logout functionality
+9. Handle Android back button properly
+10. Test full flow on physical device
+11. Configure EAS Build for production
 
 **Acceptance Criteria**:
-- [ ] Export creates .apkg file
+- [ ] Export generates .apkg file client-side
 - [ ] "Open with" shows AnkiDroid option
 - [ ] AnkiDroid imports deck successfully
 - [ ] App icon and splash screen configured
@@ -1626,11 +1631,12 @@ All three clients use the same backend endpoints:
 | `/auth/signup` | ✓ | ✓ | ✓ |
 | `/auth/login` | ✓ | ✓ | ✓ |
 | `/auth/refresh` | ✓ | ✓ | ✓ |
+| `/auth/me` | ✓ | ✓ | ✓ |
 | `/cards/generate` | | ✓ | ✓ |
 | `/cards/enhance` | ✓ | | |
 | `/assets/tts` | ✓ | | |
 | `/assets/image` | ✓ | | |
-| `/export/apkg` | | ✓ | ✓ |
+| `/export/cards` | | ✓ | ✓ |
 | `/usage/current` | ✓ | ✓ | ✓ |
 | `/billing/portal` | ✓ | ✓ | ✓ |
 
@@ -1642,6 +1648,26 @@ All three clients use the same backend endpoints:
   - `product_source` field in UsageRecord enables future segmentation if needed
 - Stripe billing shared
 - Usage tracked globally with per-product breakdown via `product_source` for analytics
+
+## .apkg Generation Strategy
+
+> **Decision**: .apkg files are generated **client-side**, not on the backend. See [spike documentation](docs/spikes/apkg-generation.md).
+
+The backend provides card data as structured JSON via `POST /export/cards`. Each client generates `.apkg` files locally:
+
+| Client | SQLite Library | Notes |
+|--------|---------------|-------|
+| Browser Extension | `sql.js` (WASM) | WASM works in browsers; use JSZip for packaging |
+| Android App | `sql.js` or native SQLite | React Native has native SQLite options |
+| Anki Add-on | Python `sqlite3` (built-in) | Trivial — Python has native SQLite support |
+
+**Benefits**:
+- Works offline (cards already stored locally in each client)
+- No Workers runtime constraints (sql.js WASM/asm.js incompatible with Cloudflare Workers)
+- Reduces backend compute costs and response latency
+- Media files can be fetched directly by the client
+
+The `src/lib/apkg/` module (schema + generator) created during the spike can be extracted into a shared npm package for the browser extension and Android app.
 
 ## Development Dependencies
 
@@ -1711,12 +1737,12 @@ Do not proceed to the next product until the gate criteria are met.
 
 Before starting development, complete these items:
 
-- [ ] **Spike .apkg generation** (2-3 hours): Test `sql.js` + JSZip in Cloudflare Workers environment. Document results in `docs/spikes/apkg-workers.md`.
+- [x] **Spike .apkg generation** (completed Session 2): `sql.js` NOT viable in Workers. Pivoted to client-side generation. See [docs/spikes/apkg-generation.md](docs/spikes/apkg-generation.md).
 - [ ] **Prepare test corpus**: Gather the 5 content samples (Wikipedia, tech docs, news, blog, academic) and save to `test/fixtures/`.
 - [ ] **Decide free tier model**: Confirm unified 50/month or alternative. Document rationale.
 - [ ] **Set up Cloudflare alerting**: Configure Workers error alerts before first deployment.
 
 ---
 
-*Last updated: 2026-01-26 22:06 UTC+1*
-*Changes: Added Anki 2.1.50+ version requirement, aligned Android share intent to 100KB, added API versioning to Ask First, added Claude API observability logging.*
+*Last updated: 2026-01-27 21:37 UTC+1*
+*Changes: Pivoted Phase 5a from server-side to client-side .apkg generation (spike confirmed Workers incompatibility). Added `/auth/me` and `/export/cards` endpoints. Updated browser extension and Android app phases for client-side .apkg. Added .apkg Generation Strategy to Cross-Product Considerations.*

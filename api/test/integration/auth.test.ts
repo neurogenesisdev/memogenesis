@@ -127,7 +127,24 @@ describe('POST /auth/signup', () => {
       password: 'securepass123',
     });
     expect(status).toBe(409);
-    expect(json.error).toContain('already exists');
+    expect(json.error).toBe('Email already registered');
+    expect(json.code).toBe('CONFLICT');
+    expect(json.request_id).toBeDefined();
+  });
+
+  it('detects duplicate email via Supabase error message', async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'User already registered', status: 400 },
+    });
+
+    const { status, json } = await postJson('/auth/signup', {
+      email: 'test@example.com',
+      password: 'securepass123',
+    });
+    expect(status).toBe(409);
+    expect(json.error).toBe('Email already registered');
+    expect(json.code).toBe('CONFLICT');
     expect(json.request_id).toBeDefined();
   });
 

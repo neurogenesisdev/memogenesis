@@ -2,9 +2,9 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 1 (Project Setup & Auth)
-- **Last Session**: Session 1 — Auth routes + JWT middleware implemented
-- **Blockers**: Supabase project setup (tables + RLS) needed before end-to-end testing
+- **Phase**: 1 complete, ready for Phase 2
+- **Last Session**: Session 2 (2026-01-27) — Smoke tests + .apkg spike completed
+- **Blockers**: None
 <!-- Update at start of each session -->
 
 ## CRITICAL Constraints

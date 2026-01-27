@@ -40,6 +40,19 @@ authRoutes.post('/signup', async (c) => {
   const { data, error } = await supabase.auth.signUp({ email, password });
 
   if (error) {
+    // Supabase returns this error when email confirmations are disabled
+    // and the user already exists
+    if (error.message.toLowerCase().includes('user already registered')) {
+      return c.json(
+        {
+          request_id: c.get('requestId'),
+          error: 'Email already registered',
+          code: 'CONFLICT',
+        },
+        409
+      );
+    }
+
     console.error(`[${c.get('requestId')}] Signup error:`, error.message);
     return c.json(
       {
@@ -52,13 +65,13 @@ authRoutes.post('/signup', async (c) => {
   }
 
   // Supabase returns user with empty identities array for duplicate email
-  // (to prevent email enumeration when email confirmations are enabled)
+  // (when email confirmations are enabled, to prevent email enumeration)
   if (data.user && data.user.identities?.length === 0) {
     return c.json(
       {
         request_id: c.get('requestId'),
-        error: 'An account with this email already exists',
-        code: 'VALIDATION_ERROR',
+        error: 'Email already registered',
+        code: 'CONFLICT',
       },
       409
     );

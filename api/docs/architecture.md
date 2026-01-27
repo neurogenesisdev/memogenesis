@@ -54,7 +54,7 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 
 ## Implemented Components
 
-### Phase 1: Project Setup & Auth (In Progress)
+### Phase 1: Project Setup & Auth (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
@@ -68,10 +68,27 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 | Auth validation | ✅ Created | Zod schemas (signup, login, refresh) |
 | Supabase client | ✅ Created | Client + admin helpers + token validation |
 | Auth middleware | ✅ Created | JWT validation, sets userId/userEmail on context |
-| Tests | ✅ Created | 25 tests (20 auth + 5 health) |
-| Supabase project | ⏳ Pending | Tables + RLS |
+| Tests | ✅ Created | 25 unit/integration tests + 14 smoke tests |
+| Supabase project | ✅ Configured | Email provider enabled, smoke tests passing |
+| Smoke tests | ✅ Created | `scripts/smoke-test.ts` — 14 tests against live Supabase |
 | Deployment | ⏳ Pending | Dev environment |
 | Observability | ⏳ Pending | Error alerting, analytics dashboard |
+
+### .apkg Generation Spike (Complete)
+
+Server-side .apkg generation is **not viable** in Cloudflare Workers. See [docs/spikes/apkg-generation.md](../docs/spikes/apkg-generation.md).
+
+- `sql.js` WASM build fails (uses `fs.readFileSync`)
+- `sql.js` asm.js build fails (unprefixed `require()` breaks esbuild)
+- JSZip works fine in Workers
+- SQLite schema + generator logic validated (12 tests pass)
+
+**Decision**: Backend provides `/export/cards` (JSON). Each client generates `.apkg` locally:
+- Browser extension: `sql.js` WASM + JSZip
+- Android app: `sql.js` or native SQLite
+- Anki add-on: Python built-in `sqlite3`
+
+Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spike.test.ts`) to be cleaned up.
 
 ### Phase 2-5: Pending
 
@@ -140,7 +157,7 @@ CREATE TABLE public.generation_requests (
 | `/cards/enhance` | POST | Yes | 3 | ⏳ |
 | `/assets/tts` | POST | Yes | 4 | ⏳ |
 | `/assets/image` | POST | Yes | 4 | ⏳ |
-| `/export/apkg` | POST | Yes | 5a | ⏳ |
+| `/export/cards` | POST | Yes | 5a | ⏳ |
 | `/usage/current` | GET | Yes | 5b | ⏳ |
 | `/billing/portal` | GET | Yes | 5b | ⏳ |
 
