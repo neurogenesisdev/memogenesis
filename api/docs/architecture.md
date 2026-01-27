@@ -1,0 +1,171 @@
+# Architecture
+
+Living document describing the current system state. Update as the system evolves.
+
+*Last updated: 2026-01-27*
+
+---
+
+## Overview
+
+Serverless API for AI flashcard generation, enhancement, TTS/images, and billing. Deployed on Cloudflare Workers.
+
+## System Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                              Clients                                     │
+│  ┌──────────────┐  ┌──────────────────┐  ┌────────────────┐            │
+│  │ Anki Add-on  │  │ Browser Extension │  │  Android App   │            │
+│  └──────┬───────┘  └────────┬─────────┘  └───────┬────────┘            │
+└─────────┼───────────────────┼────────────────────┼──────────────────────┘
+          │                   │                    │
+          └───────────────────┼────────────────────┘
+                              │ HTTPS
+                              ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                     Cloudflare Workers (Hono)                            │
+│  ┌─────────────────────────────────────────────────────────────────┐   │
+│  │ Middleware: requestId → contentSize → auth → rateLimit → usage   │   │
+│  └─────────────────────────────────────────────────────────────────┘   │
+│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
+│  │  auth  │ │ cards  │ │ assets │ │ export │ │billing │ │ health │   │
+│  └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘   │
+└─────────────────────────────────────────────────────────────────────────┘
+          │                   │                    │
+          ▼                   ▼                    ▼
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│   Supabase   │     │  Claude API  │     │    Stripe    │
+│ (PostgreSQL) │     │              │     │              │
+└──────────────┘     └──────────────┘     └──────────────┘
+          │                   
+          ▼                   
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│ Supabase Auth│     │ OpenAI TTS   │     │   Unsplash   │
+│              │     │              │     │              │
+└──────────────┘     └──────────────┘     └──────────────┘
+                              │
+                              ▼
+                     ┌──────────────┐
+                     │ Cloudflare R2│
+                     │ (TTS Cache)  │
+                     └──────────────┘
+```
+
+## Implemented Components
+
+### Phase 1: Project Setup & Auth (In Progress)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Project structure | ✅ Created | Hono + TypeScript + Vitest |
+| wrangler.toml | ✅ Created | Staging + Production envs |
+| Request ID middleware | ✅ Created | UUID per request |
+| Content size middleware | ✅ Created | 100KB text, 10MB PDF limits |
+| Error handler | ✅ Created | `app.onError()` — consistent error format with request_id |
+| Health routes | ✅ Created | /health, /health/ready (real Supabase check) |
+| Auth routes | ✅ Created | signup, login, refresh, me — Supabase Auth integration |
+| Auth validation | ✅ Created | Zod schemas (signup, login, refresh) |
+| Supabase client | ✅ Created | Client + admin helpers + token validation |
+| Auth middleware | ✅ Created | JWT validation, sets userId/userEmail on context |
+| Tests | ✅ Created | 25 tests (20 auth + 5 health) |
+| Supabase project | ⏳ Pending | Tables + RLS |
+| Deployment | ⏳ Pending | Dev environment |
+| Observability | ⏳ Pending | Error alerting, analytics dashboard |
+
+### Phase 2-5: Pending
+
+## Database Schema
+
+### users (Supabase Auth + custom)
+
+```sql
+-- Extends Supabase auth.users
+CREATE TABLE public.users (
+  id UUID PRIMARY KEY REFERENCES auth.users(id),
+  stripe_customer_id TEXT,
+  free_cards_used INTEGER DEFAULT 0,
+  free_cards_reset_at TIMESTAMPTZ DEFAULT NOW(),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+### usage_records
+
+```sql
+CREATE TABLE public.usage_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.users(id) NOT NULL,
+  action_type TEXT NOT NULL CHECK (action_type IN ('generate', 'enhance', 'tts', 'image')),
+  product_source TEXT NOT NULL CHECK (product_source IN ('anki_addon', 'browser_extension', 'android_app', 'api')),
+  card_count INTEGER DEFAULT 0,
+  tokens_used INTEGER DEFAULT 0,
+  cost_cents INTEGER DEFAULT 0,
+  stripe_usage_record_id TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+### generation_requests
+
+```sql
+CREATE TABLE public.generation_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES public.users(id) NOT NULL,
+  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf', 'transcript')),
+  content_size_bytes INTEGER NOT NULL,
+  source_content TEXT,
+  cards_generated INTEGER DEFAULT 0,
+  prompt_version TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+  error_message TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+## API Endpoints
+
+| Endpoint | Method | Auth | Phase | Status |
+|----------|--------|------|-------|--------|
+| `/health` | GET | No | 1 | ✅ |
+| `/health/ready` | GET | No | 1 | ✅ |
+| `/auth/signup` | POST | No | 1 | ✅ |
+| `/auth/login` | POST | No | 1 | ✅ |
+| `/auth/refresh` | POST | No | 1 | ✅ |
+| `/auth/me` | GET | Yes | 1 | ✅ |
+| `/cards/generate` | POST | Yes | 2 | ⏳ |
+| `/cards/enhance` | POST | Yes | 3 | ⏳ |
+| `/assets/tts` | POST | Yes | 4 | ⏳ |
+| `/assets/image` | POST | Yes | 4 | ⏳ |
+| `/export/apkg` | POST | Yes | 5a | ⏳ |
+| `/usage/current` | GET | Yes | 5b | ⏳ |
+| `/billing/portal` | GET | Yes | 5b | ⏳ |
+
+## Environment Variables
+
+| Variable | Required | Phase | Description |
+|----------|----------|-------|-------------|
+| SUPABASE_URL | Yes | 1 | Supabase project URL |
+| SUPABASE_ANON_KEY | Yes | 1 | Supabase anonymous key |
+| SUPABASE_SERVICE_ROLE_KEY | Yes | 1 | Supabase service role key |
+| CLAUDE_API_KEY | Yes | 2 | Anthropic API key |
+| OPENAI_API_KEY | Yes | 4 | OpenAI API key (TTS) |
+| UNSPLASH_ACCESS_KEY | Yes | 4 | Unsplash API key |
+| STRIPE_SECRET_KEY | Yes | 5b | Stripe secret key |
+| STRIPE_WEBHOOK_SECRET | Yes | 5b | Stripe webhook signing secret |
+
+## Security Considerations
+
+- All secrets stored via `wrangler secret put`
+- JWT validation on all protected routes
+- Content size limits enforced before processing
+- Rate limiting per user (10 req/min)
+- No internal error details exposed to clients
+- Parameterized queries for all database operations
+
+---
+
+*Update this document when system structure changes.*
