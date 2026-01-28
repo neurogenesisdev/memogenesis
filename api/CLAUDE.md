@@ -48,6 +48,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 | @PRD.md | Source of truth for requirements | When scope changes |
 | @docs/architecture.md | Living system state | When structure changes |
 | @docs/session-log.md | Append-only session notes | Every session |
+| @README.md | Setup, commands, getting started | When setup/commands change |
 
 **Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
 
@@ -174,8 +175,9 @@ Validate prompts against all fixtures before advancing phases.
 4. If schema changed: `npm run db:generate`
 5. Append to `docs/session-log.md`
 6. Update `docs/architecture.md` if structure changed
-7. Update "Current Status" above
-8. **Commit and push** — work is not complete until pushed
+7. Update `README.md` if setup or commands changed
+8. Update "Current Status" above
+9. **Commit and push** — work is not complete until pushed
 
 ## Non-Goals (This Phase)
 - WebSocket connections

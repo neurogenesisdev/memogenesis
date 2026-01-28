@@ -94,15 +94,28 @@ npx supabase db push
 npx supabase gen types typescript --project-id YOUR_PROJECT_ID > src/types/database.ts
 ```
 
-### Cloudflare Secrets (Production)
+### Cloudflare Secrets
 
 ```bash
-# Set secrets for deployed Workers
-wrangler secret put SUPABASE_URL
-wrangler secret put SUPABASE_ANON_KEY
-wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-wrangler secret put ANTHROPIC_API_KEY
+# Set secrets for staging
+wrangler secret put SUPABASE_URL --env staging
+wrangler secret put SUPABASE_ANON_KEY --env staging
+wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env staging
+wrangler secret put ANTHROPIC_API_KEY --env staging
+
+# Set secrets for production
+wrangler secret put SUPABASE_URL --env production
+wrangler secret put SUPABASE_ANON_KEY --env production
+wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env production
+wrangler secret put ANTHROPIC_API_KEY --env production
 ```
+
+### Deployed Environments
+
+| Environment | URL |
+|-------------|-----|
+| Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
+| Production | Not yet deployed |
 
 ## Project Structure
 
