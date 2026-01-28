@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { auth } from './middleware/auth';
 import { healthRoutes } from './routes/health';
 import { authRoutes } from './routes/auth';
+import { cardsRoutes } from './routes/cards';
 import type { Env, Variables } from './types';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -26,12 +27,15 @@ app.onError(errorHandler());
 app.route('/health', healthRoutes);
 app.route('/auth', authRoutes);
 
-// Auth middleware for protected routes (future phases)
+// Auth middleware for protected routes
 app.use('/cards/*', auth());
 app.use('/assets/*', auth());
 app.use('/export/*', auth());
 app.use('/usage/*', auth());
 app.use('/billing/*', auth());
+
+// Protected routes
+app.route('/cards', cardsRoutes);
 
 // 404 handler
 app.notFound((c) => {

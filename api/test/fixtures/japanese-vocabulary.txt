@@ -1,0 +1,94 @@
+# Source: JLPT N5-N3 standard vocabulary and grammar references
+# Domain: lang (Japanese-English)
+# Word count: ~800
+# Purpose: Test corpus for LANG domain card generation
+
+## Section 1: Simple Vocabulary (N5)
+
+食べる (たべる) - to eat
+Example: 毎朝パンを食べます。(I eat bread every morning.)
+Register: Neutral, JLPT N5
+
+飲む (のむ) - to drink
+Example: コーヒーを飲みませんか。(Won't you have some coffee?)
+Register: Neutral, JLPT N5
+
+大きい (おおきい) - big, large
+Example: あの大きい建物は病院です。(That big building is a hospital.)
+Register: Neutral, JLPT N5
+
+## Section 2: Polysemous Words
+
+取る (とる) - multiple meanings:
+1. to take, to pick up
+   Example: テーブルからコップを取ってください。(Please take the cup from the table.)
+2. to take (a photo)
+   Example: 写真を取りましょう。(Let's take a photo.)
+3. to take (a class/course)
+   Example: 来学期、日本語のクラスを取ります。(I will take a Japanese class next semester.)
+Register: Neutral, JLPT N5
+
+かける - multiple meanings:
+1. to make a phone call (電話をかける)
+   Example: 母に電話をかけました。(I called my mother.)
+2. to put on (glasses) (眼鏡をかける)
+   Example: 眼鏡をかけている人は田中さんです。(The person wearing glasses is Tanaka-san.)
+3. to spend (time/money) (時間をかける)
+   Example: この料理は時間をかけて作りました。(I spent time making this dish.)
+Register: Neutral, JLPT N4
+
+## Section 3: Grammar Particles
+
+で particle - location of action:
+The particle で marks the location where an action takes place.
+Example: 図書館で勉強します。(I study at the library.)
+Contrast with に: に marks existence location (いる/ある), で marks action location.
+JLPT N5
+
+に particle - direction/destination:
+The particle に marks the destination or direction of movement.
+Example: 学校に行きます。(I go to school.)
+Also used for time: 七時に起きます。(I wake up at 7 o'clock.)
+JLPT N5
+
+を particle - direct object:
+The particle を marks the direct object of a transitive verb.
+Example: 本を読みます。(I read a book.)
+Also marks a space traversed: 公園を歩きます。(I walk through the park.)
+JLPT N5
+
+## Section 4: Expressions and Set Phrases
+
+いただきます - said before eating
+Literal meaning: "I humbly receive"
+Used before meals to express gratitude for the food.
+Register: Formal/Polite, JLPT N5
+
+お疲れ様です (おつかれさまです) - "good work" / "thank you for your effort"
+Used when greeting colleagues, leaving work, or after completing a task together.
+Register: Polite (business), JLPT N4
+
+よろしくお願いします (よろしくおねがいします) - "please treat me well" / "nice to meet you"
+Used in introductions and when requesting something.
+Register: Formal/Polite, JLPT N5
+
+## Section 5: N3 Vocabulary (Intermediate)
+
+影響 (えいきょう) - influence, effect
+Example: 天気は気分に影響を与える。(The weather has an influence on one's mood.)
+Register: Neutral/Formal, JLPT N3
+
+経験 (けいけん) - experience
+Example: 海外で働いた経験がありますか。(Do you have experience working abroad?)
+Register: Neutral, JLPT N3
+
+## Section 6: Edge Cases — Should Be Filtered
+
+### Abstract/philosophical content (should be flagged as too_abstract):
+The Japanese concept of 間 (ま) represents the aesthetic appreciation of empty space and silence. It is deeply embedded in Japanese arts, architecture, music, and conversation. Unlike Western concepts of "gap" or "pause," 間 carries positive connotations of mindfulness and intentional emptiness. Understanding 間 requires experiential immersion rather than memorization.
+
+### Insufficient detail (should be flagged as insufficient_detail):
+車 (くるま) - car
+
+### Ambiguous without context (should be flagged as ambiguous):
+上げる - this word has over 20 distinct meanings depending on context, including: to raise, to give, to deep-fry, to finish, and many compound verb uses. Without specific context and examples for each meaning, generating accurate flashcards is not possible.

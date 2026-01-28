@@ -2,9 +2,9 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 1 complete, ready for Phase 2
-- **Last Session**: Session 2 (2026-01-27) — Smoke tests + .apkg spike completed
-- **Blockers**: None
+- **Phase**: 2 in progress — LANG domain card generation implemented, needs live testing
+- **Last Session**: Session 4 (2026-01-28) — LANG vertical slice (prompt, schemas, validator, route, 81 tests)
+- **Blockers**: None — ready for live prompt quality validation against Claude API
 <!-- Update at start of each session -->
 
 ## CRITICAL Constraints

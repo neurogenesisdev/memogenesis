@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-01-27*
+*Last updated: 2026-01-28*
 
 ---
 
@@ -90,7 +90,22 @@ Server-side .apkg generation is **not viable** in Cloudflare Workers. See [docs/
 
 Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spike.test.ts`) to be cleaned up.
 
-### Phase 2-5: Pending
+### Phase 2: Card Generation Infrastructure (Partial)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — domain enum, request/response schemas |
+| Claude API service | ✅ Created | `src/services/claude.ts` — 30s timeout, retry on 5xx, observability logging |
+| Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
+| Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
+| Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
+| Unit tests | ✅ Created | 27 tests (9 Claude, 11 usage, 7 rate limit) |
+| Prompt templates | ⏳ Blocked | Awaiting domain taxonomy research |
+| Test corpus files | ⏳ Blocked | Awaiting domain-specific content samples |
+| `/cards/generate` endpoint | ⏳ Blocked | Needs prompts |
+| URL content extraction | ⏳ Pending | |
+
+### Phase 3-5: Pending
 
 ## Database Schema
 
