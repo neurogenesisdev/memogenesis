@@ -8,12 +8,8 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 # Install dependencies
 npm install
 
-# Set up Cloudflare secrets (see wrangler.toml for full list)
-wrangler secret put SUPABASE_URL
-wrangler secret put SUPABASE_ANON_KEY
-wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-
-# Start local development
+# Create .dev.vars for local development (see Environment Files below)
+# Then start local server
 npm run dev
 
 # Run tests
@@ -25,32 +21,113 @@ npm run deploy:staging
 
 ## Documentation
 
-- [PRD.md](./PRD.md) — Product requirements (source of truth)
-- [CLAUDE.md](./CLAUDE.md) — AI assistant context
-- [docs/architecture.md](./docs/architecture.md) — System architecture
-- [docs/session-log.md](./docs/session-log.md) — Development history
+| Document | Purpose |
+|----------|---------|
+| [PRD.md](./PRD.md) | Product requirements (source of truth) |
+| [CLAUDE.md](./CLAUDE.md) | AI assistant context |
+| [docs/architecture.md](./docs/architecture.md) | System architecture |
+| [docs/session-log.md](./docs/session-log.md) | Development history |
 
 ## Tech Stack
 
-- **Runtime**: Cloudflare Workers
-- **Framework**: Hono v4.x
-- **Database**: Supabase (PostgreSQL)
-- **Auth**: Supabase Auth
-- **Payments**: Stripe
-- **AI**: Claude API
-- **TTS**: OpenAI TTS API
-- **Images**: Unsplash API
-- **Object Storage**: Cloudflare R2
+| Layer | Technology | Purpose |
+|-------|------------|---------|
+| Runtime | Cloudflare Workers | Serverless compute |
+| Framework | Hono v4.x | HTTP routing |
+| Database | Supabase (PostgreSQL) | Data persistence |
+| Auth | Supabase Auth | User authentication |
+| Payments | Stripe | Metered billing |
+| AI | Claude API | Card generation |
+| TTS | OpenAI TTS API | Audio generation |
+| Images | Unsplash API | Image search |
+| Object Storage | Cloudflare R2 | TTS cache |
+
+## Development Environment Setup
+
+### Prerequisites
+
+| Tool | Version | Purpose |
+|------|---------|---------|
+| Node.js | v24.x | JavaScript runtime |
+| npm | v11.x | Package manager |
+| Wrangler | v3.x | Cloudflare Workers CLI |
+| Supabase CLI | Latest | Database migrations |
+
+### Environment Files
+
+The project uses two separate environment files (both gitignored):
+
+#### `.dev.vars` — Wrangler local development
+
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=eyJ...your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=eyJ...your-service-role-key
+ANTHROPIC_API_KEY=sk-ant-api03-...your-anthropic-key
+```
+
+Used by `wrangler dev` for local API development.
+
+#### `.env` — Supabase CLI
+
+```env
+SUPABASE_ACCESS_TOKEN=sbp_...your-personal-access-token
+```
+
+Used by Supabase CLI for migrations. Generate token at https://supabase.com/dashboard/account/tokens
+
+**Loading in PowerShell**:
+```powershell
+Get-Content .env | ForEach-Object { if ($_ -match '^([^#]\S+?)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') } }
+```
+
+### Supabase CLI Setup
+
+```bash
+# Link to project (one-time)
+npx supabase link --project-ref YOUR_PROJECT_REF
+
+# Apply migrations
+npx supabase db push
+
+# Generate TypeScript types (after schema changes)
+npx supabase gen types typescript --project-id YOUR_PROJECT_ID > src/types/database.ts
+```
+
+### Cloudflare Secrets (Production)
+
+```bash
+# Set secrets for deployed Workers
+wrangler secret put SUPABASE_URL
+wrangler secret put SUPABASE_ANON_KEY
+wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+wrangler secret put ANTHROPIC_API_KEY
+```
 
 ## Project Structure
 
 ```
 src/
-├── index.ts              # Hono app entry
+├── index.ts              # Hono app entry point
 ├── routes/               # API route handlers
+│   ├── auth.ts           # Auth endpoints (signup, login, refresh, me)
+│   ├── cards.ts          # Card generation and enhancement
+│   └── health.ts         # Health check endpoints
 ├── middleware/           # Request middleware
+│   ├── auth.ts           # JWT validation
+│   ├── contentSize.ts    # Request size limits
+│   ├── errorHandler.ts   # Consistent error responses
+│   ├── rateLimit.ts      # Per-user rate limiting
+│   └── requestId.ts      # UUID per request
 ├── services/             # External API wrappers
-├── lib/                  # Utilities and helpers
+│   ├── claude.ts         # Claude API (30s timeout, retry on 5xx)
+│   ├── cardValidator.ts  # Post-generation validation
+│   ├── enhancementProcessor.ts  # Enhancement validation and merge
+│   └── usage.ts          # Free tier logic (50 cards/month)
+├── lib/
+│   ├── supabase.ts       # Database client helpers
+│   ├── prompts/          # Prompt templates (versioned)
+│   └── validation/       # Zod schemas by domain
 └── types/                # TypeScript definitions
 
 test/
@@ -68,12 +145,29 @@ docs/
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start local dev server |
-| `npm run test` | Run tests |
-| `npm run typecheck` | TypeScript type checking |
+| `npm run dev` | Start local dev server (`wrangler dev --local`) |
+| `npm run test` | Run tests (`vitest`) |
+| `npm run test:coverage` | Run tests with coverage |
+| `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
 | `npm run lint` | ESLint check |
+| `npm run lint:fix` | ESLint with auto-fix |
 | `npm run deploy:staging` | Deploy to staging |
 | `npm run deploy:production` | Deploy to production |
+| `npm run db:migrate` | Apply Supabase migrations |
+| `npm run db:generate` | Generate types to `src/types/database.ts` |
+
+## API Endpoints
+
+| Endpoint | Method | Auth | Description |
+|----------|--------|------|-------------|
+| `/health` | GET | No | Basic health check |
+| `/health/ready` | GET | No | Readiness check (Supabase connectivity) |
+| `/auth/signup` | POST | No | Create account |
+| `/auth/login` | POST | No | Login, returns JWT tokens |
+| `/auth/refresh` | POST | No | Refresh expired access token |
+| `/auth/me` | GET | Yes | Get authenticated user profile |
+| `/cards/generate` | POST | Yes | Generate flashcards from content |
+| `/cards/enhance` | POST | Yes | Enhance existing cards |
 
 ## License
 

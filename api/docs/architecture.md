@@ -90,7 +90,7 @@ Server-side .apkg generation is **not viable** in Cloudflare Workers. See [docs/
 
 Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spike.test.ts`) to be cleaned up.
 
-### Phase 2: Card Generation Infrastructure (Partial)
+### Phase 2: Card Generation (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
@@ -99,13 +99,24 @@ Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spik
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
-| Unit tests | ✅ Created | 27 tests (9 Claude, 11 usage, 7 rate limit) |
-| Prompt templates | ⏳ Blocked | Awaiting domain taxonomy research |
-| Test corpus files | ⏳ Blocked | Awaiting domain-specific content samples |
-| `/cards/generate` endpoint | ⏳ Blocked | Needs prompts |
-| URL content extraction | ⏳ Pending | |
+| LANG prompt template | ✅ Created | `src/lib/prompts/lang-v1.0.0.ts` — bidirectional cards, few-shot examples |
+| LANG card validator | ✅ Created | `src/services/cardValidator.ts` — confidence thresholds, cloze syntax |
+| `/cards/generate` endpoint | ✅ Created | LANG domain working in production |
+| Unit tests | ✅ Created | 27 tests (9 Claude, 11 usage, 7 rate limit, 16 card validator) |
+| URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
 
-### Phase 3-5: Pending
+### Phase 3: Card Enhancement (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
+| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.0.0.ts` — domain-agnostic, few-shot examples |
+| Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
+| `/cards/enhance` endpoint | ✅ Created | Context, tags, formatting; TTS/images return null (Phase 4) |
+| Unit tests | ✅ Created | 25 tests for enhancement processor |
+| Integration tests | ✅ Created | 14 tests for enhance endpoint |
+
+### Phase 4-5: Pending
 
 ## Database Schema
 
@@ -168,8 +179,8 @@ CREATE TABLE public.generation_requests (
 | `/auth/login` | POST | No | 1 | ✅ |
 | `/auth/refresh` | POST | No | 1 | ✅ |
 | `/auth/me` | GET | Yes | 1 | ✅ |
-| `/cards/generate` | POST | Yes | 2 | ⏳ |
-| `/cards/enhance` | POST | Yes | 3 | ⏳ |
+| `/cards/generate` | POST | Yes | 2 | ✅ |
+| `/cards/enhance` | POST | Yes | 3 | ✅ |
 | `/assets/tts` | POST | Yes | 4 | ⏳ |
 | `/assets/image` | POST | Yes | 4 | ⏳ |
 | `/export/cards` | POST | Yes | 5a | ⏳ |

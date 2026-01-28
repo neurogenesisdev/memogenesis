@@ -12,7 +12,7 @@ const TEST_ENV: Env = {
   LOG_LEVEL: 'debug',
   RATE_LIMIT_ENABLED: 'true',
   FREE_TIER_ENABLED: 'false',
-  CLAUDE_API_KEY: 'test-claude-key',
+  ANTHROPIC_API_KEY: 'test-anthropic-key',
 };
 
 // --- Helpers ---

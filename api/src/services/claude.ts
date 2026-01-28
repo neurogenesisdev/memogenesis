@@ -161,14 +161,14 @@ async function attemptRequest(
     }
 
     if (res.status >= 400) {
-	  const errorBody = await res.text();
+      const errorBody = await res.text();
       console.error(JSON.stringify({
         event: 'claude_api_client_error',
         status: res.status,
         error_body: errorBody,
       }));
-      return { type: 'client_error', latencyMs, errorBody };
-	}
+      return { type: 'client_error', latencyMs };
+    }
 
     const data = (await res.json()) as {
       content?: Array<{ type: string; text?: string }>;

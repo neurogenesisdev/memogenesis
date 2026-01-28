@@ -1,0 +1,500 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Hono } from 'hono';
+import type { Env, Variables } from '../../src/types';
+
+// --- Mocks ---
+
+const mockSupabase = {
+  from: vi.fn(),
+  auth: { getUser: vi.fn() },
+};
+
+vi.mock('../../src/lib/supabase', () => ({
+  createSupabaseClient: () => mockSupabase,
+  createSupabaseAdminClient: () => mockSupabase,
+  validateSupabaseToken: vi.fn().mockResolvedValue({
+    id: 'test-user-id',
+    email: 'test@example.com',
+  }),
+}));
+
+const mockFetch = vi.fn();
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', mockFetch);
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  mockFetch.mockReset();
+  setupDefaultMocks();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+// --- Test env ---
+
+const TEST_ENV: Env = {
+  SUPABASE_URL: 'https://test.supabase.co',
+  SUPABASE_ANON_KEY: 'test-anon-key',
+  SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+  LOG_LEVEL: 'debug',
+  RATE_LIMIT_ENABLED: 'false',
+  FREE_TIER_ENABLED: 'false',
+  ANTHROPIC_API_KEY: 'test-anthropic-key',
+};
+
+// --- Helpers ---
+
+function setupDefaultMocks() {
+  mockSupabase.from.mockImplementation((table: string) => {
+    if (table === 'users') {
+      return {
+        select: () => ({
+          eq: () => ({
+            single: () =>
+              Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'usage_records') {
+      return {
+        select: () => ({
+          eq: (_col: string, _val: string) => ({
+            eq: (_col2: string, _val2: string) => ({
+              gte: () => Promise.resolve({ data: [], error: null }),
+            }),
+          }),
+        }),
+        insert: () => Promise.resolve({ error: null }),
+      };
+    }
+    return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+  });
+}
+
+function makeClaudeEnhanceOutput(
+  enhancedCards: unknown[],
+  failedCards: unknown[] = [],
+) {
+  return JSON.stringify({
+    enhanced_cards: enhancedCards,
+    failed_cards: failedCards,
+  });
+}
+
+function makeValidEnhancedCardOutput(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    front: 'What is the capital of France?',
+    back: 'Paris',
+    suggested_tags: ['geography', 'europe'],
+    context_notes: 'Known as the City of Light.',
+    skipped_enhancements: [
+      { type: 'fix_formatting', reason: 'formatting already clean' },
+    ],
+    ...overrides,
+  };
+}
+
+function makeClaudeApiResponse(content: string) {
+  return {
+    ok: true,
+    status: 200,
+    json: () =>
+      Promise.resolve({
+        content: [{ type: 'text', text: content }],
+        usage: { input_tokens: 500, output_tokens: 300 },
+      }),
+  };
+}
+
+function makeClaudeErrorResponse(status: number) {
+  return {
+    ok: false,
+    status,
+    text: () => Promise.resolve('{"error": {"message": "API error"}}'),
+    json: () => Promise.resolve({ error: { message: 'API error' } }),
+  };
+}
+
+async function createTestApp() {
+  const { cardsRoutes } = await import('../../src/routes/cards');
+
+  const app = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+  app.use('*', async (c, next) => {
+    c.set('requestId', '550e8400-e29b-41d4-a716-446655440000');
+    c.set('userId', 'test-user-id');
+    c.set('userEmail', 'test@example.com');
+    await next();
+  });
+
+  app.route('/cards', cardsRoutes);
+  return app;
+}
+
+async function postEnhance(
+  app: Hono<{ Bindings: Env; Variables: Variables }>,
+  body: unknown,
+  envOverrides: Partial<Env> = {},
+) {
+  const req = new Request('http://localhost/cards/enhance', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return app.fetch(req, { ...TEST_ENV, ...envOverrides });
+}
+
+interface EnhanceResponseBody {
+  request_id?: string;
+  enhanced_cards?: Array<{
+    id: string;
+    front: string;
+    back: string;
+    tags: string[];
+    notes: string;
+    skipped_enhancements: Array<{ type: string; reason: string }>;
+    tts_front_url: string | null;
+    tts_back_url: string | null;
+    image_url: string | null;
+    image_attribution: string | null;
+  }>;
+  failed_cards?: Array<{ id: string; error: string }>;
+  usage?: {
+    cards_enhanced: number;
+    tts_characters: number;
+    cost_cents: number;
+  };
+  error?: string;
+  code?: string;
+  details?: unknown;
+}
+
+// --- Tests ---
+
+describe('POST /cards/enhance', () => {
+  describe('successful enhancement', () => {
+    it('enhances a single card and returns merged result', async () => {
+      const claudeOutput = makeClaudeEnhanceOutput([
+        makeValidEnhancedCardOutput('card-1'),
+      ]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'card-1',
+            front: 'What is the capital of France?',
+            back: 'Paris',
+            existing_tags: ['test'],
+            existing_notes: '',
+          },
+        ],
+        product_source: 'anki_addon',
+        enhancements: {
+          add_context: true,
+          add_tags: true,
+          fix_formatting: true,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.enhanced_cards).toHaveLength(1);
+      const card0 = json.enhanced_cards?.[0];
+      expect(card0?.id).toBe('card-1');
+      expect(card0?.tags).toContain('test');
+      expect(card0?.tags).toContain('geography');
+      expect(card0?.notes).toBe('Known as the City of Light.');
+      expect(card0?.tts_front_url).toBeNull();
+      expect(json.failed_cards).toHaveLength(0);
+      expect(json.usage?.cards_enhanced).toBe(1);
+      expect(json.usage?.tts_characters).toBe(0);
+    });
+
+    it('enhances batch of cards', async () => {
+      const claudeOutput = makeClaudeEnhanceOutput([
+        makeValidEnhancedCardOutput('card-1'),
+        makeValidEnhancedCardOutput('card-2', { context_notes: 'Context for card 2.' }),
+      ]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          { id: 'card-1', front: 'Q1', back: 'A1' },
+          { id: 'card-2', front: 'Q2', back: 'A2' },
+        ],
+        product_source: 'browser_extension',
+        enhancements: {
+          add_context: true,
+          add_tags: true,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(2);
+      expect(json.usage?.cards_enhanced).toBe(2);
+    });
+
+    it('merges existing notes with new context', async () => {
+      const claudeOutput = makeClaudeEnhanceOutput([
+        makeValidEnhancedCardOutput('card-1', { context_notes: 'New AI context.' }),
+      ]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'card-1',
+            front: 'Q1',
+            back: 'A1',
+            existing_notes: 'User notes.',
+          },
+        ],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards?.[0]?.notes).toBe('User notes.\n\n---\nNew AI context.');
+    });
+  });
+
+  describe('partial failure handling', () => {
+    it('returns 200 with partial results when some cards fail validation', async () => {
+      const claudeOutput = makeClaudeEnhanceOutput([
+        makeValidEnhancedCardOutput('card-1'),
+        makeValidEnhancedCardOutput('card-2', {
+          context_notes: 'A'.repeat(300), // Too long
+        }),
+      ]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          { id: 'card-1', front: 'Q1', back: 'A1' },
+          { id: 'card-2', front: 'Q2', back: 'A2' },
+        ],
+        product_source: 'api',
+        enhancements: { add_context: true, add_tags: true },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+      expect(json.failed_cards).toHaveLength(1);
+      expect(json.failed_cards?.[0]?.id).toBe('card-2');
+      expect(json.failed_cards?.[0]?.error).toContain('Validation failed');
+    });
+
+    it('includes Claude failed_cards in response', async () => {
+      const claudeOutput = makeClaudeEnhanceOutput(
+        [makeValidEnhancedCardOutput('card-1')],
+        [{ id: 'card-2', error: 'Content is empty or whitespace-only' }],
+      );
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          { id: 'card-1', front: 'Q1', back: 'A1' },
+          { id: 'card-2', front: 'Q2', back: 'A2' }, // Claude will report this as failed
+        ],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+      expect(json.failed_cards).toHaveLength(1);
+      expect(json.failed_cards?.[0]?.error).toBe('Content is empty or whitespace-only');
+    });
+  });
+
+  describe('request validation', () => {
+    it('returns 400 for invalid JSON body', async () => {
+      const app = await createTestApp();
+      const req = new Request('http://localhost/cards/enhance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'not json',
+      });
+      const res = await app.fetch(req, TEST_ENV);
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 400 for missing required fields', async () => {
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 400 when no enhancements are requested', async () => {
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [{ id: 'card-1', front: 'Q', back: 'A' }],
+        product_source: 'api',
+        enhancements: {
+          add_tts: false,
+          add_images: false,
+          add_context: false,
+          add_tags: false,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+      expect(json.error).toContain('No enhancements requested');
+    });
+
+    it('returns 400 when cards array exceeds 50', async () => {
+      const app = await createTestApp();
+      const manyCards = Array.from({ length: 51 }, (_, i) => ({
+        id: `card-${i}`,
+        front: 'Q',
+        back: 'A',
+      }));
+      const res = await postEnhance(app, {
+        cards: manyCards,
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('Phase 4 placeholder behavior', () => {
+    it('returns unchanged cards when only TTS/images requested', async () => {
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'card-1',
+            front: 'Q1',
+            back: 'A1',
+            existing_tags: ['original'],
+            existing_notes: 'Original notes.',
+          },
+        ],
+        product_source: 'api',
+        enhancements: {
+          add_tts: true,
+          add_images: true,
+          add_context: false,
+          add_tags: false,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+      const enhancedCard = json.enhanced_cards?.[0];
+      expect(enhancedCard?.front).toBe('Q1');
+      expect(enhancedCard?.back).toBe('A1');
+      expect(enhancedCard?.tags).toEqual(['original']);
+      expect(enhancedCard?.notes).toBe('Original notes.');
+      expect(enhancedCard?.tts_front_url).toBeNull();
+      expect(enhancedCard?.image_url).toBeNull();
+      expect(json.usage?.cards_enhanced).toBe(1);
+      // Verify no Claude API call was made
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Claude API error handling', () => {
+    it('returns 504 on Claude timeout', async () => {
+      mockFetch.mockImplementation(() => {
+        const err = new DOMException('The operation was aborted', 'AbortError');
+        return Promise.reject(err);
+      });
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [{ id: 'card-1', front: 'Q', back: 'A' }],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(504);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('INTERNAL_ERROR');
+      expect(json.error).toContain('timed out');
+    });
+
+    it('returns 502 on Claude unavailable (5xx)', async () => {
+      mockFetch
+        .mockResolvedValueOnce(makeClaudeErrorResponse(500))
+        .mockResolvedValueOnce(makeClaudeErrorResponse(503));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [{ id: 'card-1', front: 'Q', back: 'A' }],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(502);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('INTERNAL_ERROR');
+    });
+
+    it('returns 500 when Claude returns unparseable JSON', async () => {
+      mockFetch.mockResolvedValue(makeClaudeApiResponse('not valid json'));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [{ id: 'card-1', front: 'Q', back: 'A' }],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(500);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('INTERNAL_ERROR');
+    });
+
+    it('returns 500 when Claude output fails Zod validation', async () => {
+      const badOutput = JSON.stringify({ enhanced_cards: [{ wrong: 'shape' }] });
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(badOutput));
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [{ id: 'card-1', front: 'Q', back: 'A' }],
+        product_source: 'api',
+        enhancements: { add_context: true },
+      });
+
+      expect(res.status).toBe(500);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.code).toBe('INTERNAL_ERROR');
+    });
+  });
+});

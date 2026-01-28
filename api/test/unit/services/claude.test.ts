@@ -18,8 +18,8 @@ afterEach(() => {
 // --- Helpers ---
 
 const TEST_ENV = {
-  CLAUDE_API_KEY: 'test-api-key',
-} as Env;
+  ANTHROPIC_API_KEY: 'test-api-key',
+} as unknown as Env;
 
 const TEST_REQUEST = {
   systemPrompt: 'You are a flashcard generator.',
@@ -44,6 +44,7 @@ function makeErrorResponse(status: number) {
   return {
     ok: false,
     status,
+    text: () => Promise.resolve('{"error": {"message": "API error"}}'),
     json: () => Promise.resolve({ error: { message: 'API error' } }),
   };
 }
