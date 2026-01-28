@@ -17,7 +17,7 @@ export interface Env {
   // TTS_CACHE: R2Bucket;
 
   // Claude API (Phase 2)
-  CLAUDE_API_KEY: string;
+  ANTHROPIC_API_KEY: string;
 
   // OpenAI (Phase 4)
   // OPENAI_API_KEY: string;

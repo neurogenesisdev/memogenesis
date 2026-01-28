@@ -57,18 +57,19 @@ export async function generateCompletion(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-api-key': env.CLAUDE_API_KEY,
+    'x-api-key': env.ANTHROPIC_API_KEY,
     'anthropic-version': '2023-06-01',
   };
 
   // Enable structured output when a JSON schema is provided
-  if (request.responseSchema) {
-    headers['anthropic-beta'] = 'structured-outputs-2025-01-01';
-    bodyObj['response_format'] = {
-      type: 'json_schema',
-      json_schema: request.responseSchema,
-    };
-  }
+  // NOTE: Structured outputs beta not available - relying on prompt instructions
+  // if (request.responseSchema) {
+  //   headers['anthropic-beta'] = 'structured-outputs-2025-01-01';
+  //   bodyObj['response_format'] = {
+  //     type: 'json_schema',
+  //     json_schema: request.responseSchema,
+  //   };
+  // }
 
   const body = JSON.stringify(bodyObj);
 
@@ -160,8 +161,14 @@ async function attemptRequest(
     }
 
     if (res.status >= 400) {
-      return { type: 'client_error', latencyMs };
-    }
+	  const errorBody = await res.text();
+      console.error(JSON.stringify({
+        event: 'claude_api_client_error',
+        status: res.status,
+        error_body: errorBody,
+      }));
+      return { type: 'client_error', latencyMs, errorBody };
+	}
 
     const data = (await res.json()) as {
       content?: Array<{ type: string; text?: string }>;

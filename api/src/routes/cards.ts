@@ -146,7 +146,12 @@ cardsRoutes.post('/generate', async (c) => {
   // 6. Parse Claude output
   let outputParsed;
   try {
-    const rawOutput: unknown = JSON.parse(claudeResponse.content);
+    // Strip markdown code fences if present
+    let content = claudeResponse.content.trim();
+    if (content.startsWith('```')) {
+      content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+    }
+    const rawOutput: unknown = JSON.parse(content);
     outputParsed = LANGGenerateOutputSchema.safeParse(rawOutput);
   } catch {
     console.error(

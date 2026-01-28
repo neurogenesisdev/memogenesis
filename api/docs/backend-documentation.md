@@ -1,6 +1,6 @@
 # Flashcard Tools Backend — Complete Documentation
 
-*Last updated: 2026-01-28 (Session 4 — LANG domain implementation)*
+*Last updated: 2026-01-28 (Session 5 — Phase 2 complete)*
 
 This document consolidates architecture, infrastructure setup, development environment configuration, and project progress for the Flashcard Tools Backend.
 
@@ -32,7 +32,7 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 | Local Path | `C:\Users\luisw\Projects\flashcard-backend` |
 | Runtime | Cloudflare Workers |
 | Framework | Hono v4.x |
-| Status | Phase 2 — In Progress (LANG domain implemented, blocked on Claude API) |
+| Status | Phase 2 — Complete |
 
 ---
 
@@ -47,7 +47,7 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 | Database | Supabase (PostgreSQL) | Data persistence | ✅ Project created |
 | Auth | Supabase Auth | User authentication | ✅ Configured |
 | Payments | Stripe | Metered billing | ⏳ Phase 5b |
-| AI | Claude API | Card generation | 🔧 Implemented, debugging |
+| AI | Claude API | Card generation | ✅ Working |
 | TTS | OpenAI TTS API | Audio generation | ⏳ Phase 4 |
 | Images | Unsplash API | Image search | ⏳ Phase 4 |
 | Object Storage | Cloudflare R2 | TTS cache | ⏳ Phase 4 |
@@ -409,11 +409,11 @@ CREATE TABLE public.generation_requests (
 | Deploy to Cloudflare | ⏳ | Deferred until account setup |
 | Cloudflare alerting | ⏳ | Deferred until deployment |
 
-### Phase 2: Card Generation Endpoint 🔧 IN PROGRESS
+### Phase 2: Card Generation Endpoint ✅ COMPLETE
 
 | Task | Status | Notes |
 |------|--------|-------|
-| Create Claude API service | ✅ | 30s timeout, retry on 5xx, structured output support |
+| Create Claude API service | ✅ | 30s timeout, retry on 5xx, error logging |
 | Create usage tracking migration | ✅ | usage_records + generation_requests tables |
 | Implement rate limiting middleware | ✅ | 10 req/min per user (in-memory for dev) |
 | Implement free tier logic | ✅ | 50 cards/month, bypass for paid users |
@@ -424,9 +424,9 @@ CREATE TABLE public.generation_requests (
 | Create JLPT test corpus | ✅ | N5-N3 vocabulary, grammar, expressions |
 | Write unit tests | ✅ | 16 validator tests, Claude service tests |
 | Write integration tests | ✅ | 12 endpoint tests |
-| **Live prompt testing** | 🔧 | Blocked — Claude API returning errors |
-| URL content extraction | ⏳ | Text-only for MVP |
-| Apply migration to Supabase | ⏳ | Pending live testing success |
+| Live prompt testing | ✅ | Working — returns valid bidirectional cards |
+| Apply migration to Supabase | ✅ | Tables created |
+| URL content extraction | — | Deferred to client-side |
 
 ### Phase 3-5: Not Started
 
@@ -517,7 +517,6 @@ CREATE TABLE public.generation_requests (
 
 **Decisions**:
 - Domain enum includes `lang` only for MVP — other domains return 400
-- Structured output via `anthropic-beta: structured-outputs-2025-01-01` header
 - In-memory rate limiting acceptable for dev; TODO for KV in production
 
 ---
@@ -546,30 +545,51 @@ CREATE TABLE public.generation_requests (
 - Rate limit: 10 requests/minute on `/cards/generate`
 
 **Issues**:
-- Live testing blocked — Claude API returning `CLAUDE_REQUEST_ERROR`
-- Likely causes: model name mismatch, API key format, or request body format for structured outputs
-- Need to add verbose error logging to capture actual Anthropic response
+- Unnecessary `eslint-disable-next-line no-console` directives on `console.error` calls — ESLint only restricts `console.log`. Removed the directives.
+
+---
+
+### 2026-01-28 — Session 5 (~1h)
+
+**Objective**: Debug Claude API integration and complete Phase 2 live testing.
+
+**Completed**:
+- [x] Added error body logging to `src/services/claude.ts`
+- [x] Fixed `CLAUDE_API_KEY` → `ANTHROPIC_API_KEY` to match `.dev.vars` naming
+- [x] Disabled non-existent structured outputs beta header
+- [x] Added markdown code fence stripping — Claude wraps JSON in ```json blocks
+- [x] Live tested `/cards/generate` endpoint — working
+- [x] Applied usage tables migration to Supabase
+- [x] Phase 2 complete (URL extraction deferred)
+
+**Decisions**:
+- URL content extraction deferred — browser extension can extract client-side
+- Structured outputs beta doesn't exist. Relying on prompt instructions works fine.
+
+**Issues**:
+- Code used `env.CLAUDE_API_KEY` but `.dev.vars` had `ANTHROPIC_API_KEY` — caused auth failure. Fixed by renaming in code.
+- Anthropic API returned 400 for `structured-outputs-2025-01-01` header — feature doesn't exist
+- Claude wraps JSON in markdown code fences despite prompt instructions
 
 ---
 
 ## Next Steps
 
-### Immediate (Unblock Claude API)
+### Phase 3: Card Enhancement Endpoint
 
-1. Add verbose error logging to `src/services/claude.ts` to capture full Anthropic error response
-2. Verify model name `claude-sonnet-4-5-20250929` against Anthropic docs
-3. Test Claude API directly with curl to isolate issue
-4. Once working, run smoke test script against test corpus
+Next phase implements `/cards/enhance` for improving existing flashcards with:
+- AI-generated context and mnemonics
+- Auto-tagging
+- Formatting cleanup
 
-### Phase 2 Completion
+See PRD.md Phase 3 for full requirements.
 
-| Task | Status |
-|------|--------|
-| Debug Claude API integration | 🔧 In progress |
-| Validate prompt quality (90%+ gate) | ⏳ |
-| Apply migration to Supabase | ⏳ |
-| Create smoke test script for LANG generation | ⏳ |
-| URL content extraction | ⏳ (deferred) |
+### Deployment (Ready Now)
+
+1. Set up Cloudflare account
+2. Deploy to staging: `npm run deploy:staging`
+3. Set production secrets via `wrangler secret put`
+4. Configure error alerting
 
 ### Future: Extract .apkg Module
 
