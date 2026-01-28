@@ -3,8 +3,9 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 
 ## Current Status
 - **Phase**: 3 complete — Card enhancement endpoint working
-- **Last Session**: Session 6 (2026-01-28) — Phase 3 implementation complete
-- **Blockers**: None — ready for Phase 4 (TTS/Images) or deployment
+- **Last Session**: Session 7 (2026-01-28) — Staging deployment complete
+- **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
+- **Blockers**: None — ready for Phase 4 (TTS/Images) or production deployment
 <!-- Update at start of each session -->
 
 ## CRITICAL Constraints

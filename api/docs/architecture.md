@@ -71,7 +71,7 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 | Tests | ✅ Created | 25 unit/integration tests + 14 smoke tests |
 | Supabase project | ✅ Configured | Email provider enabled, smoke tests passing |
 | Smoke tests | ✅ Created | `scripts/smoke-test.ts` — 14 tests against live Supabase |
-| Deployment | ⏳ Pending | Dev environment |
+| Deployment | ✅ Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
 | Observability | ⏳ Pending | Error alerting, analytics dashboard |
 
 ### .apkg Generation Spike (Complete)

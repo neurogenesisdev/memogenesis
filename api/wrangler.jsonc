@@ -2,7 +2,25 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "flashcard-backend",
   "main": "src/index.ts",
-  "compatibility_date": "2026-01-26"
+  "compatibility_date": "2026-01-26",
+  "env": {
+    "staging": {
+      "name": "flashcard-backend-staging",
+      "vars": {
+        "LOG_LEVEL": "debug",
+        "STRIPE_MODE": "test",
+        "RATE_LIMIT_ENABLED": "false"
+      }
+    },
+    "production": {
+      "name": "flashcard-backend",
+      "vars": {
+        "LOG_LEVEL": "info",
+        "STRIPE_MODE": "live",
+        "RATE_LIMIT_ENABLED": "true"
+      }
+    }
+  }
   // "compatibility_flags": [
   //   "nodejs_compat"
   // ],
