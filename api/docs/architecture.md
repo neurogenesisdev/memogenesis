@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-01-28*
+*Last updated: 2026-01-29*
 
 ---
 
@@ -116,7 +116,20 @@ Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spik
 | Unit tests | ✅ Created | 25 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
 
-### Phase 4-5: Pending
+### Phase 4: Asset Generation (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| TTS validation schemas | ✅ Created | `src/lib/validation/assets.ts` |
+| TTS service | ✅ Created | `src/services/tts.ts` — OpenAI TTS, R2 caching, 15s timeout |
+| Unsplash service | ✅ Created | `src/services/unsplash.ts` — 10s timeout, ToS compliance |
+| Image query extractor | ✅ Created | `src/services/imageQueryExtractor.ts` — non-Latin translation |
+| Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
+| R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
+| Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
+| Unit tests | ✅ Created | 59 tests (tts, unsplash, imageQueryExtractor, assets integration) |
+
+### Phase 5: Pending
 
 ## Database Schema
 
@@ -181,8 +194,9 @@ CREATE TABLE public.generation_requests (
 | `/auth/me` | GET | Yes | 1 | ✅ |
 | `/cards/generate` | POST | Yes | 2 | ✅ |
 | `/cards/enhance` | POST | Yes | 3 | ✅ |
-| `/assets/tts` | POST | Yes | 4 | ⏳ |
-| `/assets/image` | POST | Yes | 4 | ⏳ |
+| `/assets/tts` | POST | Yes | 4 | ✅ |
+| `/assets/tts/:cacheKey` | GET | Yes | 4 | ✅ |
+| `/assets/image` | POST | Yes | 4 | ✅ |
 | `/export/cards` | POST | Yes | 5a | ⏳ |
 | `/usage/current` | GET | Yes | 5b | ⏳ |
 | `/billing/portal` | GET | Yes | 5b | ⏳ |

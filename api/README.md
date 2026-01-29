@@ -102,12 +102,16 @@ wrangler secret put SUPABASE_URL --env staging
 wrangler secret put SUPABASE_ANON_KEY --env staging
 wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env staging
 wrangler secret put ANTHROPIC_API_KEY --env staging
+wrangler secret put OPENAI_API_KEY --env staging
+wrangler secret put UNSPLASH_ACCESS_KEY --env staging
 
 # Set secrets for production
 wrangler secret put SUPABASE_URL --env production
 wrangler secret put SUPABASE_ANON_KEY --env production
 wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env production
 wrangler secret put ANTHROPIC_API_KEY --env production
+wrangler secret put OPENAI_API_KEY --env production
+wrangler secret put UNSPLASH_ACCESS_KEY --env production
 ```
 
 ### Deployed Environments
@@ -125,6 +129,7 @@ src/
 ├── routes/               # API route handlers
 │   ├── auth.ts           # Auth endpoints (signup, login, refresh, me)
 │   ├── cards.ts          # Card generation and enhancement
+│   ├── assets.ts         # TTS and image endpoints
 │   └── health.ts         # Health check endpoints
 ├── middleware/           # Request middleware
 │   ├── auth.ts           # JWT validation
@@ -136,6 +141,9 @@ src/
 │   ├── claude.ts         # Claude API (30s timeout, retry on 5xx)
 │   ├── cardValidator.ts  # Post-generation validation
 │   ├── enhancementProcessor.ts  # Enhancement validation and merge
+│   ├── tts.ts            # OpenAI TTS with R2 caching
+│   ├── unsplash.ts       # Unsplash image search
+│   ├── imageQueryExtractor.ts  # Non-Latin text translation
 │   └── usage.ts          # Free tier logic (50 cards/month)
 ├── lib/
 │   ├── supabase.ts       # Database client helpers
@@ -181,6 +189,9 @@ docs/
 | `/auth/me` | GET | Yes | Get authenticated user profile |
 | `/cards/generate` | POST | Yes | Generate flashcards from content |
 | `/cards/enhance` | POST | Yes | Enhance existing cards |
+| `/assets/tts` | POST | Yes | Generate TTS audio (R2 cached) |
+| `/assets/tts/:cacheKey` | GET | Yes | Stream cached TTS audio |
+| `/assets/image` | POST | Yes | Search Unsplash images |
 
 ## License
 

@@ -2,10 +2,10 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 3 complete — Card enhancement endpoint working
-- **Last Session**: Session 7 (2026-01-28) — Staging deployment complete
+- **Phase**: 4 complete — TTS and images working
+- **Last Session**: Session 8 (2026-01-29) — Phase 4 TTS/images deployed to staging
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
-- **Blockers**: None — ready for Phase 4 (TTS/Images) or production deployment
+- **Blockers**: None — ready for Phase 5 (export/billing) or production
 <!-- Update at start of each session -->
 
 ## CRITICAL Constraints
@@ -182,7 +182,6 @@ Validate prompts against all fixtures before advancing phases.
 ## Non-Goals (This Phase)
 - WebSocket connections
 - Batch job queuing
-- Multi-language TTS
 - Custom card templates
 - Team/organization accounts
 - API key auth (JWT only)
