@@ -42,6 +42,15 @@ const TEST_ENV: Env = {
   RATE_LIMIT_ENABLED: 'false',
   FREE_TIER_ENABLED: 'false',
   ANTHROPIC_API_KEY: 'test-anthropic-key',
+  OPENAI_API_KEY: 'test-openai-key',
+  UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
+  TTS_CACHE: {
+    get: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+    list: vi.fn(),
+    head: vi.fn(),
+  } as unknown as R2Bucket,
 };
 
 // --- Helpers ---

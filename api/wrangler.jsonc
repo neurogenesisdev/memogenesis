@@ -3,13 +3,31 @@
   "name": "flashcard-backend",
   "main": "src/index.ts",
   "compatibility_date": "2026-01-26",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Default vars for local development
+  "vars": {
+    "LOG_LEVEL": "debug",
+    "RATE_LIMIT_ENABLED": "false",
+    "FREE_TIER_ENABLED": "false"
+  },
+
+  // R2 bucket for TTS cache
+  "r2_buckets": [
+    {
+      "binding": "TTS_CACHE",
+      "bucket_name": "flashcard-tts-cache"
+    }
+  ],
+
   "env": {
     "staging": {
       "name": "flashcard-backend-staging",
       "vars": {
         "LOG_LEVEL": "debug",
         "STRIPE_MODE": "test",
-        "RATE_LIMIT_ENABLED": "false"
+        "RATE_LIMIT_ENABLED": "false",
+        "FREE_TIER_ENABLED": "false"
       }
     },
     "production": {
@@ -17,40 +35,27 @@
       "vars": {
         "LOG_LEVEL": "info",
         "STRIPE_MODE": "live",
-        "RATE_LIMIT_ENABLED": "true"
+        "RATE_LIMIT_ENABLED": "true",
+        "FREE_TIER_ENABLED": "true"
       }
     }
   }
-  // "compatibility_flags": [
-  //   "nodejs_compat"
-  // ],
-  // "vars": {
-  //   "MY_VAR": "my-variable"
-  // },
+
+  // KV namespace for rate limiting (Phase 2 - configure after creating namespace)
   // "kv_namespaces": [
   //   {
-  //     "binding": "MY_KV_NAMESPACE",
-  //     "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  //     "binding": "RATE_LIMIT",
+  //     "id": "<your-kv-namespace-id>"
   //   }
-  // ],
-  // "r2_buckets": [
-  //   {
-  //     "binding": "MY_BUCKET",
-  //     "bucket_name": "my-bucket"
-  //   }
-  // ],
-  // "d1_databases": [
-  //   {
-  //     "binding": "MY_DB",
-  //     "database_name": "my-database",
-  //     "database_id": ""
-  //   }
-  // ],
-  // "ai": {
-  //   "binding": "AI"
-  // },
-  // "observability": {
-  //   "enabled": true,
-  //   "head_sampling_rate": 1
-  // }
+  // ]
+
+  // Secrets (set via `wrangler secret put <NAME>`):
+  // - SUPABASE_URL
+  // - SUPABASE_ANON_KEY
+  // - SUPABASE_SERVICE_ROLE_KEY
+  // - ANTHROPIC_API_KEY
+  // - OPENAI_API_KEY (Phase 4)
+  // - UNSPLASH_ACCESS_KEY (Phase 4)
+  // - STRIPE_SECRET_KEY (Phase 5b)
+  // - STRIPE_WEBHOOK_SECRET (Phase 5b)
 }

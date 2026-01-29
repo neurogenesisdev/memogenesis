@@ -24,6 +24,9 @@ import {
   ENHANCE_PROMPT_VERSION,
 } from '../lib/prompts/enhance-v1.0.0';
 import { rateLimit } from '../middleware/rateLimit';
+import { generateTTS, TTSError } from '../services/tts';
+import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
+import { extractSearchQuery } from '../services/imageQueryExtractor';
 
 export const cardsRoutes = new Hono<{
   Bindings: Env;
@@ -237,8 +240,8 @@ cardsRoutes.post('/generate', async (c) => {
 /**
  * POST /cards/enhance
  *
- * Enhance existing flashcards with AI-generated context, tags, and formatting fixes.
- * TTS and images are Phase 4 (return null).
+ * Enhance existing flashcards with AI-generated context, tags, formatting fixes,
+ * TTS audio, and images.
  */
 cardsRoutes.post('/enhance', async (c) => {
   const requestId = c.get('requestId');
@@ -305,13 +308,125 @@ cardsRoutes.post('/enhance', async (c) => {
     );
   }
 
-  // 4. Check if only TTS/images requested (Phase 4 placeholder)
+  const supabase = createSupabaseAdminClient(c.env);
   const hasClaudeEnhancement =
     enhancements.add_context || enhancements.add_tags || enhancements.fix_formatting;
 
-  if (!hasClaudeEnhancement) {
-    // Only TTS/images requested — return unchanged cards with null media URLs
-    const unchangedCards: EnhancedCardResponse[] = cards.map((card) => ({
+  // 4. Process Claude enhancements if requested
+  let enhancedCards: EnhancedCardResponse[];
+  let failedCards: FailedCardOutput[] = [];
+  let totalTokens = 0;
+
+  if (hasClaudeEnhancement) {
+    // Build prompt and call Claude
+    const systemPrompt = buildEnhanceSystemPrompt();
+    const userMessage = buildEnhanceUserMessage(
+      cards.map((card) => ({
+        id: card.id,
+        front: card.front,
+        back: card.back,
+        existing_tags: card.existing_tags,
+        existing_notes: card.existing_notes,
+      })),
+      {
+        add_context: enhancements.add_context,
+        add_tags: enhancements.add_tags,
+        fix_formatting: enhancements.fix_formatting,
+      },
+    );
+
+    let claudeResponse;
+    try {
+      claudeResponse = await generateCompletion(
+        {
+          systemPrompt,
+          userContent: userMessage,
+          promptVersion: ENHANCE_PROMPT_VERSION,
+          requestId,
+          maxTokens: 8192,
+        },
+        c.env,
+      );
+    } catch (error) {
+      if (error instanceof ClaudeError) {
+        const statusMap: Record<string, number> = {
+          CLAUDE_TIMEOUT: 504,
+          CLAUDE_UNAVAILABLE: 502,
+          CLAUDE_REQUEST_ERROR: 500,
+        };
+        return c.json(
+          {
+            request_id: requestId,
+            error:
+              error.code === 'CLAUDE_TIMEOUT'
+                ? 'Card enhancement timed out. Please try again.'
+                : 'Card enhancement service temporarily unavailable.',
+            code: 'INTERNAL_ERROR',
+          },
+          (statusMap[error.code] ?? 500) as 500 | 502 | 504,
+        );
+      }
+      throw error;
+    }
+
+    // Parse Claude output
+    let outputParsed;
+    try {
+      let content = claudeResponse.content.trim();
+      if (content.startsWith('```')) {
+        content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+      }
+      const rawOutput: unknown = JSON.parse(content);
+      outputParsed = EnhanceClaudeOutputSchema.safeParse(rawOutput);
+    } catch {
+      console.error(
+        JSON.stringify({
+          event: 'malformed_claude_output',
+          request_id: requestId,
+          prompt_version: ENHANCE_PROMPT_VERSION,
+          raw_length: claudeResponse.content.length,
+        }),
+      );
+      return c.json(
+        {
+          request_id: requestId,
+          error: 'Card enhancement produced invalid output. Please try again.',
+          code: 'INTERNAL_ERROR',
+        },
+        500,
+      );
+    }
+
+    if (!outputParsed.success) {
+      console.error(
+        JSON.stringify({
+          event: 'claude_output_validation_failed',
+          request_id: requestId,
+          prompt_version: ENHANCE_PROMPT_VERSION,
+          zod_errors: outputParsed.error.issues,
+        }),
+      );
+      return c.json(
+        {
+          request_id: requestId,
+          error: 'Card enhancement produced invalid output. Please try again.',
+          code: 'INTERNAL_ERROR',
+        },
+        500,
+      );
+    }
+
+    // Process enhancements (validate, merge)
+    const result = processEnhancementOutput(outputParsed.data, cards);
+    enhancedCards = result.enhanced;
+    failedCards = result.failed;
+    totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
+
+    // Record Claude usage
+    await recordUsage(userId, 'enhance', product_source, enhancedCards.length, totalTokens, supabase);
+  } else {
+    // No Claude enhancements — start with original card data
+    enhancedCards = cards.map((card) => ({
       id: card.id,
       front: card.front,
       back: card.back,
@@ -323,135 +438,132 @@ cardsRoutes.post('/enhance', async (c) => {
       image_url: null,
       image_attribution: null,
     }));
+  }
 
-    return c.json({
-      request_id: requestId,
-      enhanced_cards: unchangedCards,
-      failed_cards: [],
-      usage: {
-        cards_enhanced: cards.length,
-        tts_characters: 0,
-        cost_cents: 0,
-      },
+  // 5. Process TTS if requested (parallel with Promise.allSettled)
+  let totalTTSCharacters = 0;
+  if (enhancements.add_tts) {
+    const { tts_voice: voice, tts_language: language } = enhancements;
+
+    // Build TTS tasks for all cards (front and back)
+    const ttsTasks = enhancedCards.flatMap((card) => {
+      const tasks: Array<{
+        card: EnhancedCardResponse;
+        field: 'front' | 'back';
+        text: string;
+      }> = [];
+
+      const frontText = card.front.slice(0, 500);
+      if (frontText.length > 0) {
+        tasks.push({ card, field: 'front', text: frontText });
+      }
+
+      const backText = card.back.slice(0, 500);
+      if (backText.length > 0) {
+        tasks.push({ card, field: 'back', text: backText });
+      }
+
+      return tasks;
     });
-  }
 
-  // 5. Build prompt and call Claude
-  const systemPrompt = buildEnhanceSystemPrompt();
-  const userMessage = buildEnhanceUserMessage(
-    cards.map((card) => ({
-      id: card.id,
-      front: card.front,
-      back: card.back,
-      existing_tags: card.existing_tags,
-      existing_notes: card.existing_notes,
-    })),
-    {
-      add_context: enhancements.add_context,
-      add_tags: enhancements.add_tags,
-      fix_formatting: enhancements.fix_formatting,
-    },
-  );
-
-  let claudeResponse;
-  try {
-    claudeResponse = await generateCompletion(
-      {
-        systemPrompt,
-        userContent: userMessage,
-        promptVersion: ENHANCE_PROMPT_VERSION,
-        requestId,
-        maxTokens: 8192,
-      },
-      c.env,
-    );
-  } catch (error) {
-    if (error instanceof ClaudeError) {
-      const statusMap: Record<string, number> = {
-        CLAUDE_TIMEOUT: 504,
-        CLAUDE_UNAVAILABLE: 502,
-        CLAUDE_REQUEST_ERROR: 500,
-      };
-      return c.json(
-        {
-          request_id: requestId,
-          error:
-            error.code === 'CLAUDE_TIMEOUT'
-              ? 'Card enhancement timed out. Please try again.'
-              : 'Card enhancement service temporarily unavailable.',
-          code: 'INTERNAL_ERROR',
-        },
-        (statusMap[error.code] ?? 500) as 500 | 502 | 504,
-      );
-    }
-    throw error;
-  }
-
-  // 6. Parse Claude output
-  let outputParsed;
-  try {
-    // Strip markdown code fences if present
-    let content = claudeResponse.content.trim();
-    if (content.startsWith('```')) {
-      content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
-    }
-    const rawOutput: unknown = JSON.parse(content);
-    outputParsed = EnhanceClaudeOutputSchema.safeParse(rawOutput);
-  } catch {
-    console.error(
-      JSON.stringify({
-        event: 'malformed_claude_output',
-        request_id: requestId,
-        prompt_version: ENHANCE_PROMPT_VERSION,
-        raw_length: claudeResponse.content.length,
+    // Execute all TTS requests in parallel
+    const ttsResults = await Promise.allSettled(
+      ttsTasks.map(async ({ card, field, text }) => {
+        const result = await generateTTS(
+          { text, voice, language, requestId },
+          c.env,
+        );
+        return { card, field, result };
       }),
     );
-    return c.json(
-      {
-        request_id: requestId,
-        error: 'Card enhancement produced invalid output. Please try again.',
-        code: 'INTERNAL_ERROR',
-      },
-      500,
-    );
+
+    // Process results and update cards
+    for (const settledResult of ttsResults) {
+      if (settledResult.status === 'fulfilled') {
+        const { card, field, result } = settledResult.value;
+        if (field === 'front') {
+          card.tts_front_url = result.url;
+        } else {
+          card.tts_back_url = result.url;
+        }
+        totalTTSCharacters += result.characterCount;
+
+        // Record TTS usage (characterCount = 0 for cache hit)
+        await recordUsage(userId, 'tts', product_source, 0, result.characterCount, supabase);
+      } else {
+        // Log failure but continue
+        const error = settledResult.reason;
+        if (error instanceof TTSError) {
+          console.error(JSON.stringify({
+            event: 'tts_generation_failed',
+            request_id: requestId,
+            error_code: error.code,
+          }));
+        } else {
+          console.error(JSON.stringify({
+            event: 'tts_generation_failed',
+            request_id: requestId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          }));
+        }
+      }
+    }
   }
 
-  if (!outputParsed.success) {
-    console.error(
-      JSON.stringify({
-        event: 'claude_output_validation_failed',
-        request_id: requestId,
-        prompt_version: ENHANCE_PROMPT_VERSION,
-        zod_errors: outputParsed.error.issues,
+  // 6. Process images if requested (parallel with Promise.allSettled)
+  if (enhancements.add_images) {
+    // Execute all image searches in parallel
+    const imageResults = await Promise.allSettled(
+      enhancedCards.map(async (card) => {
+        const searchQuery = await extractSearchQuery(card.front, requestId, c.env);
+        const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
+        return { card, imageResult };
       }),
     );
-    return c.json(
-      {
-        request_id: requestId,
-        error: 'Card enhancement produced invalid output. Please try again.',
-        code: 'INTERNAL_ERROR',
-      },
-      500,
-    );
+
+    // Process results and update cards
+    for (const settledResult of imageResults) {
+      if (settledResult.status === 'fulfilled') {
+        const { card, imageResult } = settledResult.value;
+        if (imageResult) {
+          card.image_url = imageResult.url;
+          card.image_attribution = imageResult.attribution;
+
+          // Trigger download for Unsplash ToS compliance (fire-and-forget)
+          triggerDownload(imageResult.downloadLocation, c.env);
+
+          // Record image usage
+          await recordUsage(userId, 'image', product_source, 1, 0, supabase);
+        }
+      } else {
+        // Log failure but continue
+        const error = settledResult.reason;
+        if (error instanceof UnsplashError) {
+          console.error(JSON.stringify({
+            event: 'image_search_failed',
+            request_id: requestId,
+            error_code: error.code,
+          }));
+        } else {
+          console.error(JSON.stringify({
+            event: 'image_search_failed',
+            request_id: requestId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          }));
+        }
+      }
+    }
   }
 
-  // 7. Process enhancements (validate, merge)
-  const { enhanced, failed } = processEnhancementOutput(outputParsed.data, cards);
-
-  // 8. Record usage (non-fatal)
-  const supabase = createSupabaseAdminClient(c.env);
-  const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
-  await recordUsage(userId, 'enhance', product_source, enhanced.length, totalTokens, supabase);
-
-  // 9. Return response
+  // 7. Return response
   return c.json({
     request_id: requestId,
-    enhanced_cards: enhanced,
-    failed_cards: failed as FailedCardOutput[],
+    enhanced_cards: enhancedCards,
+    failed_cards: failedCards as FailedCardOutput[],
     usage: {
-      cards_enhanced: enhanced.length,
-      tts_characters: 0, // Phase 4 placeholder
-      cost_cents: 0,
+      cards_enhanced: enhancedCards.length,
+      tts_characters: totalTTSCharacters,
+      cost_cents: 0, // Calculated by billing system
     },
   });
 });

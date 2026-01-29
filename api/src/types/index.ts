@@ -14,16 +14,16 @@ export interface Env {
   // RATE_LIMIT: KVNamespace;
 
   // R2 bucket for TTS cache (Phase 4)
-  // TTS_CACHE: R2Bucket;
+  TTS_CACHE: R2Bucket;
 
   // Claude API (Phase 2)
   ANTHROPIC_API_KEY: string;
 
-  // OpenAI (Phase 4)
-  // OPENAI_API_KEY: string;
+  // OpenAI TTS (Phase 4)
+  OPENAI_API_KEY: string;
 
   // Unsplash (Phase 4)
-  // UNSPLASH_ACCESS_KEY: string;
+  UNSPLASH_ACCESS_KEY: string;
 
   // Stripe (Phase 5b)
   // STRIPE_SECRET_KEY: string;

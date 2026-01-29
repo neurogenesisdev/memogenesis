@@ -8,6 +8,7 @@ import { auth } from './middleware/auth';
 import { healthRoutes } from './routes/health';
 import { authRoutes } from './routes/auth';
 import { cardsRoutes } from './routes/cards';
+import { assetsRoutes } from './routes/assets';
 import type { Env, Variables } from './types';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -36,6 +37,7 @@ app.use('/billing/*', auth());
 
 // Protected routes
 app.route('/cards', cardsRoutes);
+app.route('/assets', assetsRoutes);
 
 // 404 handler
 app.notFound((c) => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ProductSourceSchema } from './cards';
+import { TTSVoiceSchema } from './assets';
 
 // ---------------------------------------------------------------------------
 // Input card schema (request)
@@ -23,8 +24,10 @@ export type InputCard = z.infer<typeof InputCardSchema>;
 
 export const EnhancementsSchema = z
   .object({
-    add_tts: z.boolean().default(false), // Phase 4 placeholder
-    add_images: z.boolean().default(false), // Phase 4 placeholder
+    add_tts: z.boolean().default(false),
+    tts_voice: TTSVoiceSchema.default('alloy'),
+    tts_language: z.string().min(2).max(10).default('en'), // BCP-47 language tag
+    add_images: z.boolean().default(false),
     add_context: z.boolean().default(false),
     add_tags: z.boolean().default(false),
     fix_formatting: z.boolean().default(false),

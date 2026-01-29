@@ -42,6 +42,15 @@ const TEST_ENV: Env = {
   RATE_LIMIT_ENABLED: 'false',
   FREE_TIER_ENABLED: 'false',
   ANTHROPIC_API_KEY: 'test-anthropic-key',
+  OPENAI_API_KEY: 'test-openai-key',
+  UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
+  TTS_CACHE: {
+    get: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+    list: vi.fn(),
+    head: vi.fn(),
+  } as unknown as R2Bucket,
 };
 
 // --- Helpers ---
@@ -390,8 +399,62 @@ describe('POST /cards/enhance', () => {
     });
   });
 
-  describe('Phase 4 placeholder behavior', () => {
-    it('returns unchanged cards when only TTS/images requested', async () => {
+  describe('Phase 4 TTS and image behavior', () => {
+    it('generates TTS and images when requested (no Claude enhancement)', async () => {
+      // Mock TTS API response (returns ArrayBuffer)
+      const mockTTSResponse = new ArrayBuffer(100);
+      const mockImageResponse = {
+        total: 1,
+        total_pages: 1,
+        results: [
+          {
+            id: 'photo-1',
+            urls: {
+              regular: 'https://images.unsplash.com/photo-1',
+              thumb: 'https://images.unsplash.com/photo-1-thumb',
+            },
+            links: {
+              html: 'https://unsplash.com/photos/photo-1',
+              download_location: 'https://api.unsplash.com/photos/photo-1/download',
+            },
+            user: {
+              name: 'Test Photographer',
+              links: { html: 'https://unsplash.com/@test' },
+            },
+          },
+        ],
+      };
+
+      // Mock R2 bucket - cache miss then put
+      const mockR2 = TEST_ENV.TTS_CACHE as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+      mockR2.get.mockResolvedValue(null); // Cache miss
+      mockR2.put.mockResolvedValue(undefined);
+
+      // Set up fetch mocks for TTS API and Unsplash
+      mockFetch
+        .mockImplementation((url: string) => {
+          if (url.includes('api.openai.com')) {
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              arrayBuffer: () => Promise.resolve(mockTTSResponse),
+            });
+          }
+          if (url.includes('api.unsplash.com/search')) {
+            return Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve(mockImageResponse),
+              text: () => Promise.resolve(JSON.stringify(mockImageResponse)),
+            });
+          }
+          if (url.includes('api.unsplash.com/photos')) {
+            // Download trigger
+            return Promise.resolve({ ok: true, status: 200 });
+          }
+          return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+        });
+
       const app = await createTestApp();
       const res = await postEnhance(app, {
         cards: [
@@ -421,11 +484,13 @@ describe('POST /cards/enhance', () => {
       expect(enhancedCard?.back).toBe('A1');
       expect(enhancedCard?.tags).toEqual(['original']);
       expect(enhancedCard?.notes).toBe('Original notes.');
-      expect(enhancedCard?.tts_front_url).toBeNull();
-      expect(enhancedCard?.image_url).toBeNull();
+      // Phase 4: TTS URLs are populated
+      expect(enhancedCard?.tts_front_url).toMatch(/^\/assets\/tts\/[a-f0-9]{64}$/);
+      expect(enhancedCard?.tts_back_url).toMatch(/^\/assets\/tts\/[a-f0-9]{64}$/);
+      // Phase 4: Image URL is populated
+      expect(enhancedCard?.image_url).toBe('https://images.unsplash.com/photo-1');
+      expect(enhancedCard?.image_attribution).toBe('Photo by Test Photographer on Unsplash');
       expect(json.usage?.cards_enhanced).toBe(1);
-      // Verify no Claude API call was made
-      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 
