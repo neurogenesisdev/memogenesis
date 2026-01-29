@@ -68,22 +68,23 @@ npm run db:generate            # Generate types → src/types/database.ts
 ```
 src/
 ├── index.ts              # Hono app entry
-├── routes/               # auth, cards, assets, export, billing, health
-├── middleware/           # auth, rateLimit, contentSize, requestId, usage
-├── services/             # claude, tts, unsplash, apkg, stripe
+├── routes/               # auth, cards, assets, health (export, billing: Phase 5)
+├── middleware/           # auth, rateLimit, contentSize, requestId, errorHandler
+├── services/             # claude, tts, unsplash, usage, cardValidator, enhancementProcessor, imageQueryExtractor
 ├── lib/
 │   ├── supabase.ts       # Database client
 │   ├── prompts/          # Prompt templates (versioned)
 │   └── validation/       # Zod schemas by domain
 └── types/                # index.ts (shared), database.ts (generated)
 test/
-├── fixtures/             # Test corpus for prompt validation
+├── fixtures/             # Test corpus (japanese-vocabulary.txt)
 ├── unit/                 # Service and lib tests
 └── integration/          # Route tests
 docs/
 ├── session-log.md
 ├── architecture.md
-└── spikes/               # Spike documentation
+├── research/             # Background research
+└── spikes/               # Spike documentation + code
 ```
 
 ## Code Conventions
@@ -160,13 +161,9 @@ docs/
 
 ## Test Fixtures
 Location: `test/fixtures/`
-- `wikipedia.txt` — Encyclopedic content (~1000 words)
-- `tech-docs.txt` — Technical documentation (~500 words)
-- `news.txt` — News article (~800 words)
-- `blog.txt` — Blog post (~600 words)
-- `academic.txt` — Academic abstract (~300 words)
+- `japanese-vocabulary.txt` — JLPT N5-N3 vocabulary, grammar, expressions (~4KB)
 
-Validate prompts against all fixtures before advancing phases.
+Additional domain-specific fixtures will be added as new domains are implemented.
 
 ## Session Completion
 1. `npm run typecheck` — must pass

@@ -88,7 +88,7 @@ Server-side .apkg generation is **not viable** in Cloudflare Workers. See [docs/
 - Android app: `sql.js` or native SQLite
 - Anki add-on: Python built-in `sqlite3`
 
-Spike files (`src/lib/apkg/`, `src/routes/spike.ts`, `test/integration/apkg-spike.test.ts`) to be cleaned up.
+Spike code preserved at `docs/spikes/apkg-code/` for reference when building browser extension. Temporary routes (`src/routes/spike.ts`) and tests (`test/integration/apkg-spike.test.ts`) were deleted.
 
 ### Phase 2: Card Generation (Complete)
 
@@ -208,7 +208,7 @@ CREATE TABLE public.generation_requests (
 | SUPABASE_URL | Yes | 1 | Supabase project URL |
 | SUPABASE_ANON_KEY | Yes | 1 | Supabase anonymous key |
 | SUPABASE_SERVICE_ROLE_KEY | Yes | 1 | Supabase service role key |
-| CLAUDE_API_KEY | Yes | 2 | Anthropic API key |
+| ANTHROPIC_API_KEY | Yes | 2 | Anthropic API key |
 | OPENAI_API_KEY | Yes | 4 | OpenAI API key (TTS) |
 | UNSPLASH_ACCESS_KEY | Yes | 4 | Unsplash API key |
 | STRIPE_SECRET_KEY | Yes | 5b | Stripe secret key |

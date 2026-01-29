@@ -426,7 +426,7 @@ describe('POST /cards/enhance', () => {
       };
 
       // Mock R2 bucket - cache miss then put
-      const mockR2 = TEST_ENV.TTS_CACHE as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+      const mockR2 = TEST_ENV.TTS_CACHE as unknown as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
       mockR2.get.mockResolvedValue(null); // Cache miss
       mockR2.put.mockResolvedValue(undefined);
 
