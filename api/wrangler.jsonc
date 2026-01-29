@@ -28,7 +28,13 @@
         "STRIPE_MODE": "test",
         "RATE_LIMIT_ENABLED": "false",
         "FREE_TIER_ENABLED": "false"
-      }
+      },
+      "r2_buckets": [
+        {
+          "binding": "TTS_CACHE",
+          "bucket_name": "flashcard-tts-cache"
+        }
+      ]
     },
     "production": {
       "name": "flashcard-backend",
@@ -37,7 +43,13 @@
         "STRIPE_MODE": "live",
         "RATE_LIMIT_ENABLED": "true",
         "FREE_TIER_ENABLED": "true"
-      }
+      },
+      "r2_buckets": [
+        {
+          "binding": "TTS_CACHE",
+          "bucket_name": "flashcard-tts-cache"
+        }
+      ]
     }
   }
 
