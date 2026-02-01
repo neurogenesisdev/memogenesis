@@ -1,0 +1,61 @@
+# Source: Synthesized medical education content (pharmacology, pathology, anatomy)
+# Domain: med
+# Word count: ~950
+# Purpose: Test corpus for MED domain card generation
+
+## Section 1: Pharmacology - Drug Information
+
+### Lisinopril
+Lisinopril is an ACE inhibitor used primarily for hypertension and heart failure. It works by inhibiting angiotensin-converting enzyme, which prevents the conversion of angiotensin I to angiotensin II. This results in vasodilation and decreased aldosterone secretion. Common adverse effects include dry cough (due to bradykinin accumulation), hyperkalemia, and angioedema. Contraindicated in pregnancy (teratogenic) and patients with history of ACE inhibitor-induced angioedema. Starting dose is typically 5-10 mg daily. Monitor potassium levels and renal function.
+
+### Amoxicillin
+Amoxicillin is a beta-lactam antibiotic in the penicillin class. Its mechanism involves inhibition of bacterial cell wall synthesis by binding to penicillin-binding proteins (PBPs). Primary indications include otitis media, streptococcal pharyngitis, and community-acquired pneumonia. Common adverse effects are diarrhea, rash, and nausea. Hypersensitivity reactions can range from mild rash to anaphylaxis. Cross-reactivity with cephalosporins occurs in approximately 1-2% of penicillin-allergic patients.
+
+### Confusable Pair: Lisinopril vs Losartan
+Both lisinopril and losartan are used to treat hypertension and heart failure. Lisinopril is an ACE inhibitor while losartan is an angiotensin receptor blocker (ARB). Key difference: ACE inhibitors cause dry cough in 5-20% of patients due to bradykinin accumulation; ARBs do not inhibit ACE and therefore do not cause this side effect. ARBs are often prescribed when patients cannot tolerate ACE inhibitor cough.
+
+## Section 2: Pathology - Clinical Vignettes
+
+### Case 1: Diabetic Ketoacidosis
+A 22-year-old woman with type 1 diabetes presents with nausea, vomiting, and abdominal pain for 2 days. She reports polyuria and polydipsia. Vitals: BP 100/60, HR 115, RR 28 (Kussmaul breathing). Labs show glucose 450 mg/dL, pH 7.15, bicarbonate 10 mEq/L, anion gap 24. Urinalysis positive for ketones. Diagnosis: Diabetic ketoacidosis (DKA). This metabolic emergency results from insulin deficiency leading to uncontrolled lipolysis and ketone body production.
+
+### Case 2: Acute Appendicitis
+A 16-year-old boy presents with 12 hours of periumbilical pain that has migrated to the right lower quadrant. He reports anorexia and one episode of vomiting. Temperature is 38.2C. Physical exam reveals rebound tenderness and guarding at McBurney's point (located one-third of the distance from the anterior superior iliac spine to the umbilicus). WBC is 14,000 with left shift. Diagnosis: Acute appendicitis. The classic migration of pain from periumbilical to RLQ reflects the progression from visceral to parietal peritoneal irritation.
+
+## Section 3: Pathology - Finding Associations
+
+Cherry-red spot on macula is classically associated with Tay-Sachs disease, a lysosomal storage disorder caused by hexosaminidase A deficiency. The spot appears red because the fovea lacks ganglion cells that accumulate the undigested GM2 ganglioside.
+
+Kayser-Fleischer rings are golden-brown copper deposits in the cornea's Descemet membrane. They are pathognomonic for Wilson disease when present with neuropsychiatric symptoms. Wilson disease is caused by mutations in the ATP7B gene leading to copper accumulation.
+
+Janeway lesions are small, painless, erythematous macules on the palms and soles. They are associated with infective endocarditis and result from septic emboli. In contrast, Osler nodes are painful, raised lesions on the fingers and toes, also seen in endocarditis but thought to be immune-mediated.
+
+## Section 4: Anatomy - Structure-Function
+
+The vagus nerve (cranial nerve X) provides parasympathetic innervation to thoracic and abdominal organs. It slows heart rate by releasing acetylcholine at the SA and AV nodes. The right vagus nerve primarily innervates the SA node, while the left vagus primarily innervates the AV node. Clinical relevance: Vagal maneuvers can terminate supraventricular tachycardia.
+
+The brachial plexus originates from the ventral rami of C5-T1 spinal nerves. The roots form trunks (superior, middle, inferior), which divide into anterior and posterior divisions, then form cords (lateral, medial, posterior) named by their relationship to the axillary artery. Clinical relevance: Erb-Duchenne palsy (C5-C6 injury) causes "waiter's tip" position; Klumpke palsy (C8-T1) causes claw hand deformity.
+
+The radial nerve innervates the posterior compartment of the arm and forearm. It provides motor function to wrist extensors and sensation to the posterior arm, forearm, and dorsal hand. Injury at the spiral groove of the humerus causes wrist drop due to loss of wrist extensor function.
+
+## Section 5: Mechanism Pathways (Suitable for Cloze)
+
+The renin-angiotensin-aldosterone system (RAAS): Renin converts angiotensinogen to angiotensin I. ACE converts angiotensin I to angiotensin II. Angiotensin II causes vasoconstriction and stimulates aldosterone release from the adrenal cortex.
+
+The coagulation cascade intrinsic pathway: Factor XII is activated by contact with collagen. Factor XII activates Factor XI, which activates Factor IX. Factor IXa combines with Factor VIIIa to activate Factor X.
+
+Insulin signaling: Insulin binds to the insulin receptor tyrosine kinase. This activates IRS-1, which activates PI3K. PI3K activates Akt (protein kinase B), which promotes GLUT4 translocation to the cell membrane.
+
+## Section 6: Edge Cases (Should Be Filtered as Unsuitable)
+
+### Complex management algorithm (should be flagged as systems_thinking):
+Management of acute coronary syndrome depends on multiple factors including ST-segment changes, troponin levels, hemodynamic stability, bleeding risk, time since symptom onset, and available interventional capabilities. Treatment decisions involve balancing the benefits of early invasive strategy against conservative management, considering antiplatelet therapy, anticoagulation, and potential need for revascularization. Each factor influences the others in complex ways that must be individualized for each patient.
+
+### Open-ended discussion (should be flagged as open_ended):
+Compare and contrast the treatment approaches for systolic versus diastolic heart failure. Discuss how guideline-directed medical therapy differs between these conditions and analyze the evidence base supporting each treatment modality.
+
+### Opinion-based treatment preference (should be flagged as opinion):
+Cardiology is the best medical specialty because the heart is the most important organ. Heart diseases are more interesting than other conditions.
+
+### Insufficient drug information (should be flagged as insufficient_detail):
+Aspirin - blood thinner.

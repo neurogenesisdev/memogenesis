@@ -1,0 +1,70 @@
+# Source: Synthesized from general encyclopedic knowledge (biology, physics, history, art)
+# Domain: general
+# Word count: ~730
+# Purpose: Test corpus for GENERAL domain card generation
+
+## Section 1: Simple Definitions
+
+Mitochondria are organelles found in eukaryotic cells that generate most of the cell's supply of adenosine triphosphate (ATP), used as a source of chemical energy.
+
+Inertia is the resistance of any physical object to a change in its velocity. An object at rest stays at rest and an object in motion stays in motion unless acted upon by an external force.
+
+The Renaissance was a cultural movement that began in Italy in the 14th century and spread throughout Europe. It marked a renewed interest in classical Greek and Roman art, literature, and philosophy.
+
+## Section 2: Facts and Dates
+
+The French Revolution began in 1789 with the storming of the Bastille and ended in 1799 when Napoleon Bonaparte seized power in a coup d'état.
+
+Mount Everest stands at 8,849 meters (29,032 feet) above sea level, making it the highest mountain on Earth measured from sea level.
+
+The speed of light in a vacuum is exactly 299,792,458 meters per second. This value is used to define the meter in the International System of Units.
+
+## Section 3: Cause and Effect Relationships
+
+The greenhouse effect occurs when certain gases in Earth's atmosphere trap heat from the sun. Carbon dioxide, methane, and water vapor are the primary greenhouse gases.
+
+Tectonic plate movement causes earthquakes when plates collide, separate, or slide past each other. The release of accumulated stress along fault lines produces seismic waves.
+
+Photosynthesis converts carbon dioxide and water into glucose and oxygen. This process requires sunlight and chlorophyll, which is found in plant chloroplasts.
+
+## Section 4: Short Enumerations (Should NOT Split)
+
+The three states of matter are solid, liquid, and gas. Plasma is sometimes considered a fourth state but is not commonly encountered at normal temperatures.
+
+The three branches of the United States government are the executive, legislative, and judicial branches. This separation was established by the Constitution to prevent any single branch from gaining too much power.
+
+## Section 5: Long Enumerations (SHOULD Split into Separate Cards)
+
+The eight planets of our solar system, in order from the sun, are Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. Pluto was reclassified as a dwarf planet in 2006.
+
+The seven continents of Earth are Africa, Antarctica, Asia, Australia, Europe, North America, and South America. Asia is the largest continent by both land area and population.
+
+## Section 6: Pattern Completion (Suitable for Cloze)
+
+The order of operations in mathematics follows the PEMDAS sequence: Parentheses, Exponents, Multiplication, Division, Addition, Subtraction.
+
+The scientific method follows these steps: observation, hypothesis, experiment, analysis, conclusion. This systematic approach helps ensure reproducible results.
+
+In music, the notes of the C major scale are C, D, E, F, G, A, B. There are no sharps or flats in the C major scale.
+
+## Section 7: Relationships and Associations
+
+The Mona Lisa was painted by Leonardo da Vinci around 1503-1519. It is housed in the Louvre Museum in Paris and is considered one of the most famous paintings in the world.
+
+DNA stands for deoxyribonucleic acid. It contains the genetic instructions for the development and functioning of all known living organisms.
+
+The capital of Japan is Tokyo. It became the capital in 1868 when Emperor Meiji moved the imperial seat from Kyoto.
+
+## Section 8: Edge Cases (Should Be Filtered as Unsuitable)
+
+### Systems thinking (should be flagged as systems_thinking):
+Climate change is driven by a complex interplay of factors including greenhouse gas emissions, deforestation, ocean acidification, melting ice caps, and changing weather patterns. These factors create feedback loops that amplify or dampen each other. For example, melting ice reduces Earth's reflectivity, which causes more warming, which melts more ice. Scientists continue to debate which interventions would be most effective.
+
+### Open-ended analysis (should be flagged as open_ended):
+Discuss the implications of artificial intelligence on employment and society. Consider both positive and negative effects, and analyze how different industries might be affected. What policies should governments implement to address these changes?
+
+### Opinion without evidence (should be flagged as opinion):
+Shakespeare is the greatest writer in the English language. His works are superior to all other literature because they capture universal human truths better than any other author.
+
+### Insufficient detail (should be flagged as insufficient_detail):
+Water - H2O.

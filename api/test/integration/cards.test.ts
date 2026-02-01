@@ -283,7 +283,7 @@ describe('POST /cards/generate', () => {
       const res = await postGenerate(app, {
         content: 'Test',
         content_type: 'text',
-        domain: 'med',
+        domain: 'stem', // Invalid domain - only lang, general, med are supported
         product_source: 'api',
       });
 
@@ -434,6 +434,157 @@ describe('POST /cards/generate', () => {
       expect(res.status).toBe(500);
       const json = (await res.json()) as GenerateResponseBody;
       expect(json.code).toBe('INTERNAL_ERROR');
+    });
+  });
+
+  describe('GENERAL domain — successful generation', () => {
+    function makeValidGeneralCardOutput() {
+      return {
+        front: 'What is photosynthesis?',
+        back: 'The process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen',
+        card_type: 'basic',
+        tags: ['category::biology', 'difficulty::basic', 'type::definition'],
+        notes: 'Key equation: 6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂',
+        source_quote: 'Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen.',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        general_metadata: {
+          category: 'biology',
+          difficulty_level: 'basic',
+        },
+      };
+    }
+
+    it('generates GENERAL domain cards successfully', async () => {
+      const cardOutput = makeValidGeneralCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen.',
+        content_type: 'text',
+        domain: 'general',
+        product_source: 'browser_extension',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+    });
+
+    it('rejects GENERAL cards with low confidence scores', async () => {
+      const validCard = makeValidGeneralCardOutput();
+      const invalidCard = {
+        ...makeValidGeneralCardOutput(),
+        front: 'What is this concept?',
+        confidence_scores: { atomicity: 0.5, self_contained: 0.6 },
+      };
+      const claudeContent = makeClaudeOutput([validCard, invalidCard]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test content',
+        content_type: 'text',
+        domain: 'general',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.rejected).toHaveLength(1);
+    });
+  });
+
+  describe('MED domain — successful generation', () => {
+    function makeValidMedCardOutput() {
+      return {
+        front: 'What is the mechanism of action of metformin?',
+        back: 'Decreases hepatic gluconeogenesis and increases insulin sensitivity',
+        card_type: 'basic',
+        tags: ['subdomain::pharmacology', 'system::endocrine', 'type::mechanism'],
+        notes: '',
+        source_quote: 'It works by decreasing hepatic gluconeogenesis and increasing insulin sensitivity.',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        med_metadata: {
+          sub_domain: 'pharmacology',
+          card_subtype: 'mechanism_card',
+          drug_class: 'Biguanide',
+        },
+      };
+    }
+
+    it('generates MED domain cards successfully', async () => {
+      const cardOutput = makeValidMedCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Metformin works by decreasing hepatic gluconeogenesis and increasing insulin sensitivity.',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+    });
+
+    it('rejects MED cards with low confidence scores', async () => {
+      const validCard = makeValidMedCardOutput();
+      const invalidCard = {
+        ...makeValidMedCardOutput(),
+        confidence_scores: { atomicity: 0.5, self_contained: 1.0 },
+      };
+      const claudeContent = makeClaudeOutput([validCard, invalidCard]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test medical content',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.rejected).toHaveLength(1);
+    });
+
+    it('includes warnings in response for MED domain', async () => {
+      const cardWithWarning = {
+        ...makeValidMedCardOutput(),
+        med_metadata: {
+          sub_domain: 'pharmacology',
+          card_subtype: 'drug_card',
+          // drug_class intentionally omitted to trigger warning
+        },
+      };
+      const claudeContent = makeClaudeOutput([cardWithWarning]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test medical content',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.warnings).toBeDefined();
+      expect(json.warnings?.some((w) => w.includes('drug_class'))).toBe(true);
     });
   });
 });

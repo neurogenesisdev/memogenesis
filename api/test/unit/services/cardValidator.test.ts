@@ -1,6 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { validateLANGCard, filterAndValidateCards } from '../../../src/services/cardValidator';
-import type { LANGCard, LANGGenerateOutput } from '../../../src/lib/validation/cards';
+import {
+  validateLANGCard,
+  filterAndValidateCards,
+  validateGeneralCard,
+  filterAndValidateGeneralCards,
+  validateMedCard,
+  filterAndValidateMedCards,
+} from '../../../src/services/cardValidator';
+import type {
+  LANGCard,
+  LANGGenerateOutput,
+  GeneralCard,
+  GeneralGenerateOutput,
+  MedCard,
+  MedGenerateOutput,
+} from '../../../src/lib/validation/cards';
 
 // --- Helpers ---
 
@@ -205,5 +219,379 @@ describe('filterAndValidateCards', () => {
     expect(result.valid).toHaveLength(0);
     expect(result.rejected).toHaveLength(0);
     expect(result.unsuitable).toHaveLength(1);
+  });
+});
+
+// --- GENERAL domain helpers ---
+
+function makeValidGeneralCard(overrides: Partial<GeneralCard> = {}): GeneralCard {
+  return {
+    front: 'What is photosynthesis?',
+    back: 'The process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen',
+    card_type: 'basic',
+    tags: ['category::biology', 'difficulty::basic', 'type::definition'],
+    notes: 'Key equation: 6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂',
+    source_quote: 'Photosynthesis is the process by which plants convert sunlight, water, and carbon dioxide into glucose and oxygen.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    general_metadata: {
+      category: 'biology',
+      difficulty_level: 'basic',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidGeneralClozeCard(overrides: Partial<GeneralCard> = {}): GeneralCard {
+  return {
+    front: 'The three branches of US government are executive, legislative, and {{c1::judicial}}',
+    back: 'judicial',
+    card_type: 'cloze',
+    tags: ['category::civics', 'difficulty::basic', 'type::enumeration'],
+    notes: '',
+    source_quote: 'The three branches of US government are executive, legislative, and judicial.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    general_metadata: {
+      category: 'civics',
+      difficulty_level: 'basic',
+    },
+    ...overrides,
+  };
+}
+
+// --- GENERAL domain tests ---
+
+describe('validateGeneralCard', () => {
+  it('passes a valid basic card', () => {
+    const result = validateGeneralCard(makeValidGeneralCard());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('passes a valid cloze card', () => {
+    const result = validateGeneralCard(makeValidGeneralClozeCard());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('rejects card with atomicity below threshold', () => {
+    const card = makeValidGeneralCard({
+      confidence_scores: { atomicity: 0.5, self_contained: 1.0 },
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Atomicity score 0.5 is below 0.7 threshold');
+  });
+
+  it('rejects card with self_contained below threshold', () => {
+    const card = makeValidGeneralCard({
+      confidence_scores: { atomicity: 1.0, self_contained: 0.6 },
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Self-contained score 0.6 is below 0.7 threshold');
+  });
+
+  it('rejects card with missing source quote', () => {
+    const card = makeValidGeneralCard({ source_quote: '' });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Source quote is missing or too short');
+  });
+
+  it('rejects card with answer exceeding 20 words', () => {
+    const card = makeValidGeneralCard({
+      back: 'This is a very long answer that has way too many words and exceeds the hard limit of twenty words that we set for concise answers in the system',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('exceeding 20-word hard limit'))).toBe(true);
+  });
+
+  it('detects context leakage in front field', () => {
+    const card = makeValidGeneralCard({
+      front: 'What is this process called?',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Question may not be self-contained (contains "this", "that", etc.)');
+  });
+
+  it('rejects cloze card without {{c1::}} syntax', () => {
+    const card = makeValidGeneralClozeCard({ front: 'The three branches are executive, legislative, and judicial' });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Cloze card missing valid cloze syntax {{c1::...}}');
+  });
+
+  it('accumulates multiple errors', () => {
+    const card = makeValidGeneralCard({
+      source_quote: '',
+      confidence_scores: { atomicity: 0.3, self_contained: 0.4 },
+      front: 'What is this?',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('filterAndValidateGeneralCards', () => {
+  it('separates valid and rejected cards', () => {
+    const output: GeneralGenerateOutput = {
+      cards: [
+        makeValidGeneralCard(),
+        makeValidGeneralCard({ confidence_scores: { atomicity: 0.3, self_contained: 1.0 } }),
+        makeValidGeneralCard(),
+      ],
+      unsuitable_content: [],
+    };
+
+    const result = filterAndValidateGeneralCards(output);
+    expect(result.valid).toHaveLength(2);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0]!.errors).toContain('Atomicity score 0.3 is below 0.7 threshold');
+  });
+
+  it('passes through unsuitable content', () => {
+    const output: GeneralGenerateOutput = {
+      cards: [makeValidGeneralCard()],
+      unsuitable_content: [
+        {
+          content: 'Complex systems thinking content',
+          reason: 'systems_thinking',
+          explanation: 'Requires concept mapping.',
+        },
+      ],
+    };
+
+    const result = filterAndValidateGeneralCards(output);
+    expect(result.valid).toHaveLength(1);
+    expect(result.unsuitable).toHaveLength(1);
+    expect(result.unsuitable[0]!.reason).toBe('systems_thinking');
+  });
+});
+
+// --- MED domain helpers ---
+
+function makeValidMedCard(overrides: Partial<MedCard> = {}): MedCard {
+  return {
+    front: 'What is the mechanism of action of metformin?',
+    back: 'Decreases hepatic gluconeogenesis and increases insulin sensitivity',
+    card_type: 'basic',
+    tags: ['subdomain::pharmacology', 'system::endocrine', 'type::mechanism'],
+    notes: '',
+    source_quote: 'It works by decreasing hepatic gluconeogenesis and increasing insulin sensitivity.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    med_metadata: {
+      sub_domain: 'pharmacology',
+      card_subtype: 'mechanism_card',
+      drug_class: 'Biguanide',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidMedDrugSummaryCard(overrides: Partial<MedCard> = {}): MedCard {
+  return {
+    front: 'Metformin',
+    back: '• Class: Biguanide\n• MOA: ↓ hepatic gluconeogenesis, ↑ insulin sensitivity\n• Use: First-line T2DM\n• Adverse: GI upset; rare lactic acidosis',
+    card_type: 'basic',
+    tags: ['subdomain::pharmacology', 'system::endocrine', 'type::drug-card', 'high-yield'],
+    notes: 'Summary card. See atomic cards for individual facts.',
+    source_quote: 'Metformin is a biguanide used as first-line treatment for type 2 diabetes.',
+    confidence_scores: { atomicity: 0.7, self_contained: 1.0 },
+    med_metadata: {
+      sub_domain: 'pharmacology',
+      card_subtype: 'drug_card',
+      drug_class: 'Biguanide',
+      red_flag: 'Contraindicated in eGFR <30 due to lactic acidosis risk',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidMedClozeCard(overrides: Partial<MedCard> = {}): MedCard {
+  return {
+    front: 'ACE inhibitors prevent the conversion of {{c1::angiotensin I}} to {{c2::angiotensin II}}',
+    back: 'angiotensin I → angiotensin II',
+    card_type: 'cloze',
+    tags: ['subdomain::pharmacology', 'system::cardiovascular', 'type::mechanism'],
+    notes: 'This is the RAAS pathway step blocked by ACE inhibitors',
+    source_quote: 'prevents the conversion of angiotensin I to angiotensin II',
+    confidence_scores: { atomicity: 0.9, self_contained: 1.0 },
+    med_metadata: {
+      sub_domain: 'pharmacology',
+      card_subtype: 'mechanism_card',
+      drug_class: 'ACE inhibitor',
+    },
+    ...overrides,
+  };
+}
+
+// --- MED domain tests ---
+
+describe('validateMedCard', () => {
+  it('passes a valid basic card', () => {
+    const result = validateMedCard(makeValidMedCard());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('passes a valid cloze card', () => {
+    const result = validateMedCard(makeValidMedClozeCard());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('passes drug summary card with long answer (bullet format)', () => {
+    const result = validateMedCard(makeValidMedDrugSummaryCard());
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('rejects card with atomicity below threshold', () => {
+    const card = makeValidMedCard({
+      confidence_scores: { atomicity: 0.5, self_contained: 1.0 },
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Atomicity score 0.5 is below 0.7 threshold');
+  });
+
+  it('rejects card with self_contained below threshold', () => {
+    const card = makeValidMedCard({
+      confidence_scores: { atomicity: 1.0, self_contained: 0.6 },
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Self-contained score 0.6 is below 0.7 threshold');
+  });
+
+  it('rejects card with missing source quote', () => {
+    const card = makeValidMedCard({ source_quote: 'short' });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Source quote is missing or too short');
+  });
+
+  it('rejects non-drug-summary card with answer exceeding 20 words', () => {
+    const card = makeValidMedCard({
+      back: 'This is a very long answer that has way too many words and exceeds the hard limit of twenty words that we set for concise answers in the medical flashcard system',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('exceeding 20-word hard limit'))).toBe(true);
+  });
+
+  it('detects context leakage in front field', () => {
+    const card = makeValidMedCard({
+      front: 'What is the mechanism of this patient drug?',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Question may not be self-contained');
+  });
+
+  it('rejects cloze card without {{c1::}} syntax', () => {
+    const card = makeValidMedClozeCard({
+      front: 'ACE inhibitors prevent the conversion of angiotensin I to angiotensin II',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Cloze card missing valid cloze syntax {{c1::...}}');
+  });
+
+  it('warns when cloze used for clinical vignette', () => {
+    const card = makeValidMedClozeCard({
+      med_metadata: {
+        sub_domain: 'pathology',
+        card_subtype: 'vignette_card',
+      },
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toContain('Cloze format used for clinical vignette—consider basic Q&A');
+  });
+
+  it('warns when drug card missing drug_class', () => {
+    const card = makeValidMedCard({
+      med_metadata: {
+        sub_domain: 'pharmacology',
+        card_subtype: 'drug_card',
+        // drug_class intentionally omitted
+      },
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toContain('Drug card missing drug_class in metadata');
+  });
+
+  it('warns when answer between 15-20 words (soft limit)', () => {
+    const card = makeValidMedCard({
+      back: 'This answer has exactly sixteen words which is between the soft limit of fifteen and hard limit of twenty',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.warnings.some((w) => w.includes('soft limit is 15'))).toBe(true);
+  });
+});
+
+describe('filterAndValidateMedCards', () => {
+  it('separates valid and rejected cards', () => {
+    const output: MedGenerateOutput = {
+      cards: [
+        makeValidMedCard(),
+        makeValidMedCard({ confidence_scores: { atomicity: 0.3, self_contained: 1.0 } }),
+        makeValidMedCard(),
+      ],
+      unsuitable_content: [],
+    };
+
+    const result = filterAndValidateMedCards(output);
+    expect(result.valid).toHaveLength(2);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0]!.errors).toContain('Atomicity score 0.3 is below 0.7 threshold');
+  });
+
+  it('passes through unsuitable content', () => {
+    const output: MedGenerateOutput = {
+      cards: [makeValidMedCard()],
+      unsuitable_content: [
+        {
+          content: 'Complex management algorithm',
+          reason: 'systems_thinking',
+          explanation: 'Requires treatment flowchart.',
+        },
+      ],
+    };
+
+    const result = filterAndValidateMedCards(output);
+    expect(result.valid).toHaveLength(1);
+    expect(result.unsuitable).toHaveLength(1);
+    expect(result.unsuitable[0]!.reason).toBe('systems_thinking');
+  });
+
+  it('aggregates warnings from all cards', () => {
+    const output: MedGenerateOutput = {
+      cards: [
+        makeValidMedCard({
+          med_metadata: {
+            sub_domain: 'pharmacology',
+            card_subtype: 'drug_card',
+          },
+        }),
+        makeValidMedCard({
+          med_metadata: {
+            sub_domain: 'pharmacology',
+            card_subtype: 'drug_card',
+          },
+        }),
+      ],
+      unsuitable_content: [],
+    };
+
+    const result = filterAndValidateMedCards(output);
+    expect(result.valid).toHaveLength(2);
+    expect(result.warnings.filter((w) => w.includes('drug_class'))).toHaveLength(2);
   });
 });

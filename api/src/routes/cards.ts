@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
-import { GenerateRequestSchema, LANGGenerateOutputSchema } from '../lib/validation/cards';
+import {
+  GenerateRequestSchema,
+  LANGGenerateOutputSchema,
+  GeneralGenerateOutputSchema,
+  MedGenerateOutputSchema,
+  type CardDomain,
+} from '../lib/validation/cards';
 import {
   EnhanceRequestSchema,
   EnhanceClaudeOutputSchema,
@@ -9,15 +15,31 @@ import {
 } from '../lib/validation/enhance';
 import { generateCompletion, ClaudeError } from '../services/claude';
 import { canGenerateCards, getUserUsageStatus, recordUsage } from '../services/usage';
-import { filterAndValidateCards } from '../services/cardValidator';
+import {
+  filterAndValidateCards,
+  filterAndValidateGeneralCards,
+  filterAndValidateMedCards,
+} from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import {
-  buildSystemPrompt,
-  buildUserMessage,
-  PROMPT_VERSION,
+  buildSystemPrompt as buildLangSystemPrompt,
+  buildUserMessage as buildLangUserMessage,
+  PROMPT_VERSION as LANG_PROMPT_VERSION,
   LANG_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/lang-v1.0.0';
+import {
+  buildSystemPrompt as buildGeneralSystemPrompt,
+  buildUserMessage as buildGeneralUserMessage,
+  PROMPT_VERSION as GENERAL_PROMPT_VERSION,
+  GENERAL_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/general-v1.0.0';
+import {
+  buildSystemPrompt as buildMedSystemPrompt,
+  buildUserMessage as buildMedUserMessage,
+  PROMPT_VERSION as MED_PROMPT_VERSION,
+  MED_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/med-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -27,6 +49,76 @@ import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
+import type { z } from 'zod';
+
+/**
+ * Filter result type returned by domain validators
+ */
+interface FilterResult {
+  valid: unknown[];
+  rejected: Array<{ card: unknown; errors: string[] }>;
+  unsuitable: unknown[];
+  warnings?: string[];
+}
+
+/**
+ * Domain configuration type for type-safe dispatch
+ */
+interface DomainConfig {
+  buildSystemPrompt: () => string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  buildUserMessage: (content: string, options: any) => string;
+  promptVersion: string;
+  outputSchema: Record<string, unknown>;
+  zodSchema: z.ZodTypeAny;
+  validateAndFilter: (output: unknown) => FilterResult;
+}
+
+/**
+ * Get domain-specific configuration for prompt building, parsing, and validation
+ */
+function getDomainConfig(domain: CardDomain): DomainConfig {
+  switch (domain) {
+    case 'lang':
+      return {
+        buildSystemPrompt: buildLangSystemPrompt,
+        buildUserMessage: buildLangUserMessage,
+        promptVersion: LANG_PROMPT_VERSION,
+        outputSchema: LANG_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: LANGGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = LANGGenerateOutputSchema.parse(output);
+          const result = filterAndValidateCards(parsed);
+          return { ...result, warnings: [] };
+        },
+      };
+    case 'general':
+      return {
+        buildSystemPrompt: buildGeneralSystemPrompt,
+        buildUserMessage: buildGeneralUserMessage,
+        promptVersion: GENERAL_PROMPT_VERSION,
+        outputSchema: GENERAL_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: GeneralGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = GeneralGenerateOutputSchema.parse(output);
+          const result = filterAndValidateGeneralCards(parsed);
+          return { ...result, warnings: [] };
+        },
+      };
+    case 'med':
+      return {
+        buildSystemPrompt: buildMedSystemPrompt,
+        buildUserMessage: buildMedUserMessage,
+        promptVersion: MED_PROMPT_VERSION,
+        outputSchema: MED_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: MedGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = MedGenerateOutputSchema.parse(output);
+          return filterAndValidateMedCards(parsed);
+        },
+      };
+  }
+}
 
 export const cardsRoutes = new Hono<{
   Bindings: Env;
@@ -41,7 +133,7 @@ cardsRoutes.use('/enhance', rateLimit({ maxRequests: 10, windowMs: 60_000 }));
  * POST /cards/generate
  *
  * Generate flashcards from content using Claude.
- * Currently supports LANG domain (Japanese-English) only.
+ * Supports LANG (Japanese-English), GENERAL, and MED domains.
  */
 cardsRoutes.post('/generate', async (c) => {
   const requestId = c.get('requestId');
@@ -88,17 +180,8 @@ cardsRoutes.post('/generate', async (c) => {
 
   const { content, domain, product_source, options } = parsed.data;
 
-  // 2. Check domain support (MVP: lang only)
-  if (domain !== 'lang') {
-    return c.json(
-      {
-        request_id: requestId,
-        error: `Domain '${domain}' is not supported. Available domains: lang`,
-        code: 'VALIDATION_ERROR',
-      },
-      400,
-    );
-  }
+  // 2. Get domain configuration
+  const domainConfig = getDomainConfig(domain);
 
   // 3. Check usage allowance
   const supabase = createSupabaseAdminClient(c.env);
@@ -119,9 +202,9 @@ cardsRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 4. Build prompt
-  const systemPrompt = buildSystemPrompt();
-  const userMessage = buildUserMessage(content, options);
+  // 4. Build prompt using domain configuration
+  const systemPrompt = domainConfig.buildSystemPrompt();
+  const userMessage = domainConfig.buildUserMessage(content, options);
 
   // 5. Call Claude
   let claudeResponse;
@@ -130,10 +213,10 @@ cardsRoutes.post('/generate', async (c) => {
       {
         systemPrompt,
         userContent: userMessage,
-        promptVersion: PROMPT_VERSION,
+        promptVersion: domainConfig.promptVersion,
         requestId,
         maxTokens: 8192,
-        responseSchema: LANG_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        responseSchema: domainConfig.outputSchema,
       },
       c.env,
     );
@@ -160,21 +243,21 @@ cardsRoutes.post('/generate', async (c) => {
   }
 
   // 6. Parse Claude output
-  let outputParsed;
+  let rawOutput: unknown;
   try {
     // Strip markdown code fences if present
-    let content = claudeResponse.content.trim();
-    if (content.startsWith('```')) {
-      content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+    let responseContent = claudeResponse.content.trim();
+    if (responseContent.startsWith('```')) {
+      responseContent = responseContent.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
     }
-    const rawOutput: unknown = JSON.parse(content);
-    outputParsed = LANGGenerateOutputSchema.safeParse(rawOutput);
+    rawOutput = JSON.parse(responseContent);
   } catch {
     console.error(
       JSON.stringify({
         event: 'malformed_claude_output',
         request_id: requestId,
-        prompt_version: PROMPT_VERSION,
+        prompt_version: domainConfig.promptVersion,
+        domain,
         raw_length: claudeResponse.content.length,
       }),
     );
@@ -188,13 +271,16 @@ cardsRoutes.post('/generate', async (c) => {
     );
   }
 
-  if (!outputParsed.success) {
+  // 7. Validate with domain-specific Zod schema
+  const zodResult = domainConfig.zodSchema.safeParse(rawOutput);
+  if (!zodResult.success) {
     console.error(
       JSON.stringify({
         event: 'claude_output_validation_failed',
         request_id: requestId,
-        prompt_version: PROMPT_VERSION,
-        zod_errors: outputParsed.error.issues,
+        prompt_version: domainConfig.promptVersion,
+        domain,
+        zod_errors: zodResult.error.issues,
       }),
     );
     return c.json(
@@ -207,33 +293,41 @@ cardsRoutes.post('/generate', async (c) => {
     );
   }
 
-  // 7. Post-process validation
-  const { valid, rejected, unsuitable } = filterAndValidateCards(outputParsed.data);
+  // 8. Post-process validation using domain-specific validator
+  const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
+    domainConfig.validateAndFilter(zodResult.data);
 
-  // 8. Record usage (only count valid cards, non-fatal)
+  // 9. Record usage (only count valid cards, non-fatal)
   const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
-  await recordUsage(userId, 'generate', product_source, valid.length, totalTokens, supabase);
+  await recordUsage(
+    userId,
+    'generate',
+    product_source,
+    (valid as unknown[]).length,
+    totalTokens,
+    supabase,
+  );
 
-  // 9. Get updated usage status
+  // 10. Get updated usage status
   let freeRemaining: number | null = null;
   if (freeTierEnabled) {
     const usageStatus = await getUserUsageStatus(userId, supabase);
     freeRemaining = usageStatus.freeCardsRemaining;
   }
 
-  // 10. Return response
+  // 11. Return response
   return c.json({
     request_id: requestId,
     cards: valid,
     ...(rejected.length > 0 ? { rejected } : {}),
     ...(unsuitable.length > 0 ? { unsuitable_content: unsuitable } : {}),
     usage: {
-      cards_generated: valid.length,
+      cards_generated: (valid as unknown[]).length,
       cards_rejected: rejected.length,
       free_remaining: freeRemaining,
       tokens_used: totalTokens,
     },
-    warnings: [],
+    warnings: validationWarnings,
   });
 });
 

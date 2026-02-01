@@ -6,10 +6,11 @@ import { z } from 'zod';
 
 /**
  * Supported card generation domains.
- * MVP: LANG (Japanese-English) only. Expand as domains are validated.
  */
 export const CardDomainSchema = z.enum([
-  'lang', // Japanese-English (MVP)
+  'lang', // Japanese-English
+  'general', // General knowledge, academic facts, definitions
+  'med', // Medical education (pharmacology, pathology, anatomy)
 ]);
 
 export type CardDomain = z.infer<typeof CardDomainSchema>;
@@ -128,6 +129,149 @@ export const LANGGenerateOutputSchema = z.object({
 });
 
 export type LANGGenerateOutput = z.infer<typeof LANGGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// GENERAL domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * GENERAL-specific metadata for general knowledge cards.
+ */
+export const GeneralMetadataSchema = z.object({
+  category: z.string(),
+  difficulty_level: z.enum(['basic', 'intermediate', 'advanced']),
+  related_concepts: z.array(z.string()).optional(),
+});
+
+export type GeneralMetadata = z.infer<typeof GeneralMetadataSchema>;
+
+/**
+ * A single GENERAL flashcard produced by Claude.
+ */
+export const GeneralCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  general_metadata: GeneralMetadataSchema,
+});
+
+export type GeneralCard = z.infer<typeof GeneralCardSchema>;
+
+/**
+ * Unsuitable content for GENERAL domain (extended reasons).
+ */
+export const GeneralUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type GeneralUnsuitableContent = z.infer<typeof GeneralUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for GENERAL card generation.
+ */
+export const GeneralGenerateOutputSchema = z.object({
+  cards: z.array(GeneralCardSchema),
+  unsuitable_content: z.array(GeneralUnsuitableContentSchema).default([]),
+});
+
+export type GeneralGenerateOutput = z.infer<typeof GeneralGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// MED domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * MED sub-domains for routing medical content.
+ */
+export const MedSubDomainSchema = z.enum(['anatomy', 'pathology', 'pharmacology']);
+export type MedSubDomain = z.infer<typeof MedSubDomainSchema>;
+
+/**
+ * MED card subtypes for categorization.
+ */
+export const MedCardSubtypeSchema = z.enum([
+  'drug_card',
+  'mechanism_card',
+  'vignette_card',
+  'finding_card',
+  'structure_card',
+  'clinical_pearl',
+]);
+export type MedCardSubtype = z.infer<typeof MedCardSubtypeSchema>;
+
+/**
+ * MED-specific metadata for medical flashcards.
+ */
+export const MedMetadataSchema = z.object({
+  sub_domain: MedSubDomainSchema,
+  card_subtype: MedCardSubtypeSchema,
+  source_citation: z.string().optional(),
+  clinical_pearl: z.string().optional(),
+  red_flag: z.string().optional(),
+  drug_class: z.string().optional(),
+  distinguishing_features: z.string().optional(),
+});
+
+export type MedMetadata = z.infer<typeof MedMetadataSchema>;
+
+/**
+ * A single MED flashcard produced by Claude.
+ */
+export const MedCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  med_metadata: MedMetadataSchema,
+});
+
+export type MedCard = z.infer<typeof MedCardSchema>;
+
+/**
+ * Unsuitable content for MED domain (same as GENERAL).
+ */
+export const MedUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type MedUnsuitableContent = z.infer<typeof MedUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for MED card generation.
+ */
+export const MedGenerateOutputSchema = z.object({
+  cards: z.array(MedCardSchema),
+  unsuitable_content: z.array(MedUnsuitableContentSchema).default([]),
+});
+
+export type MedGenerateOutput = z.infer<typeof MedGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

@@ -2,8 +2,8 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 4 complete — TTS and images working
-- **Last Session**: Session 8 (2026-01-29) — Phase 4 TTS/images deployed to staging
+- **Phase**: 4 complete — TTS, images, multi-domain generation (LANG, GENERAL, MED)
+- **Last Session**: Session 9 (2026-02-01) — Added GENERAL and MED domain support
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Blockers**: None — ready for Phase 5 (export/billing) or production
 <!-- Update at start of each session -->

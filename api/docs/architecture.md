@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-01-29*
+*Last updated: 2026-02-01*
 
 ---
 
@@ -94,15 +94,18 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — domain enum, request/response schemas |
+| Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — LANG, GENERAL, MED domain schemas |
 | Claude API service | ✅ Created | `src/services/claude.ts` — 30s timeout, retry on 5xx, observability logging |
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
 | LANG prompt template | ✅ Created | `src/lib/prompts/lang-v1.0.0.ts` — bidirectional cards, few-shot examples |
-| LANG card validator | ✅ Created | `src/services/cardValidator.ts` — confidence thresholds, cloze syntax |
-| `/cards/generate` endpoint | ✅ Created | LANG domain working in production |
-| Unit tests | ✅ Created | 27 tests (9 Claude, 11 usage, 7 rate limit, 16 card validator) |
+| GENERAL prompt template | ✅ Created | `src/lib/prompts/general-v1.0.0.ts` — definitions, facts, relationships |
+| MED prompt template | ✅ Created | `src/lib/prompts/med-v1.0.0.ts` — pharmacology, pathology, anatomy |
+| Card validators | ✅ Created | `src/services/cardValidator.ts` — LANG, GENERAL, MED validators |
+| `/cards/generate` endpoint | ✅ Created | Multi-domain dispatch (LANG, GENERAL, MED) |
+| Test fixtures | ✅ Created | Japanese vocabulary, general knowledge, medical content |
+| Unit tests | ✅ Created | 42 card validator tests, 9 Claude, 11 usage, 7 rate limit |
 | URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
 
 ### Phase 3: Card Enhancement (Complete)
