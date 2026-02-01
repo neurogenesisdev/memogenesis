@@ -2,11 +2,19 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 4 complete — TTS, images, multi-domain generation (LANG, GENERAL, MED)
-- **Last Session**: Session 9 (2026-02-01) — Added GENERAL and MED domain support
+- **Phase**: 4 complete — TTS, images, multi-domain generation (all 10 domains)
+- **Last Session**: Session 10 (2026-02-01) — Verified multi-domain support, documented flows
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Blockers**: None — ready for Phase 5 (export/billing) or production
 <!-- Update at start of each session -->
+
+## Next Session Tasks
+1. **Add TTS/Image hints to generation prompts** — Update each `{domain}-v1.0.0.ts` to output metadata indicating when TTS or images would be beneficial (e.g., `audio_recommended: true` for LANG vocab, `image_required: true` for ARTS identification cards)
+2. **Create domain-specific enhancement prompts** — Replace single `enhance-v1.0.0.ts` with domain-specific versions:
+   - `enhance-lang-v1.0.0.ts` — Japanese-specific (readings, pitch accent, example sentences)
+   - `enhance-general-v1.0.0.ts` — General knowledge context
+   - `enhance-med-v1.0.0.ts` — Clinical pearls, drug interactions, red flags
+   - etc. for other domains
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
