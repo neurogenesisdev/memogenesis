@@ -11,6 +11,8 @@ export const CardDomainSchema = z.enum([
   'lang', // Japanese-English
   'general', // General knowledge, academic facts, definitions
   'med', // Medical education (pharmacology, pathology, anatomy)
+  'stem-m', // Mathematics (formulas, theorems, proofs)
+  'stem-cs', // Computer Science / Programming
 ]);
 
 export type CardDomain = z.infer<typeof CardDomainSchema>;
@@ -272,6 +274,239 @@ export const MedGenerateOutputSchema = z.object({
 });
 
 export type MedGenerateOutput = z.infer<typeof MedGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// STEM-M domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * STEM-M card subtypes for mathematics.
+ */
+export const StemMCardSubtypeSchema = z.enum([
+  'formula_card',
+  'application_card',
+  'variable_card',
+  'definition_card',
+  'theorem_card',
+  'property_card',
+]);
+export type StemMCardSubtype = z.infer<typeof StemMCardSubtypeSchema>;
+
+/**
+ * STEM-M mathematical fields.
+ */
+export const MathFieldSchema = z.enum([
+  'algebra',
+  'calculus',
+  'linear_algebra',
+  'statistics',
+  'probability',
+  'geometry',
+  'trigonometry',
+  'number_theory',
+  'discrete_math',
+  'differential_equations',
+]);
+export type MathField = z.infer<typeof MathFieldSchema>;
+
+/**
+ * STEM-M difficulty levels.
+ */
+export const StemMDifficultySchema = z.enum(['precalculus', 'undergraduate', 'graduate']);
+export type StemMDifficulty = z.infer<typeof StemMDifficultySchema>;
+
+/**
+ * STEM-M metadata for mathematics flashcards.
+ */
+export const StemMMetadataSchema = z.object({
+  card_subtype: StemMCardSubtypeSchema,
+  field: MathFieldSchema,
+  difficulty_level: StemMDifficultySchema,
+  formula_latex: z.string().optional(),
+  variables: z.record(z.string()).optional(),
+  domain_restrictions: z.string().optional(),
+  application_context: z.string().optional(),
+  related_formulas: z.array(z.string()).optional(),
+  prerequisites: z.array(z.string()).optional(),
+});
+
+export type StemMMetadata = z.infer<typeof StemMMetadataSchema>;
+
+/**
+ * A single STEM-M flashcard produced by Claude.
+ */
+export const StemMCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  stem_m_metadata: StemMMetadataSchema,
+});
+
+export type StemMCard = z.infer<typeof StemMCardSchema>;
+
+/**
+ * Unsuitable content for STEM-M domain.
+ */
+export const StemMUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'requires_calculation',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type StemMUnsuitableContent = z.infer<typeof StemMUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for STEM-M card generation.
+ */
+export const StemMGenerateOutputSchema = z.object({
+  cards: z.array(StemMCardSchema),
+  unsuitable_content: z.array(StemMUnsuitableContentSchema).default([]),
+});
+
+export type StemMGenerateOutput = z.infer<typeof StemMGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// STEM-CS domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * STEM-CS card subtypes for programming/CS.
+ */
+export const StemCSCardSubtypeSchema = z.enum([
+  'output_prediction',
+  'syntax_recall',
+  'gotcha_card',
+  'concept_card',
+  'complexity_card',
+  'comparison_card',
+]);
+export type StemCSCardSubtype = z.infer<typeof StemCSCardSubtypeSchema>;
+
+/**
+ * Programming languages.
+ */
+export const ProgrammingLanguageSchema = z.enum([
+  'python',
+  'javascript',
+  'typescript',
+  'java',
+  'c',
+  'cpp',
+  'csharp',
+  'go',
+  'rust',
+  'ruby',
+  'php',
+  'swift',
+  'kotlin',
+  'sql',
+  'bash',
+  'html',
+  'css',
+  'other',
+]);
+export type ProgrammingLanguage = z.infer<typeof ProgrammingLanguageSchema>;
+
+/**
+ * CS fields.
+ */
+export const CSFieldSchema = z.enum([
+  'programming',
+  'algorithms',
+  'data_structures',
+  'databases',
+  'networking',
+  'operating_systems',
+  'web_development',
+  'systems_design',
+  'security',
+]);
+export type CSField = z.infer<typeof CSFieldSchema>;
+
+/**
+ * STEM-CS difficulty levels.
+ */
+export const StemCSDifficultySchema = z.enum(['beginner', 'intermediate', 'advanced']);
+export type StemCSDifficulty = z.infer<typeof StemCSDifficultySchema>;
+
+/**
+ * STEM-CS metadata for programming/CS flashcards.
+ */
+export const StemCSMetadataSchema = z.object({
+  card_subtype: StemCSCardSubtypeSchema,
+  field: CSFieldSchema,
+  language: ProgrammingLanguageSchema.optional(),
+  language_version: z.string().optional(),
+  difficulty_level: StemCSDifficultySchema,
+  runnable: z.boolean(),
+  expected_output: z.string().optional(),
+  common_mistake: z.string().optional(),
+  time_complexity: z.string().optional(),
+  space_complexity: z.string().optional(),
+  related_concepts: z.array(z.string()).optional(),
+});
+
+export type StemCSMetadata = z.infer<typeof StemCSMetadataSchema>;
+
+/**
+ * A single STEM-CS flashcard produced by Claude.
+ */
+export const StemCSCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  stem_cs_metadata: StemCSMetadataSchema,
+});
+
+export type StemCSCard = z.infer<typeof StemCSCardSchema>;
+
+/**
+ * Unsuitable content for STEM-CS domain.
+ */
+export const StemCSUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'ide_answerable',
+    'too_long',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type StemCSUnsuitableContent = z.infer<typeof StemCSUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for STEM-CS card generation.
+ */
+export const StemCSGenerateOutputSchema = z.object({
+  cards: z.array(StemCSCardSchema),
+  unsuitable_content: z.array(StemCSUnsuitableContentSchema).default([]),
+});
+
+export type StemCSGenerateOutput = z.infer<typeof StemCSGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

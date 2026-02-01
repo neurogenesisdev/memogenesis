@@ -5,6 +5,8 @@ import {
   LANGGenerateOutputSchema,
   GeneralGenerateOutputSchema,
   MedGenerateOutputSchema,
+  StemMGenerateOutputSchema,
+  StemCSGenerateOutputSchema,
   type CardDomain,
 } from '../lib/validation/cards';
 import {
@@ -19,6 +21,8 @@ import {
   filterAndValidateCards,
   filterAndValidateGeneralCards,
   filterAndValidateMedCards,
+  filterAndValidateStemMCards,
+  filterAndValidateStemCSCards,
 } from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
@@ -40,6 +44,18 @@ import {
   PROMPT_VERSION as MED_PROMPT_VERSION,
   MED_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/med-v1.0.0';
+import {
+  buildSystemPrompt as buildStemMSystemPrompt,
+  buildUserMessage as buildStemMUserMessage,
+  PROMPT_VERSION as STEM_M_PROMPT_VERSION,
+  STEM_M_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/stem-m-v1.0.0';
+import {
+  buildSystemPrompt as buildStemCSSystemPrompt,
+  buildUserMessage as buildStemCSUserMessage,
+  PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
+  STEM_CS_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/stem-cs-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -115,6 +131,30 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         validateAndFilter: (output): FilterResult => {
           const parsed = MedGenerateOutputSchema.parse(output);
           return filterAndValidateMedCards(parsed);
+        },
+      };
+    case 'stem-m':
+      return {
+        buildSystemPrompt: buildStemMSystemPrompt,
+        buildUserMessage: buildStemMUserMessage,
+        promptVersion: STEM_M_PROMPT_VERSION,
+        outputSchema: STEM_M_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: StemMGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = StemMGenerateOutputSchema.parse(output);
+          return filterAndValidateStemMCards(parsed);
+        },
+      };
+    case 'stem-cs':
+      return {
+        buildSystemPrompt: buildStemCSSystemPrompt,
+        buildUserMessage: buildStemCSUserMessage,
+        promptVersion: STEM_CS_PROMPT_VERSION,
+        outputSchema: STEM_CS_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: StemCSGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = StemCSGenerateOutputSchema.parse(output);
+          return filterAndValidateStemCSCards(parsed);
         },
       };
   }

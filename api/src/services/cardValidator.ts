@@ -8,6 +8,12 @@ import type {
   MedCard,
   MedGenerateOutput,
   MedUnsuitableContent,
+  StemMCard,
+  StemMGenerateOutput,
+  StemMUnsuitableContent,
+  StemCSCard,
+  StemCSGenerateOutput,
+  StemCSUnsuitableContent,
 } from '../lib/validation/cards';
 
 export interface ValidationResult {
@@ -276,6 +282,328 @@ export function filterAndValidateMedCards(output: MedGenerateOutput): {
       rejected.push({ card, errors: result.errors });
     }
     allWarnings.push(...result.warnings);
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// STEM-M domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates LaTeX syntax in a string.
+ * Checks for proper math delimiters and common plain-text math patterns.
+ */
+export function validateLatex(content: string): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+
+  // Check for common plain text math that should be LaTeX
+  const plainTextPatterns = [
+    { pattern: /[^\\]\^[0-9](?![}])/, issue: 'Plain text exponent found—use ^{} in LaTeX' },
+    { pattern: /[0-9]+\/[0-9]+(?![}])/, issue: 'Plain text fraction found—use \\frac{}{} in LaTeX' },
+    { pattern: /sqrt\(/, issue: 'Plain text sqrt found—use \\sqrt{} in LaTeX' },
+    {
+      pattern: /(?<![\\])alpha|(?<![\\])beta|(?<![\\])gamma|(?<![\\])lambda/,
+      issue: 'Plain text Greek letter—use LaTeX command (\\alpha, etc.)',
+    },
+  ];
+
+  for (const { pattern, issue } of plainTextPatterns) {
+    if (pattern.test(content)) {
+      issues.push(issue);
+    }
+  }
+
+  // Check for unbalanced delimiters
+  const inlineCount = (content.match(/\\\(/g) || []).length;
+  const inlineCloseCount = (content.match(/\\\)/g) || []).length;
+  if (inlineCount !== inlineCloseCount) {
+    issues.push('Unbalanced \\( \\) delimiters');
+  }
+
+  const displayCount = (content.match(/\$\$/g) || []).length;
+  if (displayCount % 2 !== 0) {
+    issues.push('Unbalanced $$ delimiters');
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+  };
+}
+
+/**
+ * Validates a single STEM-M flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - LaTeX syntax validation
+ * - Formula cards should have variables defined
+ * - Cloze syntax for cloze cards
+ * - Context leakage detection
+ */
+export function validateStemMCard(card: StemMCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Validate LaTeX in back field
+  const latexValidation = validateLatex(card.back);
+  if (!latexValidation.valid) {
+    warnings.push(...latexValidation.issues);
+  }
+
+  // Check formula cards have variables defined
+  if (card.stem_m_metadata.card_subtype === 'formula_card') {
+    const hasVariablesInBack = /where\s+/.test(card.back.toLowerCase());
+    const hasVariablesInMetadata =
+      card.stem_m_metadata.variables && Object.keys(card.stem_m_metadata.variables).length > 0;
+
+    if (!hasVariablesInBack && !hasVariablesInMetadata) {
+      warnings.push('Formula card should have variables defined in back field or metadata');
+    }
+  }
+
+  // Cloze syntax validation
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this equation|the above|as shown|this formula)\b/i;
+  if (contextLeaks.test(card.front)) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude STEM-M generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateStemMCards(output: StemMGenerateOutput): {
+  valid: StemMCard[];
+  rejected: Array<{ card: StemMCard; errors: string[] }>;
+  unsuitable: StemMUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: StemMCard[] = [];
+  const rejected: Array<{ card: StemMCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateStemMCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: formula cards without application cards
+  const formulaCards = output.cards.filter((c) => c.stem_m_metadata.card_subtype === 'formula_card');
+  const applicationCards = output.cards.filter(
+    (c) => c.stem_m_metadata.card_subtype === 'application_card',
+  );
+
+  if (formulaCards.length > 0 && applicationCards.length === 0) {
+    allWarnings.push(
+      'Formula cards present but no application cards—consider adding "when to use" cards',
+    );
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// STEM-CS domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates code block formatting in a string.
+ * Checks for language specification and appropriate block length.
+ */
+export function validateCodeBlock(content: string): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+
+  // Check for code blocks without language specification
+  const codeBlockWithoutLang =
+    /```\n(?!python|javascript|typescript|java|c\+\+|csharp|go|rust|ruby|php|swift|kotlin|sql|bash|html|css)/;
+  if (codeBlockWithoutLang.test(content)) {
+    issues.push('Code block found without language specification');
+  }
+
+  // Check for inline code that should be a block
+  const multiLineInline = /`[^`]*\n[^`]*`/;
+  if (multiLineInline.test(content)) {
+    issues.push('Multi-line code should use code blocks (```), not inline backticks');
+  }
+
+  // Check for code blocks that are too long
+  const codeBlocks = content.match(/```[\s\S]*?```/g) || [];
+  for (const block of codeBlocks) {
+    const lines = block.split('\n').length - 2; // Subtract opening and closing ```
+    if (lines > 10) {
+      issues.push(`Code block has ${lines} lines (recommended: under 5, max: 10)`);
+    }
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+  };
+}
+
+/**
+ * Checks if content is likely IDE-answerable trivia (e.g., parameter lists, method signatures).
+ * Such questions should be avoided as they don't test understanding.
+ */
+export function isIDEAnswerable(content: string): boolean {
+  const triviaPatterns = [
+    /what (is|are) the parameters? of/i,
+    /what (is|are) the arguments? (to|of)/i,
+    /what is the return type of/i,
+    /what is the signature of/i,
+    /how many parameters does .* take/i,
+    /what is the (first|second|third|\d+(?:st|nd|rd|th)) parameter/i,
+    /list the (methods|properties|attributes) of/i,
+  ];
+
+  return triviaPatterns.some((pattern) => pattern.test(content));
+}
+
+/**
+ * Validates a single STEM-CS flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - Code block formatting validation
+ * - Output prediction cards should have expected_output
+ * - Gotcha cards should have common_mistake
+ * - Cloze syntax (should be rare in STEM-CS)
+ * - Context leakage detection
+ */
+export function validateStemCSCard(card: StemCSCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Validate code blocks
+  const codeValidation = validateCodeBlock(card.front + card.back);
+  if (!codeValidation.valid) {
+    warnings.push(...codeValidation.issues);
+  }
+
+  // Check output prediction cards have expected_output
+  if (card.stem_cs_metadata.card_subtype === 'output_prediction') {
+    if (!card.stem_cs_metadata.expected_output) {
+      warnings.push('Output prediction card should have expected_output in metadata');
+    }
+  }
+
+  // Check gotcha cards have common_mistake
+  if (card.stem_cs_metadata.card_subtype === 'gotcha_card') {
+    if (!card.stem_cs_metadata.common_mistake) {
+      warnings.push('Gotcha card should have common_mistake in metadata');
+    }
+  }
+
+  // Cloze syntax validation (should be rare in STEM-CS)
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+    warnings.push('Cloze used in STEM-CS card—verify this is appropriate (should be rare)');
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(the function above|this variable|as shown|the code above)\b/i;
+  if (contextLeaks.test(card.front)) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude STEM-CS generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateStemCSCards(output: StemCSGenerateOutput): {
+  valid: StemCSCard[];
+  rejected: Array<{ card: StemCSCard; errors: string[] }>;
+  unsuitable: StemCSUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: StemCSCard[] = [];
+  const rejected: Array<{ card: StemCSCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateStemCSCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: low proportion of output prediction cards
+  const outputPredictionCount = output.cards.filter(
+    (c) => c.stem_cs_metadata.card_subtype === 'output_prediction',
+  ).length;
+  const totalCards = output.cards.length;
+
+  if (totalCards > 2 && outputPredictionCount / totalCards < 0.3) {
+    allWarnings.push(
+      'Low proportion of output prediction cards—consider adding more "What does this output?" cards',
+    );
+  }
+
+  // Global warning: excessive cloze cards
+  const clozeCount = output.cards.filter((c) => c.card_type === 'cloze').length;
+  if (clozeCount > 1) {
+    allWarnings.push(
+      `${clozeCount} cloze cards detected—verify cloze usage is appropriate for STEM-CS`,
+    );
   }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
