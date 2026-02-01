@@ -17,6 +17,7 @@ export const CardDomainSchema = z.enum([
   'law', // Legal education (bar exam, case law, statutes)
   'arts', // Arts & Humanities (art history, music, literature)
   'skill', // Hobbies & Skills (chess, cooking, sports, crafts)
+  'mem', // Memory Techniques (mnemonics, memory palaces, PAO systems)
 ]);
 
 export type CardDomain = z.infer<typeof CardDomainSchema>;
@@ -1027,6 +1028,129 @@ export const SkillGenerateOutputSchema = z.object({
 });
 
 export type SkillGenerateOutput = z.infer<typeof SkillGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// MEM domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * MEM card subtypes for memory techniques.
+ */
+export const MemCardSubtypeSchema = z.enum([
+  'technique_definition',
+  'technique_steps',
+  'technique_application',
+  'component_card',
+  'encoding_card',
+  'history_card',
+  'comparison_card',
+  'principle_card',
+  'template_card',
+]);
+export type MemCardSubtype = z.infer<typeof MemCardSubtypeSchema>;
+
+/**
+ * Memory techniques.
+ */
+export const MemoryTechniqueSchema = z.enum([
+  'method_of_loci',
+  'pao_system',
+  'major_system',
+  'dominic_system',
+  'peg_system',
+  'link_method',
+  'chunking',
+  'spaced_repetition',
+  'elaborative_encoding',
+  'visualization',
+  'acronyms_acrostics',
+  'other',
+]);
+export type MemoryTechnique = z.infer<typeof MemoryTechniqueSchema>;
+
+/**
+ * Application domains for memory techniques.
+ */
+export const MemApplicationDomainSchema = z.enum([
+  'numbers',
+  'names_faces',
+  'vocabulary',
+  'lists',
+  'speeches',
+  'cards',
+  'abstract_data',
+  'general',
+]);
+export type MemApplicationDomain = z.infer<typeof MemApplicationDomainSchema>;
+
+/**
+ * MEM difficulty levels.
+ */
+export const MemDifficultySchema = z.enum(['beginner', 'intermediate', 'advanced', 'competition']);
+export type MemDifficulty = z.infer<typeof MemDifficultySchema>;
+
+/**
+ * MEM-specific metadata for memory techniques flashcards.
+ */
+export const MemMetadataSchema = z.object({
+  card_subtype: MemCardSubtypeSchema,
+  technique: MemoryTechniqueSchema,
+  difficulty_level: MemDifficultySchema,
+  application_domain: MemApplicationDomainSchema.optional(),
+  requires_personal_imagery: z.boolean(),
+  prerequisite_techniques: z.array(z.string()).optional(),
+  competition_relevant: z.boolean().optional(),
+  historical_figure: z.string().optional(),
+  related_techniques: z.array(z.string()).optional(),
+});
+
+export type MemMetadata = z.infer<typeof MemMetadataSchema>;
+
+/**
+ * A single MEM flashcard produced by Claude.
+ */
+export const MemCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  mem_metadata: MemMetadataSchema,
+});
+
+export type MemCard = z.infer<typeof MemCardSchema>;
+
+/**
+ * Unsuitable content for MEM domain.
+ */
+export const MemUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'requires_personal_imagery',
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type MemUnsuitableContent = z.infer<typeof MemUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for MEM card generation.
+ */
+export const MemGenerateOutputSchema = z.object({
+  cards: z.array(MemCardSchema),
+  unsuitable_content: z.array(MemUnsuitableContentSchema).default([]),
+});
+
+export type MemGenerateOutput = z.infer<typeof MemGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

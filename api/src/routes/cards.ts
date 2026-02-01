@@ -11,6 +11,7 @@ import {
   LawGenerateOutputSchema,
   ArtsGenerateOutputSchema,
   SkillGenerateOutputSchema,
+  MemGenerateOutputSchema,
   type CardDomain,
 } from '../lib/validation/cards';
 import {
@@ -31,6 +32,7 @@ import {
   filterAndValidateLawCards,
   filterAndValidateArtsCards,
   filterAndValidateSkillCards,
+  filterAndValidateMemCards,
 } from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
@@ -88,6 +90,12 @@ import {
   PROMPT_VERSION as SKILL_PROMPT_VERSION,
   SKILL_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/skill-v1.0.0';
+import {
+  buildSystemPrompt as buildMemSystemPrompt,
+  buildUserMessage as buildMemUserMessage,
+  PROMPT_VERSION as MEM_PROMPT_VERSION,
+  MEM_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/mem-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -235,6 +243,18 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         validateAndFilter: (output): FilterResult => {
           const parsed = SkillGenerateOutputSchema.parse(output);
           return filterAndValidateSkillCards(parsed);
+        },
+      };
+    case 'mem':
+      return {
+        buildSystemPrompt: buildMemSystemPrompt,
+        buildUserMessage: buildMemUserMessage,
+        promptVersion: MEM_PROMPT_VERSION,
+        outputSchema: MEM_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: MemGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = MemGenerateOutputSchema.parse(output);
+          return filterAndValidateMemCards(parsed);
         },
       };
   }

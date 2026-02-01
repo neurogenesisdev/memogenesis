@@ -26,6 +26,9 @@ import type {
   SkillCard,
   SkillGenerateOutput,
   SkillUnsuitableContent,
+  MemCard,
+  MemGenerateOutput,
+  MemUnsuitableContent,
 } from '../lib/validation/cards';
 
 export interface ValidationResult {
@@ -1123,6 +1126,112 @@ export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
     allWarnings.push(
       `${clozeCount} cloze cards detected—cloze should be rare in SKILL domain`,
     );
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// MEM domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates a single MEM flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - NO cloze allowed (cloze is PROHIBITED in MEM domain)
+ * - requires_personal_imagery flag must be set
+ * - Encoding cards should NOT require personal imagery
+ * - Context leakage detection
+ */
+export function validateMemCard(card: MemCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // CRITICAL: No cloze allowed in MEM domain
+  if (card.card_type === 'cloze') {
+    errors.push('Cloze is PROHIBITED in MEM domain—use basic Q&A only');
+  }
+
+  // Check requires_personal_imagery is set
+  if (card.mem_metadata.requires_personal_imagery === undefined) {
+    errors.push('requires_personal_imagery flag must be set on every MEM card');
+  }
+
+  // If requires_personal_imagery is true, check notes guide user
+  if (card.mem_metadata.requires_personal_imagery && (!card.notes || card.notes.length < 10)) {
+    warnings.push('Card requires personal imagery but notes don\'t guide user—consider explaining what to create');
+  }
+
+  // Encoding cards should NOT require personal imagery (they're factual)
+  if (card.mem_metadata.card_subtype === 'encoding_card' && card.mem_metadata.requires_personal_imagery) {
+    warnings.push('Encoding cards are factual rules—requires_personal_imagery should typically be false');
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this technique|the method above|as described|as shown)\b/i;
+  if (contextLeaks.test(card.front)) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude MEM generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateMemCards(output: MemGenerateOutput): {
+  valid: MemCard[];
+  rejected: Array<{ card: MemCard; errors: string[] }>;
+  unsuitable: MemUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: MemCard[] = [];
+  const rejected: Array<{ card: MemCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateMemCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global error: any cloze cards (should be zero)
+  const clozeCount = output.cards.filter((c) => c.card_type === 'cloze').length;
+  if (clozeCount > 0) {
+    allWarnings.push(
+      `ERROR: ${clozeCount} cloze card(s) detected—cloze is PROHIBITED in MEM domain`,
+    );
+  }
+
+  // Global warning: missing requires_personal_imagery flag
+  const missingFlag = output.cards.filter(
+    (c) => c.mem_metadata.requires_personal_imagery === undefined,
+  ).length;
+  if (missingFlag > 0) {
+    allWarnings.push(`${missingFlag} card(s) missing requires_personal_imagery flag`);
   }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
