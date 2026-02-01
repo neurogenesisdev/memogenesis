@@ -9,6 +9,8 @@ import {
   StemCSGenerateOutputSchema,
   FinGenerateOutputSchema,
   LawGenerateOutputSchema,
+  ArtsGenerateOutputSchema,
+  SkillGenerateOutputSchema,
   type CardDomain,
 } from '../lib/validation/cards';
 import {
@@ -27,6 +29,8 @@ import {
   filterAndValidateStemCSCards,
   filterAndValidateFinCards,
   filterAndValidateLawCards,
+  filterAndValidateArtsCards,
+  filterAndValidateSkillCards,
 } from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
@@ -72,6 +76,18 @@ import {
   PROMPT_VERSION as LAW_PROMPT_VERSION,
   LAW_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/law-v1.0.0';
+import {
+  buildSystemPrompt as buildArtsSystemPrompt,
+  buildUserMessage as buildArtsUserMessage,
+  PROMPT_VERSION as ARTS_PROMPT_VERSION,
+  ARTS_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/arts-v1.0.0';
+import {
+  buildSystemPrompt as buildSkillSystemPrompt,
+  buildUserMessage as buildSkillUserMessage,
+  PROMPT_VERSION as SKILL_PROMPT_VERSION,
+  SKILL_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/skill-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -195,6 +211,30 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         validateAndFilter: (output): FilterResult => {
           const parsed = LawGenerateOutputSchema.parse(output);
           return filterAndValidateLawCards(parsed);
+        },
+      };
+    case 'arts':
+      return {
+        buildSystemPrompt: buildArtsSystemPrompt,
+        buildUserMessage: buildArtsUserMessage,
+        promptVersion: ARTS_PROMPT_VERSION,
+        outputSchema: ARTS_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: ArtsGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = ArtsGenerateOutputSchema.parse(output);
+          return filterAndValidateArtsCards(parsed);
+        },
+      };
+    case 'skill':
+      return {
+        buildSystemPrompt: buildSkillSystemPrompt,
+        buildUserMessage: buildSkillUserMessage,
+        promptVersion: SKILL_PROMPT_VERSION,
+        outputSchema: SKILL_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: SkillGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = SkillGenerateOutputSchema.parse(output);
+          return filterAndValidateSkillCards(parsed);
         },
       };
   }

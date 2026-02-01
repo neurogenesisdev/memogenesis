@@ -15,6 +15,8 @@ export const CardDomainSchema = z.enum([
   'stem-cs', // Computer Science / Programming
   'fin', // Finance & Business (CFA, CPA, accounting, investments)
   'law', // Legal education (bar exam, case law, statutes)
+  'arts', // Arts & Humanities (art history, music, literature)
+  'skill', // Hobbies & Skills (chess, cooking, sports, crafts)
 ]);
 
 export type CardDomain = z.infer<typeof CardDomainSchema>;
@@ -779,6 +781,252 @@ export const LawGenerateOutputSchema = z.object({
 });
 
 export type LawGenerateOutput = z.infer<typeof LawGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// ARTS domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * ARTS card subtypes for arts & humanities.
+ */
+export const ArtsCardSubtypeSchema = z.enum([
+  'identification_card',
+  'artist_card',
+  'work_card',
+  'movement_card',
+  'period_card',
+  'term_card',
+  'comparison_card',
+  'context_card',
+]);
+export type ArtsCardSubtype = z.infer<typeof ArtsCardSubtypeSchema>;
+
+/**
+ * Arts fields.
+ */
+export const ArtsFieldSchema = z.enum([
+  'visual_arts',
+  'music',
+  'literature',
+  'architecture',
+  'film',
+  'theater',
+  'philosophy',
+  'history',
+  'cultural_studies',
+  'art_history',
+]);
+export type ArtsField = z.infer<typeof ArtsFieldSchema>;
+
+/**
+ * Art movements.
+ */
+export const ArtMovementSchema = z.enum([
+  'renaissance',
+  'baroque',
+  'rococo',
+  'neoclassicism',
+  'romanticism',
+  'realism',
+  'impressionism',
+  'post_impressionism',
+  'expressionism',
+  'cubism',
+  'surrealism',
+  'abstract_expressionism',
+  'pop_art',
+  'minimalism',
+  'contemporary',
+  'other',
+]);
+export type ArtMovement = z.infer<typeof ArtMovementSchema>;
+
+/**
+ * ARTS difficulty levels.
+ */
+export const ArtsDifficultySchema = z.enum(['survey', 'intermediate', 'specialized']);
+export type ArtsDifficulty = z.infer<typeof ArtsDifficultySchema>;
+
+/**
+ * ARTS-specific metadata for arts & humanities flashcards.
+ */
+export const ArtsMetadataSchema = z.object({
+  card_subtype: ArtsCardSubtypeSchema,
+  field: ArtsFieldSchema,
+  difficulty_level: ArtsDifficultySchema,
+  movement: ArtMovementSchema.optional(),
+  period: z.string().optional(),
+  artist: z.string().optional(),
+  work_title: z.string().optional(),
+  medium: z.string().optional(),
+  location: z.string().optional(),
+  date_created: z.string().optional(),
+  cultural_context: z.string().optional(),
+  related_works: z.array(z.string()).optional(),
+  related_artists: z.array(z.string()).optional(),
+  image_required: z.boolean().optional(),
+  audio_required: z.boolean().optional(),
+});
+
+export type ArtsMetadata = z.infer<typeof ArtsMetadataSchema>;
+
+/**
+ * A single ARTS flashcard produced by Claude.
+ */
+export const ArtsCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  arts_metadata: ArtsMetadataSchema,
+});
+
+export type ArtsCard = z.infer<typeof ArtsCardSchema>;
+
+/**
+ * Unsuitable content for ARTS domain.
+ */
+export const ArtsUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'subjective_interpretation',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type ArtsUnsuitableContent = z.infer<typeof ArtsUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for ARTS card generation.
+ */
+export const ArtsGenerateOutputSchema = z.object({
+  cards: z.array(ArtsCardSchema),
+  unsuitable_content: z.array(ArtsUnsuitableContentSchema).default([]),
+});
+
+export type ArtsGenerateOutput = z.infer<typeof ArtsGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// SKILL domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * SKILL card subtypes for hobbies & skills.
+ */
+export const SkillCardSubtypeSchema = z.enum([
+  'situation_response',
+  'pattern_recognition',
+  'technique_card',
+  'rule_card',
+  'term_card',
+  'equipment_card',
+  'troubleshooting_card',
+  'sequence_card',
+]);
+export type SkillCardSubtype = z.infer<typeof SkillCardSubtypeSchema>;
+
+/**
+ * Skill categories.
+ */
+export const SkillCategorySchema = z.enum([
+  'board_games',
+  'card_games',
+  'video_games',
+  'cooking',
+  'sports',
+  'music_performance',
+  'crafts',
+  'photography',
+  'gardening',
+  'fitness',
+  'outdoor_skills',
+  'home_improvement',
+  'automotive',
+  'other',
+]);
+export type SkillCategory = z.infer<typeof SkillCategorySchema>;
+
+/**
+ * SKILL difficulty levels.
+ */
+export const SkillDifficultySchema = z.enum(['beginner', 'intermediate', 'advanced', 'expert']);
+export type SkillDifficulty = z.infer<typeof SkillDifficultySchema>;
+
+/**
+ * SKILL-specific metadata for hobbies & skills flashcards.
+ */
+export const SkillMetadataSchema = z.object({
+  card_subtype: SkillCardSubtypeSchema,
+  category: SkillCategorySchema,
+  specific_skill: z.string(),
+  difficulty_level: SkillDifficultySchema,
+  situation_context: z.string().optional(),
+  visual_required: z.boolean().optional(),
+  equipment_needed: z.array(z.string()).optional(),
+  safety_note: z.string().optional(),
+  common_mistakes: z.array(z.string()).optional(),
+  practice_tip: z.string().optional(),
+  related_techniques: z.array(z.string()).optional(),
+});
+
+export type SkillMetadata = z.infer<typeof SkillMetadataSchema>;
+
+/**
+ * A single SKILL flashcard produced by Claude.
+ */
+export const SkillCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  skill_metadata: SkillMetadataSchema,
+});
+
+export type SkillCard = z.infer<typeof SkillCardSchema>;
+
+/**
+ * Unsuitable content for SKILL domain.
+ */
+export const SkillUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'requires_practice',
+    'subjective_preference',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type SkillUnsuitableContent = z.infer<typeof SkillUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for SKILL card generation.
+ */
+export const SkillGenerateOutputSchema = z.object({
+  cards: z.array(SkillCardSchema),
+  unsuitable_content: z.array(SkillUnsuitableContentSchema).default([]),
+});
+
+export type SkillGenerateOutput = z.infer<typeof SkillGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

@@ -20,6 +20,12 @@ import type {
   LawCard,
   LawGenerateOutput,
   LawUnsuitableContent,
+  ArtsCard,
+  ArtsGenerateOutput,
+  ArtsUnsuitableContent,
+  SkillCard,
+  SkillGenerateOutput,
+  SkillUnsuitableContent,
 } from '../lib/validation/cards';
 
 export interface ValidationResult {
@@ -906,6 +912,217 @@ export function filterAndValidateLawCards(output: LawGenerateOutput): {
     if (!hasMajorityNote) {
       allWarnings.push('Multiple jurisdictions present—consider noting majority/minority status');
     }
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// ARTS domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates a single ARTS flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - Identification cards should have image_required flag or description
+ * - No subjective/interpretive language in answers
+ * - Cloze syntax (should be rare in ARTS)
+ * - Context leakage detection
+ */
+export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Check identification cards have image flag or description
+  if (card.arts_metadata.card_subtype === 'identification_card') {
+    if (!card.front.includes('[Image:') && !card.arts_metadata.image_required) {
+      warnings.push('Identification card may need image_required flag or [Image: description]');
+    }
+  }
+
+  // Check for interpretive language that shouldn't be in factual cards
+  const interpretivePatterns = /\b(seems to|might|perhaps|could represent|evokes|symbolize)\b/i;
+  if (interpretivePatterns.test(card.back)) {
+    warnings.push('Card may contain subjective interpretation—verify only facts are included');
+  }
+
+  // Cloze syntax validation (should be rare in ARTS)
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+    warnings.push('Cloze used in ARTS card—verify this is appropriate (should be rare)');
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this painting|the piece above|as shown|this work)\b/i;
+  if (contextLeaks.test(card.front) && !card.front.includes('[Image:')) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude ARTS generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateArtsCards(output: ArtsGenerateOutput): {
+  valid: ArtsCard[];
+  rejected: Array<{ card: ArtsCard; errors: string[] }>;
+  unsuitable: ArtsUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: ArtsCard[] = [];
+  const rejected: Array<{ card: ArtsCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateArtsCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: excessive cloze cards
+  const clozeCount = output.cards.filter((c) => c.card_type === 'cloze').length;
+  if (clozeCount > 1) {
+    allWarnings.push(
+      `${clozeCount} cloze cards detected—cloze should be rare in ARTS domain`,
+    );
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// SKILL domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates a single SKILL flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - Situation cards should end with a question
+ * - No vague responses in situation cards
+ * - Cloze syntax (should be rare in SKILL)
+ * - Context leakage detection
+ */
+export function validateSkillCard(card: SkillCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Check situation cards end with a question
+  if (card.skill_metadata.card_subtype === 'situation_response') {
+    if (!card.front.includes('?')) {
+      warnings.push('Situation card should end with a question');
+    }
+  }
+
+  // Check for vague responses in situation cards
+  const vaguePatterns = /\b(it depends|sometimes|usually|often|maybe)\b/i;
+  if (vaguePatterns.test(card.back) && card.skill_metadata.card_subtype === 'situation_response') {
+    warnings.push('Situation response should be definitive—avoid vague answers');
+  }
+
+  // Cloze syntax validation (should be rare in SKILL)
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+    warnings.push('Cloze used in SKILL card—verify this is appropriate (should be rare)');
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this position|the move above|as shown|this board)\b/i;
+  if (contextLeaks.test(card.front) && !card.front.includes('[Position:') && !card.front.includes('[Image:')) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude SKILL generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
+  valid: SkillCard[];
+  rejected: Array<{ card: SkillCard; errors: string[] }>;
+  unsuitable: SkillUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: SkillCard[] = [];
+  const rejected: Array<{ card: SkillCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateSkillCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: no situation-response cards (most valuable for skills)
+  const situationCards = output.cards.filter(
+    (c) => c.skill_metadata.card_subtype === 'situation_response',
+  );
+
+  if (output.cards.length > 2 && situationCards.length === 0) {
+    allWarnings.push(
+      'No situation → response cards—consider adding "What should you do?" cards',
+    );
+  }
+
+  // Global warning: excessive cloze cards
+  const clozeCount = output.cards.filter((c) => c.card_type === 'cloze').length;
+  if (clozeCount > 1) {
+    allWarnings.push(
+      `${clozeCount} cloze cards detected—cloze should be rare in SKILL domain`,
+    );
   }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
