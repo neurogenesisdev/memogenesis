@@ -7,6 +7,8 @@ import {
   MedGenerateOutputSchema,
   StemMGenerateOutputSchema,
   StemCSGenerateOutputSchema,
+  FinGenerateOutputSchema,
+  LawGenerateOutputSchema,
   type CardDomain,
 } from '../lib/validation/cards';
 import {
@@ -23,6 +25,8 @@ import {
   filterAndValidateMedCards,
   filterAndValidateStemMCards,
   filterAndValidateStemCSCards,
+  filterAndValidateFinCards,
+  filterAndValidateLawCards,
 } from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
@@ -56,6 +60,18 @@ import {
   PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
   STEM_CS_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/stem-cs-v1.0.0';
+import {
+  buildSystemPrompt as buildFinSystemPrompt,
+  buildUserMessage as buildFinUserMessage,
+  PROMPT_VERSION as FIN_PROMPT_VERSION,
+  FIN_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/fin-v1.0.0';
+import {
+  buildSystemPrompt as buildLawSystemPrompt,
+  buildUserMessage as buildLawUserMessage,
+  PROMPT_VERSION as LAW_PROMPT_VERSION,
+  LAW_OUTPUT_JSON_SCHEMA,
+} from '../lib/prompts/law-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -155,6 +171,30 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         validateAndFilter: (output): FilterResult => {
           const parsed = StemCSGenerateOutputSchema.parse(output);
           return filterAndValidateStemCSCards(parsed);
+        },
+      };
+    case 'fin':
+      return {
+        buildSystemPrompt: buildFinSystemPrompt,
+        buildUserMessage: buildFinUserMessage,
+        promptVersion: FIN_PROMPT_VERSION,
+        outputSchema: FIN_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: FinGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = FinGenerateOutputSchema.parse(output);
+          return filterAndValidateFinCards(parsed);
+        },
+      };
+    case 'law':
+      return {
+        buildSystemPrompt: buildLawSystemPrompt,
+        buildUserMessage: buildLawUserMessage,
+        promptVersion: LAW_PROMPT_VERSION,
+        outputSchema: LAW_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
+        zodSchema: LawGenerateOutputSchema,
+        validateAndFilter: (output): FilterResult => {
+          const parsed = LawGenerateOutputSchema.parse(output);
+          return filterAndValidateLawCards(parsed);
         },
       };
   }

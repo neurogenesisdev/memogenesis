@@ -13,6 +13,8 @@ export const CardDomainSchema = z.enum([
   'med', // Medical education (pharmacology, pathology, anatomy)
   'stem-m', // Mathematics (formulas, theorems, proofs)
   'stem-cs', // Computer Science / Programming
+  'fin', // Finance & Business (CFA, CPA, accounting, investments)
+  'law', // Legal education (bar exam, case law, statutes)
 ]);
 
 export type CardDomain = z.infer<typeof CardDomainSchema>;
@@ -507,6 +509,276 @@ export const StemCSGenerateOutputSchema = z.object({
 });
 
 export type StemCSGenerateOutput = z.infer<typeof StemCSGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// FIN domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * FIN card subtypes for finance/business.
+ */
+export const FinCardSubtypeSchema = z.enum([
+  'formula_card',
+  'ratio_card',
+  'standard_card',
+  'definition_card',
+  'ethics_card',
+  'rule_card',
+  'comparison_card',
+  'scenario_card',
+]);
+export type FinCardSubtype = z.infer<typeof FinCardSubtypeSchema>;
+
+/**
+ * Finance fields.
+ */
+export const FinFieldSchema = z.enum([
+  'accounting',
+  'corporate_finance',
+  'investments',
+  'portfolio_management',
+  'fixed_income',
+  'equity',
+  'derivatives',
+  'economics',
+  'ethics',
+  'financial_reporting',
+  'tax',
+  'audit',
+  'banking',
+  'risk_management',
+  'alternative_investments',
+]);
+export type FinField = z.infer<typeof FinFieldSchema>;
+
+/**
+ * Finance standards.
+ */
+export const FinStandardSchema = z.enum([
+  'gaap',
+  'ifrs',
+  'cfa_institute',
+  'sec',
+  'finra',
+  'fasb',
+  'iasb',
+  'pcaob',
+  'aicpa',
+  'basel',
+  'other',
+]);
+export type FinStandard = z.infer<typeof FinStandardSchema>;
+
+/**
+ * Certification focus.
+ */
+export const CertificationFocusSchema = z.enum([
+  'cfa_level1',
+  'cfa_level2',
+  'cfa_level3',
+  'cpa',
+  'series_7',
+  'series_66',
+  'frm',
+  'caia',
+  'general',
+]);
+export type CertificationFocus = z.infer<typeof CertificationFocusSchema>;
+
+/**
+ * FIN difficulty levels.
+ */
+export const FinDifficultySchema = z.enum(['foundational', 'intermediate', 'advanced']);
+export type FinDifficulty = z.infer<typeof FinDifficultySchema>;
+
+/**
+ * FIN-specific metadata for finance flashcards.
+ */
+export const FinMetadataSchema = z.object({
+  card_subtype: FinCardSubtypeSchema,
+  field: FinFieldSchema,
+  difficulty_level: FinDifficultySchema,
+  standard: FinStandardSchema.optional(),
+  certification_focus: CertificationFocusSchema.optional(),
+  formula_latex: z.string().optional(),
+  variables: z.record(z.string()).optional(),
+  ethical_violation: z.string().optional(),
+  gaap_ifrs_difference: z.boolean().optional(),
+  related_concepts: z.array(z.string()).optional(),
+  exam_weight: z.enum(['high', 'medium', 'low']).optional(),
+});
+
+export type FinMetadata = z.infer<typeof FinMetadataSchema>;
+
+/**
+ * A single FIN flashcard produced by Claude.
+ */
+export const FinCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  fin_metadata: FinMetadataSchema,
+});
+
+export type FinCard = z.infer<typeof FinCardSchema>;
+
+/**
+ * Unsuitable content for FIN domain.
+ */
+export const FinUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'market_prediction',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type FinUnsuitableContent = z.infer<typeof FinUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for FIN card generation.
+ */
+export const FinGenerateOutputSchema = z.object({
+  cards: z.array(FinCardSchema),
+  unsuitable_content: z.array(FinUnsuitableContentSchema).default([]),
+});
+
+export type FinGenerateOutput = z.infer<typeof FinGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// LAW domain output schemas (Claude response parsing)
+// ---------------------------------------------------------------------------
+
+/**
+ * LAW card subtypes for legal education.
+ */
+export const LawCardSubtypeSchema = z.enum([
+  'rule_elements',
+  'case_holding',
+  'statute_card',
+  'definition_card',
+  'test_card',
+  'distinction_card',
+  'jurisdiction_card',
+]);
+export type LawCardSubtype = z.infer<typeof LawCardSubtypeSchema>;
+
+/**
+ * Legal fields.
+ */
+export const LawFieldSchema = z.enum([
+  'constitutional',
+  'criminal',
+  'civil_procedure',
+  'contracts',
+  'torts',
+  'property',
+  'evidence',
+  'criminal_procedure',
+  'administrative',
+  'corporate',
+  'tax',
+  'family',
+  'trusts_estates',
+  'professional_responsibility',
+  'international',
+]);
+export type LawField = z.infer<typeof LawFieldSchema>;
+
+/**
+ * Rule types.
+ */
+export const RuleTypeSchema = z.enum([
+  'statute',
+  'case_law',
+  'regulation',
+  'common_law',
+  'constitutional',
+]);
+export type RuleType = z.infer<typeof RuleTypeSchema>;
+
+/**
+ * LAW difficulty levels.
+ */
+export const LawDifficultySchema = z.enum(['1L', '2L_3L', 'bar_prep', 'practice']);
+export type LawDifficulty = z.infer<typeof LawDifficultySchema>;
+
+/**
+ * LAW-specific metadata for legal flashcards.
+ */
+export const LawMetadataSchema = z.object({
+  card_subtype: LawCardSubtypeSchema,
+  field: LawFieldSchema,
+  difficulty_level: LawDifficultySchema,
+  rule_type: RuleTypeSchema.optional(),
+  jurisdiction: z.string(), // federal, state, majority, minority, mbe, specific state, etc.
+  citation: z.string().optional(),
+  elements: z.array(z.string()).optional(),
+  majority_rule: z.boolean().optional(),
+  minority_rule: z.string().optional(),
+  related_rules: z.array(z.string()).optional(),
+  bar_tested: z.boolean().optional(),
+  mnemonic: z.string().optional(),
+});
+
+export type LawMetadata = z.infer<typeof LawMetadataSchema>;
+
+/**
+ * A single LAW flashcard produced by Claude.
+ */
+export const LawCardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  law_metadata: LawMetadataSchema,
+});
+
+export type LawCard = z.infer<typeof LawCardSchema>;
+
+/**
+ * Unsuitable content for LAW domain.
+ */
+export const LawUnsuitableContentSchema = z.object({
+  content: z.string(),
+  reason: z.enum([
+    'systems_thinking',
+    'open_ended',
+    'opinion',
+    'too_abstract',
+    'insufficient_detail',
+    'ambiguous',
+    'policy_argument',
+    'other',
+  ]),
+  explanation: z.string(),
+});
+
+export type LawUnsuitableContent = z.infer<typeof LawUnsuitableContentSchema>;
+
+/**
+ * Full Claude output for LAW card generation.
+ */
+export const LawGenerateOutputSchema = z.object({
+  cards: z.array(LawCardSchema),
+  unsuitable_content: z.array(LawUnsuitableContentSchema).default([]),
+});
+
+export type LawGenerateOutput = z.infer<typeof LawGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

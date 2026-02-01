@@ -14,6 +14,12 @@ import type {
   StemCSCard,
   StemCSGenerateOutput,
   StemCSUnsuitableContent,
+  FinCard,
+  FinGenerateOutput,
+  FinUnsuitableContent,
+  LawCard,
+  LawGenerateOutput,
+  LawUnsuitableContent,
 } from '../lib/validation/cards';
 
 export interface ValidationResult {
@@ -604,6 +610,302 @@ export function filterAndValidateStemCSCards(output: StemCSGenerateOutput): {
     allWarnings.push(
       `${clozeCount} cloze cards detected—verify cloze usage is appropriate for STEM-CS`,
     );
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// FIN domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates formula has variable definitions.
+ * Checks for formula pattern and ensures variables are defined.
+ */
+export function validateFormula(
+  content: string,
+  variables?: Record<string, string>,
+): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+
+  // Check for formula pattern
+  const hasFormula = /[A-Z]+\s*=/.test(content) || /\\frac/.test(content);
+
+  if (hasFormula) {
+    // Check if variables are defined
+    const hasWhereClause = /where:?/i.test(content);
+    const hasVariablesInMetadata = variables && Object.keys(variables).length > 0;
+
+    if (!hasWhereClause && !hasVariablesInMetadata) {
+      issues.push('Formula should have variables defined (in back field or metadata)');
+    }
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+  };
+}
+
+/**
+ * Validates a single FIN flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - Formula cards should have variable definitions
+ * - Ethics cards should specify violation
+ * - Standard cards should specify which standard
+ * - Cloze syntax for cloze cards
+ * - Context leakage detection
+ */
+export function validateFinCard(card: FinCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Validate formula cards have variable definitions
+  if (card.fin_metadata.card_subtype === 'formula_card') {
+    const formulaValidation = validateFormula(card.back, card.fin_metadata.variables);
+    if (!formulaValidation.valid) {
+      warnings.push(...formulaValidation.issues);
+    }
+  }
+
+  // Check ethics cards have violation specified
+  if (card.fin_metadata.card_subtype === 'ethics_card') {
+    if (!card.fin_metadata.ethical_violation && card.back.toLowerCase().includes('yes')) {
+      warnings.push('Ethics violation card should specify which standard was violated in metadata');
+    }
+  }
+
+  // Check standard cards have standard specified
+  if (card.fin_metadata.card_subtype === 'standard_card' && !card.fin_metadata.standard) {
+    warnings.push('Standard card should specify which standard (GAAP, IFRS, etc.) in metadata');
+  }
+
+  // Cloze syntax validation
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this ratio|the company above|as calculated|this stock)\b/i;
+  if (contextLeaks.test(card.front)) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude FIN generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateFinCards(output: FinGenerateOutput): {
+  valid: FinCard[];
+  rejected: Array<{ card: FinCard; errors: string[] }>;
+  unsuitable: FinUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: FinCard[] = [];
+  const rejected: Array<{ card: FinCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateFinCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: GAAP/IFRS content without difference flag
+  const hasGaap = output.cards.some((c) => c.fin_metadata.standard === 'gaap');
+  const hasIfrs = output.cards.some((c) => c.fin_metadata.standard === 'ifrs');
+  const hasDifferenceFlag = output.cards.some((c) => c.fin_metadata.gaap_ifrs_difference);
+
+  if (hasGaap && hasIfrs && !hasDifferenceFlag) {
+    allWarnings.push(
+      'Both GAAP and IFRS content present—consider flagging gaap_ifrs_difference where relevant',
+    );
+  }
+
+  // Global warning: formula cards without interpretation cards
+  const formulaCards = output.cards.filter((c) => c.fin_metadata.card_subtype === 'formula_card');
+  const ratioCards = output.cards.filter((c) => c.fin_metadata.card_subtype === 'ratio_card');
+
+  if (formulaCards.length > 0 && ratioCards.length === 0) {
+    allWarnings.push(
+      'Formula cards present but no interpretation cards—consider adding "what does this measure" cards',
+    );
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// LAW domain validators
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates case citation format.
+ * Checks for proper case or statute citation formatting.
+ */
+export function validateCitation(citation: string): { valid: boolean; issues: string[] } {
+  const issues: string[] = [];
+
+  // Check for case citation pattern: *Case Name*, Vol. Rptr. Page (Year)
+  const casePattern = /\*[^*]+\*,?\s*\d+\s+\S+\.?\s*\d+\s*\(\d{4}\)/;
+  const statutePattern = /\d+\s+U\.S\.C\.\s*§\s*\d+/;
+
+  if (!casePattern.test(citation) && !statutePattern.test(citation)) {
+    // Check for common issues
+    if (citation.includes('v.') && !citation.includes('*')) {
+      issues.push('Case name should be italicized with asterisks: *Case v. Name*');
+    }
+    if (/\d{4}/.test(citation) && !citation.includes('(')) {
+      issues.push('Year should be in parentheses: (Year)');
+    }
+    if (!casePattern.test(citation) && !statutePattern.test(citation)) {
+      issues.push(
+        'Citation format not recognized. Use: *Case*, Vol. Rptr. Page (Year) or Title U.S.C. § Section',
+      );
+    }
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+  };
+}
+
+/**
+ * Validates a single LAW flashcard against quality thresholds and format rules.
+ *
+ * Checks:
+ * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
+ * - Required source_quote field (minimum 10 characters)
+ * - Jurisdiction must be specified
+ * - Citation format validation
+ * - Case holding cards should have citation
+ * - Rule elements cards should have elements array
+ * - Cloze syntax for cloze cards
+ * - Context leakage detection
+ */
+export function validateLawCard(card: LawCard): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push(`Atomicity score ${card.confidence_scores.atomicity} is below 0.7 threshold`);
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push(
+      `Self-contained score ${card.confidence_scores.self_contained} is below 0.7 threshold`,
+    );
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Source quote is missing or too short');
+  }
+
+  // Check jurisdiction is specified
+  if (!card.law_metadata.jurisdiction) {
+    errors.push('Jurisdiction must be specified');
+  }
+
+  // Validate citation if present
+  if (card.law_metadata.citation) {
+    const citationValidation = validateCitation(card.law_metadata.citation);
+    if (!citationValidation.valid) {
+      warnings.push(...citationValidation.issues);
+    }
+  }
+
+  // Check case_holding cards have citation
+  if (card.law_metadata.card_subtype === 'case_holding' && !card.law_metadata.citation) {
+    warnings.push('Case holding card should include citation');
+  }
+
+  // Check rule_elements cards have elements array
+  if (
+    card.law_metadata.card_subtype === 'rule_elements' &&
+    (!card.law_metadata.elements || card.law_metadata.elements.length === 0)
+  ) {
+    warnings.push('Rule elements card should have elements array in metadata');
+  }
+
+  // Cloze syntax validation
+  if (card.card_type === 'cloze') {
+    const clozePattern = /\{\{c\d+::.*?\}\}/;
+    if (!clozePattern.test(card.front)) {
+      errors.push('Cloze card missing valid cloze syntax {{c1::...}}');
+    }
+  }
+
+  // Context leakage detection
+  const contextLeaks = /\b(this case|the rule above|as discussed|this statute)\b/i;
+  if (contextLeaks.test(card.front)) {
+    errors.push('Question may not be self-contained');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude LAW generation output.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
+ */
+export function filterAndValidateLawCards(output: LawGenerateOutput): {
+  valid: LawCard[];
+  rejected: Array<{ card: LawCard; errors: string[] }>;
+  unsuitable: LawUnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: LawCard[] = [];
+  const rejected: Array<{ card: LawCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateLawCard(card);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
+  }
+
+  // Global warning: multiple jurisdictions without majority/minority notation
+  const jurisdictions = new Set(output.cards.map((c) => c.law_metadata.jurisdiction));
+  if (jurisdictions.size > 1) {
+    const hasMajorityNote = output.cards.some((c) => c.law_metadata.majority_rule !== undefined);
+    if (!hasMajorityNote) {
+      allWarnings.push('Multiple jurisdictions present—consider noting majority/minority status');
+    }
   }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
