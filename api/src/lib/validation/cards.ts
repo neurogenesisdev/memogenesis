@@ -884,7 +884,7 @@ export const ArtsCardSchema = z.object({
   back: z.string().min(1),
   card_type: CardTypeSchema,
   tags: z.array(z.string()),
-  notes: z.string(),
+  notes: z.string().default(''), // Claude sometimes omits notes for music content
   source_quote: z.string(),
   confidence_scores: ConfidenceScoresSchema,
   arts_metadata: ArtsMetadataSchema,
