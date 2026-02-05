@@ -101,6 +101,11 @@ import {
   buildEnhanceUserMessage,
   ENHANCE_PROMPT_VERSION,
 } from '../lib/prompts/enhance-v1.0.0';
+import {
+  buildEnhanceLangSystemPrompt,
+  buildEnhanceLangUserMessage,
+  ENHANCE_LANG_PROMPT_VERSION,
+} from '../lib/prompts/enhance-lang-v1.0.0';
 import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
@@ -287,14 +292,21 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
  * Currently all domains use the generic enhance prompt; domain-specific
  * prompts will be added in Phase 2.
  */
-function getEnhanceDomainConfig(_domain: CardDomain): EnhanceDomainConfig {
-  // Phase 1: All domains route to the existing generic enhance prompt
-  // Phase 2 will add domain-specific prompts with a switch statement
-  return {
-    buildSystemPrompt: buildEnhanceSystemPrompt,
-    buildUserMessage: buildEnhanceUserMessage,
-    promptVersion: ENHANCE_PROMPT_VERSION,
-  };
+function getEnhanceDomainConfig(domain: CardDomain): EnhanceDomainConfig {
+  switch (domain) {
+    case 'lang':
+      return {
+        buildSystemPrompt: buildEnhanceLangSystemPrompt,
+        buildUserMessage: buildEnhanceLangUserMessage,
+        promptVersion: ENHANCE_LANG_PROMPT_VERSION,
+      };
+    default:
+      return {
+        buildSystemPrompt: buildEnhanceSystemPrompt,
+        buildUserMessage: buildEnhanceUserMessage,
+        promptVersion: ENHANCE_PROMPT_VERSION,
+      };
+  }
 }
 
 export const cardsRoutes = new Hono<{
