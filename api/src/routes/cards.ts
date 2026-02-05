@@ -106,6 +106,11 @@ import {
   buildEnhanceLangUserMessage,
   ENHANCE_LANG_PROMPT_VERSION,
 } from '../lib/prompts/enhance-lang-v1.0.0';
+import {
+  buildEnhanceMedSystemPrompt,
+  buildEnhanceMedUserMessage,
+  ENHANCE_MED_PROMPT_VERSION,
+} from '../lib/prompts/enhance-med-v1.0.0';
 import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
@@ -299,6 +304,12 @@ function getEnhanceDomainConfig(domain: CardDomain): EnhanceDomainConfig {
         buildSystemPrompt: buildEnhanceLangSystemPrompt,
         buildUserMessage: buildEnhanceLangUserMessage,
         promptVersion: ENHANCE_LANG_PROMPT_VERSION,
+      };
+    case 'med':
+      return {
+        buildSystemPrompt: buildEnhanceMedSystemPrompt,
+        buildUserMessage: buildEnhanceMedUserMessage,
+        promptVersion: ENHANCE_MED_PROMPT_VERSION,
       };
     default:
       return {
