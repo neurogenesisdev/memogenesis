@@ -119,12 +119,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
-| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.0.0.ts` — domain-agnostic, few-shot examples |
+| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.0.0.ts` — domain-agnostic fallback |
+| Domain-specific enhance prompts | ✅ Created | All 10 domains: LANG, MED, GENERAL, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
-| `/cards/enhance` endpoint | ✅ Created | Context, tags, formatting; TTS/images integrated in Phase 4 |
+| `/cards/enhance` endpoint | ✅ Created | Domain-specific routing via `getEnhanceDomainConfig()`, TTS/images integrated |
 | Unit tests | ✅ Created | 25 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
-| Domain-specific enhancement | ⏳ Planned | Will replace single prompt with per-domain versions |
 
 ### Phase 4: Asset Generation (Complete)
 
