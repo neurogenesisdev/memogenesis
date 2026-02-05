@@ -111,6 +111,46 @@ import {
   buildEnhanceMedUserMessage,
   ENHANCE_MED_PROMPT_VERSION,
 } from '../lib/prompts/enhance-med-v1.0.0';
+import {
+  buildEnhanceGeneralSystemPrompt,
+  buildEnhanceGeneralUserMessage,
+  ENHANCE_GENERAL_PROMPT_VERSION,
+} from '../lib/prompts/enhance-general-v1.0.0';
+import {
+  buildEnhanceStemMSystemPrompt,
+  buildEnhanceStemMUserMessage,
+  ENHANCE_STEM_M_PROMPT_VERSION,
+} from '../lib/prompts/enhance-stem-m-v1.0.0';
+import {
+  buildEnhanceStemCSSystemPrompt,
+  buildEnhanceStemCSUserMessage,
+  ENHANCE_STEM_CS_PROMPT_VERSION,
+} from '../lib/prompts/enhance-stem-cs-v1.0.0';
+import {
+  buildEnhanceFinSystemPrompt,
+  buildEnhanceFinUserMessage,
+  ENHANCE_FIN_PROMPT_VERSION,
+} from '../lib/prompts/enhance-fin-v1.0.0';
+import {
+  buildEnhanceLawSystemPrompt,
+  buildEnhanceLawUserMessage,
+  ENHANCE_LAW_PROMPT_VERSION,
+} from '../lib/prompts/enhance-law-v1.0.0';
+import {
+  buildEnhanceArtsSystemPrompt,
+  buildEnhanceArtsUserMessage,
+  ENHANCE_ARTS_PROMPT_VERSION,
+} from '../lib/prompts/enhance-arts-v1.0.0';
+import {
+  buildEnhanceSkillSystemPrompt,
+  buildEnhanceSkillUserMessage,
+  ENHANCE_SKILL_PROMPT_VERSION,
+} from '../lib/prompts/enhance-skill-v1.0.0';
+import {
+  buildEnhanceMemSystemPrompt,
+  buildEnhanceMemUserMessage,
+  ENHANCE_MEM_PROMPT_VERSION,
+} from '../lib/prompts/enhance-mem-v1.0.0';
 import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
@@ -294,8 +334,8 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
 
 /**
  * Get domain-specific configuration for enhancement prompts.
- * Currently all domains use the generic enhance prompt; domain-specific
- * prompts will be added in Phase 2.
+ * All 10 domains have dedicated enhancement prompts. The generic
+ * enhance prompt is used as a fallback for safety.
  */
 function getEnhanceDomainConfig(domain: CardDomain): EnhanceDomainConfig {
   switch (domain) {
@@ -310,6 +350,54 @@ function getEnhanceDomainConfig(domain: CardDomain): EnhanceDomainConfig {
         buildSystemPrompt: buildEnhanceMedSystemPrompt,
         buildUserMessage: buildEnhanceMedUserMessage,
         promptVersion: ENHANCE_MED_PROMPT_VERSION,
+      };
+    case 'general':
+      return {
+        buildSystemPrompt: buildEnhanceGeneralSystemPrompt,
+        buildUserMessage: buildEnhanceGeneralUserMessage,
+        promptVersion: ENHANCE_GENERAL_PROMPT_VERSION,
+      };
+    case 'stem-m':
+      return {
+        buildSystemPrompt: buildEnhanceStemMSystemPrompt,
+        buildUserMessage: buildEnhanceStemMUserMessage,
+        promptVersion: ENHANCE_STEM_M_PROMPT_VERSION,
+      };
+    case 'stem-cs':
+      return {
+        buildSystemPrompt: buildEnhanceStemCSSystemPrompt,
+        buildUserMessage: buildEnhanceStemCSUserMessage,
+        promptVersion: ENHANCE_STEM_CS_PROMPT_VERSION,
+      };
+    case 'fin':
+      return {
+        buildSystemPrompt: buildEnhanceFinSystemPrompt,
+        buildUserMessage: buildEnhanceFinUserMessage,
+        promptVersion: ENHANCE_FIN_PROMPT_VERSION,
+      };
+    case 'law':
+      return {
+        buildSystemPrompt: buildEnhanceLawSystemPrompt,
+        buildUserMessage: buildEnhanceLawUserMessage,
+        promptVersion: ENHANCE_LAW_PROMPT_VERSION,
+      };
+    case 'arts':
+      return {
+        buildSystemPrompt: buildEnhanceArtsSystemPrompt,
+        buildUserMessage: buildEnhanceArtsUserMessage,
+        promptVersion: ENHANCE_ARTS_PROMPT_VERSION,
+      };
+    case 'skill':
+      return {
+        buildSystemPrompt: buildEnhanceSkillSystemPrompt,
+        buildUserMessage: buildEnhanceSkillUserMessage,
+        promptVersion: ENHANCE_SKILL_PROMPT_VERSION,
+      };
+    case 'mem':
+      return {
+        buildSystemPrompt: buildEnhanceMemSystemPrompt,
+        buildUserMessage: buildEnhanceMemUserMessage,
+        promptVersion: ENHANCE_MEM_PROMPT_VERSION,
       };
     default:
       return {
