@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-01*
+*Last updated: 2026-02-05*
 
 ---
 
@@ -94,19 +94,25 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — LANG, GENERAL, MED domain schemas |
+| Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — All 10 domain schemas |
 | Claude API service | ✅ Created | `src/services/claude.ts` — 30s timeout, retry on 5xx, observability logging |
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
-| LANG prompt template | ✅ Created | `src/lib/prompts/lang-v1.0.0.ts` — bidirectional cards, few-shot examples |
-| GENERAL prompt template | ✅ Created | `src/lib/prompts/general-v1.0.0.ts` — definitions, facts, relationships |
-| MED prompt template | ✅ Created | `src/lib/prompts/med-v1.0.0.ts` — pharmacology, pathology, anatomy |
-| Card validators | ✅ Created | `src/services/cardValidator.ts` — LANG, GENERAL, MED validators |
-| `/cards/generate` endpoint | ✅ Created | Multi-domain dispatch (LANG, GENERAL, MED) |
+| Domain prompts | ✅ Created | All 10 domains: LANG, GENERAL, MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| TTS/Image hints | ✅ Added | `audio_recommended`, `image_recommended` optional fields in all domain metadata |
+| Card validators | ✅ Created | `src/services/cardValidator.ts` — Validators for all 10 domains |
+| `/cards/generate` endpoint | ✅ Created | Multi-domain dispatch via `getDomainConfig()` |
 | Test fixtures | ✅ Created | Japanese vocabulary, general knowledge, medical content |
-| Unit tests | ✅ Created | 42 card validator tests, 9 Claude, 11 usage, 7 rate limit |
+| Unit tests | ✅ Created | 50 card validator tests, 9 Claude, 11 usage, 7 rate limit |
 | URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
+
+**Domain Metadata Fields**:
+- All domains include optional `audio_recommended?: boolean` and `image_recommended?: boolean` hints
+- LANG: pronunciation-focused content benefits from TTS
+- ARTS: visual identification cards and music content flagged appropriately
+- MED/GENERAL/STEM-M: diagrams, anatomy, graphs flagged for images
+- FIN/LAW/STEM-CS: text-primary with minimal media recommendations
 
 ### Phase 3: Card Enhancement (Complete)
 
@@ -115,9 +121,10 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
 | Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.0.0.ts` — domain-agnostic, few-shot examples |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
-| `/cards/enhance` endpoint | ✅ Created | Context, tags, formatting; TTS/images return null (Phase 4) |
+| `/cards/enhance` endpoint | ✅ Created | Context, tags, formatting; TTS/images integrated in Phase 4 |
 | Unit tests | ✅ Created | 25 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
+| Domain-specific enhancement | ⏳ Planned | Will replace single prompt with per-domain versions |
 
 ### Phase 4: Asset Generation (Complete)
 
@@ -130,7 +137,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
 | Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
-| Unit tests | ✅ Created | 59 tests (tts, unsplash, imageQueryExtractor, assets integration) |
+| Unit tests | ✅ Created | 218 total tests (50 validator, 25 enhancement, 21 auth, 17 cards, 15 assets, etc.) |
 
 ### Phase 5: Pending
 
