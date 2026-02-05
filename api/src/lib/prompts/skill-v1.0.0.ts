@@ -347,6 +347,19 @@ Apply 2-4 tags per card:
 
 ---
 
+## IMAGE RECOMMENDATIONS
+
+Set the optional image_recommended field in skill_metadata when a card would benefit from visual media.
+
+### image_recommended: true
+Set for board game positions (chess, Go).
+Set for sports technique cards (form, stance).
+Set for cooking technique cards (knife cuts, plating).
+Set for craft patterns and photography examples.
+Do NOT set for rules, abstract strategy, or terminology.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.
@@ -517,7 +530,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             category: "photography",
             specific_skill: "aperture control",
             difficulty_level: "beginner",
-            situation_context: "Portrait photography with background blur"
+            situation_context: "Portrait photography with background blur",
+            image_recommended: true
           }
         },
         {

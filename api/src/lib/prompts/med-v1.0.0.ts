@@ -36,6 +36,7 @@ export interface MedMetadata {
   red_flag?: string;
   drug_class?: string;
   distinguishing_features?: string;
+  image_recommended?: boolean;
 }
 
 export interface ConfidenceScores {
@@ -307,6 +308,18 @@ Apply 2-4 tags per card:
 
 ---
 
+## IMAGE RECOMMENDATIONS
+
+Set the optional image_recommended field in med_metadata when a card would benefit from visual media.
+
+### image_recommended: true
+Set for anatomy cards (structure identification, locations).
+Set for pathology cards with visual findings (rashes, imaging, slides).
+Set for procedure cards with visual steps.
+Do NOT set for mechanism cards, drug class definitions, or clinical pearls.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.
@@ -416,7 +429,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
           confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
           med_metadata: {
             sub_domain: "anatomy",
-            card_subtype: "structure_card"
+            card_subtype: "structure_card",
+            image_recommended: true
           }
         },
         {

@@ -361,6 +361,21 @@ Apply 2-4 tags per card:
 
 ---
 
+## AUDIO AND IMAGE RECOMMENDATIONS
+
+Set these optional boolean fields in arts_metadata to indicate when TTS audio or images would enhance the card.
+
+### audio_recommended: true
+Set for music identification cards (composer, piece, era).
+Set for musical term definitions that benefit from audio examples.
+
+### image_recommended: true
+Set for ALL identification_card types — visual recognition IS the skill.
+Set for artist cards where recognizing their style matters.
+Set for architecture and work cards with visual components.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.
@@ -588,7 +603,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             field: "music",
             difficulty_level: "survey",
             artist: "Ludwig van Beethoven",
-            medium: "symphony"
+            medium: "symphony",
+            audio_recommended: true
           }
         }
       ],

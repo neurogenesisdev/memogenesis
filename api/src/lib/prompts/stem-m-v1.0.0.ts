@@ -49,6 +49,7 @@ export interface StemMMetadata {
   application_context?: string;              // When/where to use this
   related_formulas?: string[];               // Cross-references
   prerequisites?: string[];                  // Required knowledge
+  image_recommended?: boolean;
 }
 
 export interface ConfidenceScores {
@@ -333,6 +334,18 @@ Apply 2-4 tags per card:
 
 ---
 
+## IMAGE RECOMMENDATIONS
+
+Set the optional image_recommended field in stem_m_metadata when a card would benefit from visual media.
+
+### image_recommended: true
+Set for geometry cards (shapes, diagrams, proofs).
+Set for calculus cards with graphs (limits, derivatives visualized).
+Set for trigonometry cards (unit circle, angle diagrams).
+Do NOT set for pure formula recall or abstract definitions.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.
@@ -419,13 +432,14 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
           stem_m_metadata: {
             card_subtype: "property_card",
             field: "algebra",
-            difficulty_level: "precalculus"
+            difficulty_level: "precalculus",
+            image_recommended: true
           }
         }
       ],
       unsuitable_content: []
     },
-    explanation: "Single source paragraph → multiple atomic cards. Formula card is separate from application card. Discriminant gets its own definition card. Each property of the discriminant could be a separate card (we show one example). All LaTeX properly formatted with \\( \\) and $$ $$."
+    explanation: "Single source paragraph → multiple atomic cards. Formula card is separate from application card. Discriminant gets its own definition card. Each property of the discriminant could be a separate card (we show one example). All LaTeX properly formatted with \\( \\) and $$ $$. image_recommended set for discriminant property since a parabola diagram aids visualization."
   },
 
   {

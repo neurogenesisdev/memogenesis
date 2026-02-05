@@ -372,6 +372,13 @@ Apply 2-4 tags per card:
 
 ---
 
+## AUDIO AND IMAGE RECOMMENDATIONS
+
+This domain is text-primary. Most cards do not benefit from TTS or images.
+Only set image_recommended in exceptional cases (e.g., a diagram of court structure).
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.

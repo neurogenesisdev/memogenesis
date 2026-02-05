@@ -69,6 +69,7 @@ export interface MemMetadata {
   competition_relevant?: boolean;         // Used in memory sports
   historical_figure?: string;             // Creator/popularizer of technique
   related_techniques?: string[];
+  image_recommended?: boolean;
 }
 
 export interface ConfidenceScores {
@@ -368,6 +369,18 @@ Apply 2-4 tags per card:
 
 ---
 
+## IMAGE RECOMMENDATIONS
+
+Set the optional image_recommended field in mem_metadata when a card would benefit from visual media.
+
+### image_recommended: true
+Set for memory palace technique cards (visualization examples).
+Set for cards where spatial/visual memory is the topic.
+Note: The USER creates their own personal images. This flag indicates
+that an EXAMPLE image demonstrating the concept would help learning.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.
@@ -513,7 +526,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             technique: "method_of_loci",
             difficulty_level: "beginner",
             requires_personal_imagery: true,
-            application_domain: "general"
+            application_domain: "general",
+            image_recommended: true
           }
         },
         {

@@ -21,6 +21,7 @@ export interface GeneralMetadata {
   category: string;
   difficulty_level: 'basic' | 'intermediate' | 'advanced';
   related_concepts?: string[];
+  image_recommended?: boolean;
 }
 
 export interface ConfidenceScores {
@@ -266,6 +267,19 @@ Apply 2-4 tags per card using hierarchical format:
 
 ---
 
+## IMAGE RECOMMENDATIONS
+
+Set the optional image_recommended field in general_metadata when a card would benefit from visual media.
+
+### image_recommended: true
+Set for historical figures (portraits).
+Set for landmarks, monuments, buildings.
+Set for animals, plants, scientific specimens.
+Set for artworks, flags, symbols, maps.
+Do NOT set for abstract concepts, dates, statistics, or definitions.
+
+---
+
 ## OUTPUT FORMAT
 
 Output valid JSON only with the specified schema structure.`;
@@ -290,13 +304,14 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
           confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
           general_metadata: {
             category: "biology",
-            difficulty_level: "basic"
+            difficulty_level: "basic",
+            image_recommended: true
           }
         }
       ],
       unsuitable_content: []
     },
-    explanation: "Single definition → single basic card. The definition is atomic (one process) and self-contained (no external context needed)."
+    explanation: "Single definition → single basic card. The definition is atomic (one process) and self-contained (no external context needed). image_recommended set because photosynthesis diagrams aid understanding."
   },
 
   {

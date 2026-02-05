@@ -253,6 +253,23 @@ Use 2-4 tags per card. No generic tags like "learning" or "japanese".
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## AUDIO AND IMAGE RECOMMENDATIONS
+
+Set these optional boolean fields in lang_metadata to indicate when TTS audio or images would enhance the card.
+
+### audio_recommended: true
+Set for ALL vocabulary cards (word_type: "vocab") — pronunciation is critical for language learning.
+Set for expression cards — intonation and natural rhythm matter.
+Set for grammar cards with spoken examples.
+
+### image_recommended: true
+Set for kanji/character learning cards — visual memory aids retention.
+Set for concrete nouns (food, animals, objects) — visualizable meanings.
+Set for context cards where a scene would aid memory.
+Do NOT set for abstract concepts, grammar particles, or adverbs.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## OUTPUT FORMAT
 
 Return a JSON object with this exact structure:
@@ -314,6 +331,8 @@ export interface FewShotExample {
         register: 'formal' | 'neutral' | 'casual' | 'vulgar';
         jlpt_level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | null;
         word_type: 'vocab' | 'grammar' | 'expression' | null;
+        audio_recommended?: boolean;
+        image_recommended?: boolean;
       };
     }>;
     unsuitable_content: Array<{
@@ -347,6 +366,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             register: 'neutral',
             jlpt_level: 'N5',
             word_type: 'vocab',
+            audio_recommended: true,
+            image_recommended: true,
           },
         },
         {
@@ -364,6 +385,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             register: 'neutral',
             jlpt_level: 'N5',
             word_type: 'vocab',
+            audio_recommended: true,
+            image_recommended: true,
           },
         },
       ],
@@ -483,6 +506,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             register: 'neutral',
             jlpt_level: 'N5',
             word_type: 'grammar',
+            audio_recommended: true,
           },
         },
       ],

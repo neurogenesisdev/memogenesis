@@ -595,3 +595,108 @@ describe('filterAndValidateMedCards', () => {
     expect(result.warnings.filter((w) => w.includes('drug_class'))).toHaveLength(2);
   });
 });
+
+// --- Optional TTS/Image recommendation field tests ---
+
+describe('optional audio_recommended and image_recommended fields', () => {
+  describe('LANG domain', () => {
+    it('passes card with audio_recommended: true', () => {
+      const card = makeValidCard({
+        lang_metadata: {
+          reading: 'たべる',
+          example_sentence: '毎朝パンを食べます。',
+          example_translation: 'I eat bread every morning.',
+          register: 'neutral',
+          jlpt_level: 'N5',
+          word_type: 'vocab',
+          audio_recommended: true,
+        },
+      });
+      const result = validateLANGCard(card);
+      expect(result.valid).toBe(true);
+    });
+
+    it('passes card with image_recommended: true', () => {
+      const card = makeValidCard({
+        lang_metadata: {
+          reading: 'たべる',
+          example_sentence: '毎朝パンを食べます。',
+          example_translation: 'I eat bread every morning.',
+          register: 'neutral',
+          jlpt_level: 'N5',
+          word_type: 'vocab',
+          image_recommended: true,
+        },
+      });
+      const result = validateLANGCard(card);
+      expect(result.valid).toBe(true);
+    });
+
+    it('passes card with both audio_recommended and image_recommended', () => {
+      const card = makeValidCard({
+        lang_metadata: {
+          reading: 'たべる',
+          example_sentence: '毎朝パンを食べます。',
+          example_translation: 'I eat bread every morning.',
+          register: 'neutral',
+          jlpt_level: 'N5',
+          word_type: 'vocab',
+          audio_recommended: true,
+          image_recommended: true,
+        },
+      });
+      const result = validateLANGCard(card);
+      expect(result.valid).toBe(true);
+    });
+
+    it('passes card without audio_recommended or image_recommended (fields are optional)', () => {
+      const card = makeValidCard();
+      expect(card.lang_metadata.audio_recommended).toBeUndefined();
+      expect(card.lang_metadata.image_recommended).toBeUndefined();
+      const result = validateLANGCard(card);
+      expect(result.valid).toBe(true);
+    });
+  });
+
+  describe('GENERAL domain', () => {
+    it('passes card with image_recommended: true', () => {
+      const card = makeValidGeneralCard({
+        general_metadata: {
+          category: 'biology',
+          difficulty_level: 'basic',
+          image_recommended: true,
+        },
+      });
+      const result = validateGeneralCard(card);
+      expect(result.valid).toBe(true);
+    });
+
+    it('passes card without image_recommended (field is optional)', () => {
+      const card = makeValidGeneralCard();
+      expect(card.general_metadata.image_recommended).toBeUndefined();
+      const result = validateGeneralCard(card);
+      expect(result.valid).toBe(true);
+    });
+  });
+
+  describe('MED domain', () => {
+    it('passes card with image_recommended: true', () => {
+      const card = makeValidMedCard({
+        med_metadata: {
+          sub_domain: 'anatomy',
+          card_subtype: 'structure_card',
+          image_recommended: true,
+        },
+      });
+      const result = validateMedCard(card);
+      expect(result.valid).toBe(true);
+    });
+
+    it('passes card without image_recommended (field is optional)', () => {
+      const card = makeValidMedCard();
+      expect(card.med_metadata.image_recommended).toBeUndefined();
+      const result = validateMedCard(card);
+      expect(result.valid).toBe(true);
+    });
+  });
+});
