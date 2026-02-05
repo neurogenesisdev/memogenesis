@@ -52,7 +52,7 @@ export interface SkillMetadata {
   specific_skill: string;               // "chess", "bread baking", "tennis serve"
   difficulty_level: DifficultyLevel;
   situation_context?: string;           // The scenario setup
-  visual_required?: boolean;            // Does this need an image/diagram?
+  image_recommended?: boolean;          // Does this benefit from an image/diagram?
   equipment_needed?: string[];          // Required tools/equipment
   safety_note?: string;                 // Safety considerations
   common_mistakes?: string[];           // What to avoid
@@ -152,7 +152,7 @@ export const SKILL_OUTPUT_JSON_SCHEMA = {
                 specific_skill: { type: "string" },
                 difficulty_level: { type: "string", enum: ["beginner", "intermediate", "advanced", "expert"] },
                 situation_context: { type: "string" },
-                visual_required: { type: "boolean" },
+                image_recommended: { type: "boolean" },
                 equipment_needed: { type: "array", items: { type: "string" } },
                 safety_note: { type: "string" },
                 common_mistakes: { type: "array", items: { type: "string" } },
@@ -230,7 +230,7 @@ Transform the provided skills/hobbies content into high-quality flashcards. Focu
 - Test recognition and decision-making, not just recall.
 
 ### Rule 5: Visual Flagging
-- If a card would benefit from a diagram, board position, or image, set visual_required: true.
+- If a card would benefit from a diagram, board position, or image, set image_recommended: true.
 - Provide enough description to be answerable without the visual.
 
 ---
@@ -266,7 +266,7 @@ Notes: Don't add flour directly—it will clump. If using butter, add it off-hea
 - Front: Description of pattern + "What is this called?" OR "What does this indicate?"
 - Back: Pattern name or meaning
 - Type: basic
-- Flag visual_required if image would help
+- Flag image_recommended if image would help
 
 ### Technique Cards
 - Front: "How do you perform [technique]?"
@@ -383,7 +383,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             category: "board_games",
             specific_skill: "chess",
             difficulty_level: "beginner",
-            visual_required: true,
+            image_recommended: true,
             related_techniques: ["King and Queen checkmate", "two Rooks checkmate"]
           }
         },
@@ -400,7 +400,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             category: "board_games",
             specific_skill: "chess",
             difficulty_level: "beginner",
-            visual_required: true,
+            image_recommended: true,
             practice_tip: "Practice this endgame against a computer until you can win from any starting position"
           }
         },

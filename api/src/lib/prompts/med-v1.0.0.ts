@@ -126,7 +126,8 @@ export const MED_OUTPUT_JSON_SCHEMA = {
                 clinical_pearl: { type: "string" },
                 red_flag: { type: "string" },
                 drug_class: { type: "string" },
-                distinguishing_features: { type: "string" }
+                distinguishing_features: { type: "string" },
+                image_recommended: { type: "boolean" }
               },
               required: ["sub_domain", "card_subtype"],
               additionalProperties: false

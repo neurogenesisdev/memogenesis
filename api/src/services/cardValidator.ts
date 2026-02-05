@@ -930,7 +930,7 @@ export function filterAndValidateLawCards(output: LawGenerateOutput): {
  * Checks:
  * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
  * - Required source_quote field (minimum 10 characters)
- * - Identification cards should have image_required flag or description
+ * - Identification cards should have image_recommended flag or description
  * - No subjective/interpretive language in answers
  * - Cloze syntax (should be rare in ARTS)
  * - Context leakage detection
@@ -956,8 +956,8 @@ export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings:
 
   // Check identification cards have image flag or description
   if (card.arts_metadata.card_subtype === 'identification_card') {
-    if (!card.front.includes('[Image:') && !card.arts_metadata.image_required) {
-      warnings.push('Identification card may need image_required flag or [Image: description]');
+    if (!card.front.includes('[Image:') && !card.arts_metadata.image_recommended) {
+      warnings.push('Identification card may need image_recommended flag or [Image: description]');
     }
   }
 

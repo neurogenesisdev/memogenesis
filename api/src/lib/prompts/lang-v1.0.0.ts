@@ -82,6 +82,8 @@ export const LANG_OUTPUT_JSON_SCHEMA = {
                   type: ['string', 'null'],
                   enum: ['vocab', 'grammar', 'expression', null],
                 },
+                audio_recommended: { type: 'boolean' },
+                image_recommended: { type: 'boolean' },
               },
             },
           },

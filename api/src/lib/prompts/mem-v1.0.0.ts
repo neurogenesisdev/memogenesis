@@ -169,7 +169,8 @@ export const MEM_OUTPUT_JSON_SCHEMA = {
                 prerequisite_techniques: { type: "array", items: { type: "string" } },
                 competition_relevant: { type: "boolean" },
                 historical_figure: { type: "string" },
-                related_techniques: { type: "array", items: { type: "string" } }
+                related_techniques: { type: "array", items: { type: "string" } },
+                image_recommended: { type: "boolean" }
               },
               required: ["card_subtype", "technique", "difficulty_level", "requires_personal_imagery"],
               additionalProperties: false

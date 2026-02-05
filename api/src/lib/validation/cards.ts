@@ -95,6 +95,8 @@ export const LANGMetadataSchema = z.object({
   register: z.enum(['formal', 'neutral', 'casual', 'vulgar']),
   jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional(),
   word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
+  audio_recommended: z.boolean().optional(), // TTS hint: pronunciation important
+  image_recommended: z.boolean().optional(), // Image hint: concrete/visual concept
 });
 
 export type LANGMetadata = z.infer<typeof LANGMetadataSchema>;
@@ -148,6 +150,7 @@ export const GeneralMetadataSchema = z.object({
   category: z.string(),
   difficulty_level: z.enum(['basic', 'intermediate', 'advanced']),
   related_concepts: z.array(z.string()).optional(),
+  image_recommended: z.boolean().optional(), // Image hint: figures, landmarks, specimens
 });
 
 export type GeneralMetadata = z.infer<typeof GeneralMetadataSchema>;
@@ -231,6 +234,7 @@ export const MedMetadataSchema = z.object({
   red_flag: z.string().optional(),
   drug_class: z.string().optional(),
   distinguishing_features: z.string().optional(),
+  image_recommended: z.boolean().optional(), // Image hint: anatomy, pathology, findings
 });
 
 export type MedMetadata = z.infer<typeof MedMetadataSchema>;
@@ -333,6 +337,7 @@ export const StemMMetadataSchema = z.object({
   application_context: z.string().optional(),
   related_formulas: z.array(z.string()).optional(),
   prerequisites: z.array(z.string()).optional(),
+  image_recommended: z.boolean().optional(), // Image hint: geometry, graphs, diagrams
 });
 
 export type StemMMetadata = z.infer<typeof StemMMetadataSchema>;
@@ -865,8 +870,8 @@ export const ArtsMetadataSchema = z.object({
   cultural_context: z.string().optional(),
   related_works: z.array(z.string()).optional(),
   related_artists: z.array(z.string()).optional(),
-  image_required: z.boolean().optional(),
-  audio_required: z.boolean().optional(),
+  image_recommended: z.boolean().optional(), // Image hint: visual identification cards
+  audio_recommended: z.boolean().optional(), // Audio hint: music identification cards
 });
 
 export type ArtsMetadata = z.infer<typeof ArtsMetadataSchema>;
@@ -972,7 +977,7 @@ export const SkillMetadataSchema = z.object({
   specific_skill: z.string(),
   difficulty_level: SkillDifficultySchema,
   situation_context: z.string().optional(),
-  visual_required: z.boolean().optional(),
+  image_recommended: z.boolean().optional(), // Image hint: positions, form, techniques
   equipment_needed: z.array(z.string()).optional(),
   safety_note: z.string().optional(),
   common_mistakes: z.array(z.string()).optional(),
@@ -1102,6 +1107,7 @@ export const MemMetadataSchema = z.object({
   competition_relevant: z.boolean().optional(),
   historical_figure: z.string().optional(),
   related_techniques: z.array(z.string()).optional(),
+  image_recommended: z.boolean().optional(), // Image hint: visualization examples
 });
 
 export type MemMetadata = z.infer<typeof MemMetadataSchema>;

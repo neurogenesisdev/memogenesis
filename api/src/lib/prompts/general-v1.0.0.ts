@@ -103,10 +103,11 @@ export const GENERAL_OUTPUT_JSON_SCHEMA = {
               properties: {
                 category: { type: "string" },
                 difficulty_level: { type: "string", enum: ["basic", "intermediate", "advanced"] },
-                related_concepts: { 
-                  type: "array", 
+                related_concepts: {
+                  type: "array",
                   items: { type: "string" }
-                }
+                },
+                image_recommended: { type: "boolean" }
               },
               required: ["category", "difficulty_level"],
               additionalProperties: false

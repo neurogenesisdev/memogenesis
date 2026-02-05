@@ -73,8 +73,8 @@ export interface ArtsMetadata {
   cultural_context?: string;              // Historical/cultural background
   related_works?: string[];
   related_artists?: string[];
-  image_required?: boolean;               // Does this card need an image?
-  audio_required?: boolean;               // Does this card need audio?
+  image_recommended?: boolean;            // Does this card benefit from an image?
+  audio_recommended?: boolean;            // Does this card benefit from audio?
 }
 
 export interface ConfidenceScores {
@@ -180,8 +180,8 @@ export const ARTS_OUTPUT_JSON_SCHEMA = {
                 cultural_context: { type: "string" },
                 related_works: { type: "array", items: { type: "string" } },
                 related_artists: { type: "array", items: { type: "string" } },
-                image_required: { type: "boolean" },
-                audio_required: { type: "boolean" }
+                image_recommended: { type: "boolean" },
+                audio_recommended: { type: "boolean" }
               },
               required: ["card_subtype", "field", "difficulty_level"],
               additionalProperties: false
@@ -254,7 +254,7 @@ Transform the provided arts/humanities content into high-quality flashcards. Foc
 - If content is interpretive, extract the factual claims only.
 
 ### Rule 5: Image/Audio Flagging
-- If a card would benefit from visual/audio media, set image_required or audio_required to true.
+- If a card would benefit from visual/audio media, set image_recommended or audio_recommended to true.
 - Provide enough description in the question to be answerable without media.
 
 ---
@@ -265,7 +265,7 @@ Transform the provided arts/humanities content into high-quality flashcards. Foc
 - Front: Description of work OR "[Image: Description]" + "Who created this?"
 - Back: Artist name
 - Type: basic
-- Flag image_required: true if visual identification
+- Flag image_recommended: true if visual identification
 
 Variants:
 - "What is the title of this work by [Artist]?" → Title
@@ -402,7 +402,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             medium: "oil on canvas",
             date_created: "1889",
             location: "Museum of Modern Art, New York City",
-            image_required: true
+            image_recommended: true
           }
         },
         {
@@ -461,7 +461,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
       ],
       unsuitable_content: []
     },
-    explanation: "Single artwork → multiple atomic cards. Artist identification, title, date, and location are all separate cards. The identification card includes image_required flag and descriptive text so it's answerable without the actual image. Each card tests exactly one fact."
+    explanation: "Single artwork → multiple atomic cards. Artist identification, title, date, and location are all separate cards. The identification card includes image_recommended flag and descriptive text so it's answerable without the actual image. Each card tests exactly one fact."
   },
 
   {

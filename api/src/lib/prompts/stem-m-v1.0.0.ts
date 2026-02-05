@@ -148,7 +148,8 @@ export const STEM_M_OUTPUT_JSON_SCHEMA = {
                 domain_restrictions: { type: "string" },
                 application_context: { type: "string" },
                 related_formulas: { type: "array", items: { type: "string" } },
-                prerequisites: { type: "array", items: { type: "string" } }
+                prerequisites: { type: "array", items: { type: "string" } },
+                image_recommended: { type: "boolean" }
               },
               required: ["card_subtype", "field", "difficulty_level"],
               additionalProperties: false
