@@ -118,6 +118,28 @@ interface FilterResult {
 }
 
 /**
+ * Enhancement domain configuration type for type-safe dispatch
+ */
+interface EnhanceDomainConfig {
+  buildSystemPrompt: () => string;
+  buildUserMessage: (
+    cards: Array<{
+      id: string;
+      front: string;
+      back: string;
+      existing_tags: string[];
+      existing_notes: string;
+    }>,
+    enhancements: {
+      add_context: boolean;
+      add_tags: boolean;
+      fix_formatting: boolean;
+    },
+  ) => string;
+  promptVersion: string;
+}
+
+/**
  * Domain configuration type for type-safe dispatch
  */
 interface DomainConfig {
@@ -258,6 +280,21 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         },
       };
   }
+}
+
+/**
+ * Get domain-specific configuration for enhancement prompts.
+ * Currently all domains use the generic enhance prompt; domain-specific
+ * prompts will be added in Phase 2.
+ */
+function getEnhanceDomainConfig(_domain: CardDomain): EnhanceDomainConfig {
+  // Phase 1: All domains route to the existing generic enhance prompt
+  // Phase 2 will add domain-specific prompts with a switch statement
+  return {
+    buildSystemPrompt: buildEnhanceSystemPrompt,
+    buildUserMessage: buildEnhanceUserMessage,
+    promptVersion: ENHANCE_PROMPT_VERSION,
+  };
 }
 
 export const cardsRoutes = new Hono<{
@@ -521,7 +558,10 @@ cardsRoutes.post('/enhance', async (c) => {
     );
   }
 
-  const { cards, product_source, enhancements } = parsed.data;
+  const { cards, product_source, domain, enhancements } = parsed.data;
+
+  // Get domain-specific enhancement configuration
+  const enhanceDomainConfig = getEnhanceDomainConfig(domain);
 
   // 3. Check if any enhancements requested
   const hasAnyEnhancement =
@@ -552,9 +592,9 @@ cardsRoutes.post('/enhance', async (c) => {
   let totalTokens = 0;
 
   if (hasClaudeEnhancement) {
-    // Build prompt and call Claude
-    const systemPrompt = buildEnhanceSystemPrompt();
-    const userMessage = buildEnhanceUserMessage(
+    // Build prompt using domain-specific configuration
+    const systemPrompt = enhanceDomainConfig.buildSystemPrompt();
+    const userMessage = enhanceDomainConfig.buildUserMessage(
       cards.map((card) => ({
         id: card.id,
         front: card.front,
@@ -575,7 +615,7 @@ cardsRoutes.post('/enhance', async (c) => {
         {
           systemPrompt,
           userContent: userMessage,
-          promptVersion: ENHANCE_PROMPT_VERSION,
+          promptVersion: enhanceDomainConfig.promptVersion,
           requestId,
           maxTokens: 8192,
         },
@@ -617,7 +657,8 @@ cardsRoutes.post('/enhance', async (c) => {
         JSON.stringify({
           event: 'malformed_claude_output',
           request_id: requestId,
-          prompt_version: ENHANCE_PROMPT_VERSION,
+          prompt_version: enhanceDomainConfig.promptVersion,
+          domain,
           raw_length: claudeResponse.content.length,
         }),
       );
@@ -636,7 +677,8 @@ cardsRoutes.post('/enhance', async (c) => {
         JSON.stringify({
           event: 'claude_output_validation_failed',
           request_id: requestId,
-          prompt_version: ENHANCE_PROMPT_VERSION,
+          prompt_version: enhanceDomainConfig.promptVersion,
+          domain,
           zod_errors: outputParsed.error.issues,
         }),
       );

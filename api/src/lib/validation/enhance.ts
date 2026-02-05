@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProductSourceSchema } from './cards';
+import { ProductSourceSchema, CardDomainSchema } from './cards';
 import { TTSVoiceSchema } from './assets';
 
 // ---------------------------------------------------------------------------
@@ -44,6 +44,7 @@ export const EnhanceRequestSchema = z
   .object({
     cards: z.array(InputCardSchema).min(1, 'At least one card is required').max(50, 'Maximum 50 cards per request'),
     product_source: ProductSourceSchema,
+    domain: CardDomainSchema.optional().default('general'),
     enhancements: EnhancementsSchema,
   })
   .strict();
