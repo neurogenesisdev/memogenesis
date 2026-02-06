@@ -1,0 +1,247 @@
+# Architecture
+
+Living document describing the current add-on system state. Update as the system evolves.
+
+*Last updated: 2026-02-06*
+
+---
+
+## Overview
+
+Anki add-on for AI-powered card generation and enhancement. Communicates with the Flashcard Tools Backend to generate cards from content, add context, tags, formatting fixes, TTS audio, and images.
+
+## System Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                          Anki Desktop                            │
+│                                                                  │
+│  ┌──────────────┐    ┌─────────────────────────────────────┐    │
+│  │  Card Browser │    │         Flashcard Add-on             │    │
+│  │  (PyQt6 UI)  │───▶│                                     │    │
+│  └──────────────┘    │  ┌─────────┐  ┌──────────────────┐  │    │
+│                      │  │  Auth   │  │  Generation      │  │    │
+│  ┌──────────────┐    │  │ Manager │  │  Processor       │  │    │
+│  │   Reviewer   │    │  └────┬────┘  └────────┬─────────┘  │    │
+│  │  (optional   │───▶│       │                │             │    │
+│  │  auto-enhance)│   │  ┌────┼────────────────┼─────────┐  │    │
+│  └──────────────┘    │  │    │   Enhancement  │         │  │    │
+│                      │  │    │   Processor    │         │  │    │
+│  ┌──────────────┐    │  │    └────────────────┘         │  │    │
+│  │ Generate     │    │  │                               │  │    │
+│  │ Dialog       │───▶│  │        API Client              │  │    │
+│  │ (Tools menu) │    │  │  (requests + token refresh)    │  │    │
+│  └──────────────┘    │  └────────────┬──────────────────┘  │    │
+│                      └───────────────┼──────────────────────┘    │
+│                                      │                           │
+│  ┌──────────────┐                    │                           │
+│  │ Anki Config  │◀── Token storage   │                           │
+│  │ (SQLite)     │                    │                           │
+│  └──────────────┘                    │                           │
+│                                      │                           │
+│  ┌──────────────┐                    │                           │
+│  │ Media Folder │◀── TTS/images      │                           │
+│  └──────────────┘                    │                           │
+└──────────────────────────────────────┼───────────────────────────┘
+                                       │ HTTPS
+                                       ▼
+                          ┌──────────────────────┐
+                          │  Flashcard Tools     │
+                          │  Backend API         │
+                          │  (Cloudflare Workers)│
+                          ├──────────────────────┤
+                          │ /auth/login          │
+                          │ /auth/refresh        │
+                          │ /cards/generate      │
+                          │ /cards/enhance       │
+                          │ /assets/tts          │
+                          │ /assets/image        │
+                          │ /usage/current       │
+                          └──────────────────────┘
+```
+
+## Implemented Components
+
+### Phase 1: Project Setup & Auth (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Add-on skeleton | ⏳ Pending | `__init__.py`, `manifest.json`, `config.json` |
+| Configuration management | ⏳ Pending | `src/utils/config.py` — Anki config system |
+| Login dialog | ⏳ Pending | `src/ui/dialogs/login.py` — email/password |
+| Token storage | ⏳ Pending | Encrypted in Anki config |
+| Token refresh | ⏳ Pending | Transparent 401 → refresh → retry |
+| Menu integration | ⏳ Pending | Tools menu: login/logout |
+| Tests | ⏳ Pending | pytest + requests-mock |
+
+### Phase 2: Card Generation UI (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Generate dialog | ⏳ Pending | `src/ui/dialogs/generate.py` — text input, domain/style selectors |
+| Domain selector | ⏳ Pending | All 10 domains (lang, general, med, etc.) |
+| Card review list | ⏳ Pending | Edit front/back/tags before creation |
+| Generation processor | ⏳ Pending | `src/generate/processor.py` — orchestration |
+| API communication | ⏳ Pending | `POST /cards/generate` with error handling |
+| Usage counter | ⏳ Pending | Free remaining display |
+| Tests | ⏳ Pending | pytest + requests-mock |
+
+### Phase 3: Card Creation in Anki (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Deck selector | ⏳ Pending | Existing decks + create new |
+| Note type mapping | ⏳ Pending | Basic → front/back, Cloze → text/extra |
+| Note creator | ⏳ Pending | `src/generate/creator.py` — batch creation |
+| Tag application | ⏳ Pending | Apply tags from generated cards |
+| Undo support | ⏳ Pending | `mw.checkpoint("Generate Cards")` |
+| Progress indicator | ⏳ Pending | Batch creation progress bar |
+| Tests | ⏳ Pending | pytest |
+
+### Phase 4: Browser Integration & Enhancement (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Context menu | ⏳ Pending | "Enhance with AI" in browser right-click |
+| Enhancement dialog | ⏳ Pending | Options: context, tags, formatting, TTS, images |
+| Enhancement processor | ⏳ Pending | `src/enhance/processor.py` — orchestration |
+| Card selection | ⏳ Pending | Handle selected cards from browser |
+| Keyboard shortcut | ⏳ Pending | Ctrl+Shift+E |
+| Field updates | ⏳ Pending | Apply enhancements to card fields |
+| Undo support | ⏳ Pending | `mw.checkpoint("Enhance Cards")` |
+| Tests | ⏳ Pending | pytest + requests-mock |
+
+### Phase 5: TTS & Image Handling (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| TTS download | ⏳ Pending | Download from `/assets/tts/:cacheKey` |
+| TTS integration | ⏳ Pending | Add `[sound:filename]` to fields |
+| Image download | ⏳ Pending | Download from Unsplash URLs |
+| Image integration | ⏳ Pending | Add `<img>` HTML to fields |
+| Media conflict handling | ⏳ Pending | Skip if file exists |
+| Progress indicator | ⏳ Pending | Media download progress |
+
+### Phase 6: Settings & Polish (Pending)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Settings dialog | ⏳ Pending | Default domain, enhancements, batch size |
+| Usage display | ⏳ Pending | Cards generated + enhanced / remaining |
+| Auto-enhance on review | ⏳ Pending | Optional feature |
+| Documentation | ⏳ Pending | `config.md` user docs |
+| Packaging | ⏳ Pending | `.ankiaddon` distribution |
+
+## Data Flow: Card Generation
+
+```
+1. User opens Tools → "Generate Cards"
+   │
+2. Generation dialog opens
+   │  User pastes content, selects domain, card style, difficulty, max cards
+   │
+3. User clicks "Generate"
+   │
+4. POST /cards/generate
+   │   Body: { content, content_type: "text", domain, product_source: "anki_addon",
+   │           options: { max_cards, card_style, difficulty } }
+   │
+5. Response: { cards: [{front, back, card_type, tags, notes}], usage: {...} }
+   │
+6. Cards displayed in review/edit list
+   │  User can edit front/back/tags, delete individual cards
+   │
+7. User selects deck, clicks "Create"
+   │
+8. mw.checkpoint("Generate Cards")  ← Undo point
+   │
+9. For each card:
+   │  ├── Map to note type (Basic or Cloze)
+   │  ├── Set front/back fields
+   │  └── Apply tags
+   │
+10. Show results summary
+    │  "Created 8 cards in deck 'Biology'."
+```
+
+## Data Flow: Card Enhancement
+
+```
+1. User selects cards in Browser
+   │
+2. Right-click → "Enhance with AI" (or Ctrl+Shift+E)
+   │
+3. Enhancement dialog opens
+   │  User selects: ☑ Context  ☑ Tags  ☑ TTS  ☐ Images  ☑ Formatting
+   │
+4. User clicks "Enhance"
+   │
+5. mw.checkpoint("Enhance Cards")  ← Undo point
+   │
+6. For each card (or batch):
+   │
+   ├─► POST /cards/enhance
+   │   Body: { cards: [...], product_source: "anki_addon",
+   │           enhancements: { add_context, add_tags, ... } }
+   │
+   ├─► Response: { enhanced_cards: [...], failed_cards: [...] }
+   │
+   ├─► For each enhanced card:
+   │   ├── Update notes field (append context)
+   │   ├── Merge tags (existing + suggested)
+   │   ├── Update front/back (if formatting fixed)
+   │   │
+   │   ├── If TTS URLs present:
+   │   │   ├── GET /assets/tts/{cacheKey}
+   │   │   ├── Save to Anki media folder
+   │   │   └── Add [sound:filename] to field
+   │   │
+   │   └── If image URL present:
+   │       ├── Download image
+   │       ├── Save to Anki media folder
+   │       └── Add <img> HTML to field
+   │
+7. Show results summary
+   │  "Enhanced 18/20 cards. 2 skipped (already well-formed)."
+   │
+8. Record usage via POST /cards/enhance response
+```
+
+## Local Storage
+
+All persistent state stored via Anki's config system:
+
+```python
+# Accessed via mw.addonManager.getConfig(__name__)
+{
+    "api_base_url": "https://flashcard-backend-staging.luiswgordon.workers.dev",
+    "auth_token": "eyJ...",          # JWT access token
+    "refresh_token": "...",          # Refresh token
+    "token_expires_at": 1738800000, # Unix timestamp
+    "default_enhancements": {
+        "add_context": true,
+        "add_tags": true,
+        "fix_formatting": true,
+        "add_tts": false,
+        "add_images": false
+    },
+    "default_domain": "general",
+    "auto_enhance_on_review": false,
+    "enhance_batch_size": 10
+}
+```
+
+## Dependencies
+
+| Dependency | Source | Notes |
+|------------|--------|-------|
+| `requests` | Bundled with Anki | HTTP client |
+| PyQt6 | Bundled with Anki | UI framework |
+| `aqt` | Anki runtime | Add-on API |
+| `anki` | Anki runtime | Collection API |
+
+No external Python packages required — everything is bundled with Anki 2.1.50+.
+
+---
+
+*Update this document when system structure changes.*

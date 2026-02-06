@@ -1,0 +1,212 @@
+# Flashcard Tools — Anki Flashcard Add-on
+Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
+
+## Current Status
+- **Phase**: 0 — Project setup
+- **Last Session**: None
+- **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
+- **Blockers**: Supabase auth returning 500s on staging (pre-existing backend issue)
+<!-- Update at start of each session -->
+
+## Next Session Tasks
+1. **Phase 1: Project Setup & Auth** — Add-on skeleton, config management, login dialog, token storage
+2. **Phase 2: Card Generation UI** — Generate dialog, domain selector, call /cards/generate, review/edit before creation
+3. **Investigate Supabase auth 500s** — May need backend fix before add-on can authenticate
+
+## CRITICAL Constraints
+- **NEVER** store passwords — only JWT tokens
+- **NEVER** modify cards without user confirmation
+- **NEVER** make API calls during Anki sync
+- **NEVER** block the main thread during API calls
+- **ALWAYS** include `product_source: 'anki_addon'` in all API requests
+- **ALWAYS** preserve original card content (enhancements are additive)
+- **ALWAYS** support undo via Anki's checkpoint system
+
+## Tech Stack
+- Language: Python 3.9+ (Anki's bundled version)
+- Anki Version: 2.1.50+ (PyQt6, updated add-on APIs)
+- UI Framework: PyQt6 (Anki's native)
+- HTTP Client: `requests` (bundled with Anki)
+- Storage: Anki's built-in config system (`addon_manager.getConfig`)
+- Testing: pytest + pytest-qt + requests-mock
+
+## Backend API
+The add-on consumes the Flashcard Tools Backend (see PRD.md for full contracts).
+
+**Base URL**: `https://flashcard-backend-staging.luiswgordon.workers.dev`
+
+### Endpoints Used
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/auth/login` | POST | Initial authentication |
+| `/auth/refresh` | POST | Token renewal |
+| `/auth/me` | GET | Verify auth status |
+| `/cards/generate` | POST | Generate new cards from content |
+| `/cards/enhance` | POST | Enhance existing cards |
+| `/assets/tts` | POST | Individual TTS generation |
+| `/assets/tts/:cacheKey` | GET | Stream cached TTS audio |
+| `/assets/image` | POST | Image search |
+| `/usage/current` | GET | Display usage in UI |
+
+### Error Handling Contract
+| Code | HTTP | Add-on Behavior |
+|------|------|-----------------|
+| `UNAUTHORIZED` | 401 | Clear stored token, show login dialog |
+| `USAGE_EXCEEDED` | 402 | Show upgrade message, block action |
+| `RATE_LIMITED` | 429 | Show toast, auto-retry after `retry_after` seconds (max 2 retries) |
+| `INTERNAL_ERROR` | 500 | Show "Something went wrong" with `request_id` for support |
+
+## Session Workflow
+1. **Start**: Read @PRD.md (PRD 2) → identify current phase and acceptance criteria
+2. **During**: Follow conventions below → implement against PRD requirements
+3. **End**: Run Session Completion checklist below
+
+## Commands
+```bash
+# Development setup
+python -m venv venv
+source venv/bin/activate        # Linux/Mac
+venv\Scripts\activate           # Windows
+
+# Install dev dependencies
+pip install pytest pytest-qt requests-mock flake8 mypy
+
+# Run tests
+pytest tests/ -v
+
+# Run tests with coverage
+pytest tests/ --cov=src --cov-report=html
+
+# Lint
+flake8 src/
+mypy src/
+
+# Package for distribution
+python tools/package.py         # Creates .ankiaddon file
+
+# Install for development (symlink to Anki addons folder)
+# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcards-anki" "C:\Users\luisw\projects\flashcards-anki"
+# Linux/Mac: ln -s $(pwd) ~/Library/Application\ Support/Anki2/addons21/flashcards-anki
+```
+
+## Documentation
+| Document | Purpose | Update Frequency |
+|----------|---------|------------------|
+| @PRD.md | Source of truth (full ecosystem, PRD 2 = this add-on) | When scope changes |
+| @docs/architecture.md | Living system state for add-on | When structure changes |
+| @docs/session-log.md | Append-only session notes | Every session |
+| @README.md | Setup, commands, getting started | When setup/commands change |
+
+**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
+
+## Project Structure
+```
+flashcards-anki/
+├── __init__.py              # Anki add-on entry point
+├── manifest.json            # Anki add-on metadata
+├── config.json              # Default configuration
+├── config.md                # Configuration documentation
+├── src/
+│   ├── api/
+│   │   ├── client.py        # HTTP client wrapper
+│   │   ├── auth.py          # Authentication handling
+│   │   └── endpoints.py     # Endpoint definitions
+│   ├── ui/
+│   │   ├── dialogs/
+│   │   │   ├── login.py     # Login dialog
+│   │   │   ├── generate.py  # Card generation dialog
+│   │   │   ├── enhance.py   # Enhancement options dialog
+│   │   │   ├── settings.py  # Settings dialog
+│   │   │   └── usage.py     # Usage stats dialog
+│   │   ├── widgets/
+│   │   │   ├── card_preview.py   # Card preview (generated + enhanced)
+│   │   │   └── progress.py       # Progress indicators
+│   │   └── browser.py       # Browser integration
+│   ├── generate/
+│   │   ├── processor.py     # Generation orchestration
+│   │   └── creator.py       # Anki note creation
+│   ├── enhance/
+│   │   ├── processor.py     # Enhancement orchestration
+│   │   ├── media.py         # Media file handling
+│   │   └── fields.py        # Field manipulation
+│   ├── hooks.py             # Anki hook registrations
+│   └── utils/
+│       ├── config.py        # Configuration management
+│       └── logging.py       # Logging utilities
+├── tests/
+│   ├── test_api.py
+│   ├── test_generate.py
+│   ├── test_enhance.py
+│   └── conftest.py
+├── tools/
+│   └── package.py           # Build script for .ankiaddon
+├── docs/
+│   ├── architecture.md
+│   └── session-log.md
+├── PRD.md
+├── CLAUDE.md
+└── README.md
+```
+
+## Code Conventions
+
+### Python
+- Python 3.9+ syntax (no walrus operator reliance, keep compatible with Anki's bundled Python)
+- Type hints on all function signatures
+- Use `TypedDict` for structured data, `dataclass` for internal models
+- No `Any` — use `Unknown` or specific types with runtime narrowing
+
+### Naming
+- Files: `snake_case.py`
+- Classes: `PascalCase`
+- Functions/variables: `snake_case`
+- Constants: `UPPER_SNAKE_CASE`
+
+### API Client
+- All requests go through `src/api/client.py`
+- Include `product_source: 'anki_addon'` in every request body
+- Handle token refresh transparently (401 → refresh → retry)
+- Timeouts: 10s for auth, 30s for generate, 30s for enhance, 15s for TTS, 10s for images
+
+### Anki Patterns
+- Use `mw` (main window) sparingly — pass dependencies explicitly
+- Use `QThread` or `create_task` for async API calls — never block main thread
+- Register hooks in `hooks.py` — keep `__init__.py` minimal
+- Use `mw.checkpoint("Generate Cards")` / `mw.checkpoint("Enhance Cards")` before modifications for undo support
+- Access config via `mw.addonManager.getConfig(__name__)`
+
+### Error Handling
+- Network errors → show retry dialog with request details
+- Auth errors → clear token, show login dialog
+- API errors → show user-friendly message with `request_id`
+- Never expose raw exception details to user
+
+## Boundaries
+
+### ⚠️ Ask First
+- Modifying note types (templates)
+- Adding new fields to existing note types
+- Batch operations on > 100 cards
+- Adding new Python dependencies (must be bundled)
+
+### 🚫 Never
+- Store passwords (only tokens)
+- Commit API keys or tokens
+- Modify cards without user confirmation
+- Make API calls during Anki sync
+- Block the main thread during API calls
+
+## Session Completion
+1. `flake8 src/` — no warnings
+2. `mypy src/` — no errors
+3. `pytest tests/` — all tests pass
+4. Append to `docs/session-log.md`
+5. Update `docs/architecture.md` if structure changed
+6. Update `README.md` if setup or commands changed
+7. Update "Current Status" above
+8. **Commit and push** — work is not complete until pushed
+
+## Non-Goals (This Phase)
+- Deck sharing/export with enhancements
+- Custom AI prompts (use backend defaults)
+- Multi-language UI (English only)
