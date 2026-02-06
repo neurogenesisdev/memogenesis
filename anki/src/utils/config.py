@@ -1,0 +1,182 @@
+"""
+Configuration management for the Flashcard Tools add-on.
+
+Wraps Anki's add-on config system (getConfig/writeConfig) with
+type-safe accessors. No module-level singletons — instances are
+created by the controller and passed as constructor args.
+
+In tests, use AddonConfig.create_test_config() to avoid Anki deps.
+"""
+
+from typing import Any, Dict, Optional
+
+from .logging import logger
+
+
+_DEFAULTS: Dict[str, Any] = {
+    "api_base_url": (
+        "https://flashcard-backend-staging.luiswgordon.workers.dev"
+    ),
+    "auth_token": "",
+    "refresh_token": "",
+    "token_expires_at": 0,
+    "user_email": "",
+    "user_id": "",
+    "default_enhancements": {
+        "add_context": True,
+        "add_tags": True,
+        "fix_formatting": True,
+        "add_tts": False,
+        "add_images": False,
+    },
+    "default_domain": "general",
+    "default_card_style": "mixed",
+    "default_difficulty": "intermediate",
+    "default_max_cards": 10,
+    "auto_enhance_on_review": False,
+    "enhance_batch_size": 10,
+}
+
+
+class AddonConfig:
+    """Type-safe wrapper around Anki's add-on configuration."""
+
+    def __init__(
+        self,
+        addon_name: str,
+        addon_manager: Optional[Any] = None,
+    ) -> None:
+        self._addon_name = addon_name
+        self._addon_manager = addon_manager
+        self._test_config: Optional[Dict[str, Any]] = None
+
+    @classmethod
+    def create_test_config(
+        cls, overrides: Optional[Dict[str, Any]] = None
+    ) -> "AddonConfig":
+        """Create a config instance for testing (no Anki dependency)."""
+        instance = cls(addon_name="test", addon_manager=None)
+        config: Dict[str, Any] = {}
+        for k, v in _DEFAULTS.items():
+            if isinstance(v, dict):
+                config[k] = dict(v)
+            else:
+                config[k] = v
+        if overrides:
+            config.update(overrides)
+        instance._test_config = config
+        return instance
+
+    def _read(self) -> Dict[str, Any]:
+        if self._test_config is not None:
+            return self._test_config
+        if self._addon_manager is None:
+            return {k: (dict(v) if isinstance(v, dict) else v)
+                    for k, v in _DEFAULTS.items()}
+        config = self._addon_manager.getConfig(self._addon_name)
+        if config is None:
+            return {k: (dict(v) if isinstance(v, dict) else v)
+                    for k, v in _DEFAULTS.items()}
+        return dict(config)
+
+    def _write(self, config: Dict[str, Any]) -> None:
+        if self._test_config is not None:
+            self._test_config = config
+            return
+        if self._addon_manager is not None:
+            self._addon_manager.writeConfig(self._addon_name, config)
+
+    def _get(self, key: str, default: Any = None) -> Any:
+        config = self._read()
+        result = config.get(key)
+        if result is None:
+            return default if default is not None else _DEFAULTS.get(key)
+        return result
+
+    def _set(self, key: str, value: Any) -> None:
+        config = self._read()
+        config[key] = value
+        self._write(config)
+
+    # --- Auth accessors ---
+
+    def get_api_base_url(self) -> str:
+        return str(self._get("api_base_url", _DEFAULTS["api_base_url"]))
+
+    def get_auth_token(self) -> str:
+        return str(self._get("auth_token", ""))
+
+    def get_refresh_token(self) -> str:
+        return str(self._get("refresh_token", ""))
+
+    def get_token_expires_at(self) -> int:
+        val = self._get("token_expires_at", 0)
+        return int(val) if val else 0
+
+    def get_user_email(self) -> str:
+        return str(self._get("user_email", ""))
+
+    def get_user_id(self) -> str:
+        return str(self._get("user_id", ""))
+
+    def set_auth_tokens(
+        self,
+        access_token: str,
+        refresh_token: str,
+        expires_at: int,
+        user_email: str = "",
+        user_id: str = "",
+    ) -> None:
+        """Persist authentication tokens after login or refresh."""
+        config = self._read()
+        config["auth_token"] = access_token
+        config["refresh_token"] = refresh_token
+        config["token_expires_at"] = expires_at
+        if user_email:
+            config["user_email"] = user_email
+        if user_id:
+            config["user_id"] = user_id
+        self._write(config)
+        logger.info("Auth tokens updated")
+
+    def clear_auth(self) -> None:
+        """Clear all authentication data."""
+        config = self._read()
+        config["auth_token"] = ""
+        config["refresh_token"] = ""
+        config["token_expires_at"] = 0
+        config["user_email"] = ""
+        config["user_id"] = ""
+        self._write(config)
+
+    def has_stored_auth(self) -> bool:
+        return bool(self.get_auth_token())
+
+    # --- Enhancement defaults ---
+
+    def get_default_enhancements(self) -> Dict[str, bool]:
+        val = self._get(
+            "default_enhancements", _DEFAULTS["default_enhancements"]
+        )
+        if isinstance(val, dict):
+            return {k: bool(v) for k, v in val.items()}
+        default = _DEFAULTS["default_enhancements"]
+        assert isinstance(default, dict)
+        return {k: bool(v) for k, v in default.items()}
+
+    def get_default_domain(self) -> str:
+        return str(self._get("default_domain", "general"))
+
+    def get_default_card_style(self) -> str:
+        return str(self._get("default_card_style", "mixed"))
+
+    def get_default_difficulty(self) -> str:
+        return str(self._get("default_difficulty", "intermediate"))
+
+    def get_default_max_cards(self) -> int:
+        val = self._get("default_max_cards", 10)
+        return max(1, min(50, int(val)))
+
+    def get_enhance_batch_size(self) -> int:
+        val = self._get("enhance_batch_size", 10)
+        return max(1, min(100, int(val)))

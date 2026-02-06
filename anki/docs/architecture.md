@@ -62,17 +62,22 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 
 ## Implemented Components
 
-### Phase 1: Project Setup & Auth (Pending)
+### Phase 1: Project Setup & Auth (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Add-on skeleton | ⏳ Pending | `__init__.py`, `manifest.json`, `config.json` |
-| Configuration management | ⏳ Pending | `src/utils/config.py` — Anki config system |
-| Login dialog | ⏳ Pending | `src/ui/dialogs/login.py` — email/password |
-| Token storage | ⏳ Pending | Encrypted in Anki config |
-| Token refresh | ⏳ Pending | Transparent 401 → refresh → retry |
-| Menu integration | ⏳ Pending | Tools menu: login/logout |
-| Tests | ⏳ Pending | pytest + requests-mock |
+| Add-on skeleton | ✅ Done | `__init__.py`, `manifest.json`, `config.json`, `config.md` |
+| Configuration management | ✅ Done | `src/utils/config.py` — `AddonConfig` with test factory |
+| API client | ✅ Done | `src/api/client.py` — 401→refresh→retry, 429 retry, error mapping |
+| Auth module | ✅ Done | `src/api/auth.py` — `login()`, `logout()`, `verify_auth()` |
+| API worker | ✅ Done | `src/api/worker.py` — `ApiWorker(QThread)` with signals |
+| Login dialog | ✅ Done | `src/ui/dialogs/login.py` — modal, cancel-while-worker guard |
+| Token storage | ✅ Done | Plain-text in Anki config (no encryption) |
+| Token refresh | ✅ Done | Transparent 401 → `try_refresh()` → retry |
+| Menu integration | ✅ Done | `src/hooks.py` — disabled until `profile_did_open` |
+| Entry point | ✅ Done | `__init__.py` — duplicate-profile guard, controller on `mw._flashcard` |
+| Tests | ✅ Done | 18 tests: 8 client, 6 auth, 4 config |
+| Packaging | ✅ Done | `tools/package.py` → `flashcard-tools.ankiaddon` |
 
 ### Phase 2: Card Generation UI (Pending)
 

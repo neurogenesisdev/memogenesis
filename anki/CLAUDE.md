@@ -2,8 +2,8 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: 0 — Project setup
-- **Last Session**: None
+- **Phase**: 1 — Complete (Project Setup & Auth)
+- **Last Session**: 2026-02-06 — Phase 1 implemented (18 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
 - **Blockers**: Supabase auth returning 500s on staging (pre-existing backend issue)
 <!-- Update at start of each session -->
@@ -85,8 +85,8 @@ mypy src/
 python tools/package.py         # Creates .ankiaddon file
 
 # Install for development (symlink to Anki addons folder)
-# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcards-anki" "C:\Users\luisw\projects\flashcards-anki"
-# Linux/Mac: ln -s $(pwd) ~/Library/Application\ Support/Anki2/addons21/flashcards-anki
+# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\Users\luisw\projects\flashcard-anki"
+# Linux/Mac: ln -s $(pwd) ~/Library/Application\ Support/Anki2/addons21/flashcard-anki
 ```
 
 ## Documentation
@@ -101,7 +101,7 @@ python tools/package.py         # Creates .ankiaddon file
 
 ## Project Structure
 ```
-flashcards-anki/
+flashcard-anki/
 ├── __init__.py              # Anki add-on entry point
 ├── manifest.json            # Anki add-on metadata
 ├── config.json              # Default configuration
@@ -110,7 +110,8 @@ flashcards-anki/
 │   ├── api/
 │   │   ├── client.py        # HTTP client wrapper
 │   │   ├── auth.py          # Authentication handling
-│   │   └── endpoints.py     # Endpoint definitions
+│   │   ├── endpoints.py     # Endpoint definitions
+│   │   └── worker.py        # QThread background worker
 │   ├── ui/
 │   │   ├── dialogs/
 │   │   │   ├── login.py     # Login dialog
@@ -119,7 +120,7 @@ flashcards-anki/
 │   │   │   ├── settings.py  # Settings dialog
 │   │   │   └── usage.py     # Usage stats dialog
 │   │   ├── widgets/
-│   │   │   ├── card_preview.py   # Card preview (generated + enhanced)
+│   │   │   ├── card_preview.py   # Card preview
 │   │   │   └── progress.py       # Progress indicators
 │   │   └── browser.py       # Browser integration
 │   ├── generate/

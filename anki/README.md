@@ -24,7 +24,7 @@ Part of the [Flashcard Tools ecosystem](../flashcard-backend/).
 
 ```bash
 # Clone and enter project
-cd C:\Users\luisw\projects\flashcards-anki
+cd C:\Users\luisw\projects\flashcard-anki
 
 # Create virtual environment for development tooling
 python -m venv venv
@@ -36,7 +36,7 @@ pip install pytest pytest-qt requests-mock flake8 mypy
 
 # Symlink to Anki addons folder for live development
 # Windows (run as admin):
-# mklink /J "%APPDATA%\Anki2\addons21\flashcards-anki" "C:\Users\luisw\projects\flashcards-anki"
+# mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\Users\luisw\projects\flashcard-anki"
 ```
 
 ## Commands
