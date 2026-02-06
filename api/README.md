@@ -50,7 +50,7 @@ npm run deploy:staging
 |------|---------|---------|
 | Node.js | v24.x | JavaScript runtime |
 | npm | v11.x | Package manager |
-| Wrangler | v3.x | Cloudflare Workers CLI |
+| Wrangler | v4.x | Cloudflare Workers CLI |
 | Supabase CLI | Latest | Database migrations |
 
 ### Environment Files
@@ -64,6 +64,8 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=eyJ...your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=eyJ...your-service-role-key
 ANTHROPIC_API_KEY=sk-ant-api03-...your-anthropic-key
+OPENAI_API_KEY=sk-...your-openai-key
+UNSPLASH_ACCESS_KEY=...your-unsplash-key
 ```
 
 Used by `wrangler dev` for local API development.

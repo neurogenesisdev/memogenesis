@@ -10,8 +10,8 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 
 ## Next Session Tasks
 1. **Investigate Supabase auth 500 errors** — All auth routes (signup, login, refresh) returning INTERNAL_ERROR. Health/ready passes. Likely Supabase API key or project config issue.
-2. **Phase 5a: Export endpoint** — Implement `/export/cards` returning JSON for client-side .apkg generation
-3. **Phase 5b: Billing integration** — Stripe metered billing, `/usage/current`, `/billing/portal`
+2. **Start Anki Add-on (PRD 2)** — Phase 1: Project setup, auth, configuration management
+3. **Phase 5a/5b postponed** — Export endpoint deferred until browser extension; billing deferred until active users exist
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
@@ -73,7 +73,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 ```
 src/
 ├── index.ts              # Hono app entry
-├── routes/               # auth, cards, assets, health (export, billing: Phase 5)
+├── routes/               # auth, cards, assets, health
 ├── middleware/           # auth, rateLimit, contentSize, requestId, errorHandler
 ├── services/             # claude, tts, unsplash, usage, cardValidator, enhancementProcessor, imageQueryExtractor
 ├── lib/
@@ -167,8 +167,8 @@ docs/
 ## Test Fixtures
 Location: `test/fixtures/`
 - `japanese-vocabulary.txt` — JLPT N5-N3 vocabulary, grammar, expressions (~4KB)
-
-Additional domain-specific fixtures will be added as new domains are implemented.
+- `general-knowledge.txt` — Biology, physics, history, art facts + edge cases (~730 words)
+- `medical-content.txt` — Pharmacology, pathology, anatomy + edge cases (~950 words)
 
 ## Session Completion
 1. `npm run typecheck` — must pass

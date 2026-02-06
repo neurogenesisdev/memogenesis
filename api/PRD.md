@@ -2,6 +2,8 @@
 
 This document contains four PRDs for a suite of AI-powered flashcard tools sharing a common backend. Build in sequence: Backend → Anki Add-on → Browser Extension → Android App.
 
+> **Current Priority (2026-02-05)**: Backend Phases 1-4 complete. Next priority is the **Anki Add-on** (PRD 2). Backend Phase 5a (Export) is postponed until before browser extension/Android app. Phase 5b (Billing) is postponed until after active users exist.
+
 ---
 
 # PRD 1: Flashcard Tools Backend
@@ -409,7 +411,7 @@ flashcard-backend/
 
 ## Implementation Phases
 
-### Phase 1: Project Setup, Auth & Observability (4-5 hours)
+### Phase 1: Project Setup, Auth & Observability (4-5 hours) — COMPLETE
 
 **Objectives**: Deployable Worker with auth flow and basic monitoring.
 
@@ -460,7 +462,7 @@ npm run test             # vitest
 npm run deploy           # wrangler deploy
 ```
 
-### Phase 2: Card Generation Endpoint (5-7 hours)
+### Phase 2: Card Generation Endpoint (5-7 hours) — COMPLETE
 
 **Objectives**: Working `/cards/generate` endpoint with Claude integration.
 
@@ -509,7 +511,7 @@ npm run deploy           # wrangler deploy
 - [ ] Prompt success criteria met (90%+ cards need no editing across test corpus)
 - [ ] product_source recorded in all UsageRecords
 
-### Phase 3: Card Enhancement Endpoint (3-4 hours)
+### Phase 3: Card Enhancement Endpoint (3-4 hours) — COMPLETE
 
 **Objectives**: Working `/cards/enhance` with AI-powered improvements.
 
@@ -531,7 +533,7 @@ npm run deploy           # wrangler deploy
 - [ ] Given 20 cards, when enhancing sequentially, then all processed within 90-120 seconds
 - [ ] Given partial Claude failure, when enhancing batch, then successful cards returned with error details for failed
 
-### Phase 4: Asset Generation (3-4 hours)
+### Phase 4: Asset Generation (3-4 hours) — COMPLETE
 
 **Objectives**: Working TTS and image search endpoints.
 
@@ -559,7 +561,9 @@ npm run deploy           # wrangler deploy
 - [ ] Given search query, when calling `/assets/image`, then receive Unsplash URL + attribution
 - [ ] Given cards with `add_tts: true`, when enhancing, then `tts_front_url` and `tts_back_url` populated
 
-### Phase 5a: Card Export Endpoint (2-3 hours)
+### Phase 5a: Card Export Endpoint (2-3 hours) — POSTPONED
+
+> **Note**: Postponed until before browser extension/Android app development. The Anki add-on (next priority) uses AnkiConnect for direct card insertion, so it does not need this endpoint.
 
 **Objectives**: Working `/export/cards` endpoint returning JSON for client-side .apkg generation.
 
@@ -578,7 +582,9 @@ npm run deploy           # wrangler deploy
 - [ ] Media URLs included when `include_media_urls: true`
 - [ ] Response includes deck_name and card_count metadata
 
-### Phase 5b: Billing Integration (4-5 hours)
+### Phase 5b: Billing Integration (4-5 hours) — POSTPONED
+
+> **Note**: Postponed until after active users exist. Free tier (50 cards/month) is already enforced. Billing integration adds complexity without value until there are paying users.
 
 **Objectives**: Stripe metered billing working.
 

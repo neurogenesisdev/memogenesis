@@ -139,7 +139,9 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
 | Unit tests | ✅ Created | 218 total tests (50 validator, 25 enhancement, 21 auth, 17 cards, 15 assets, etc.) |
 
-### Phase 5: Pending
+### Phase 5: Postponed
+
+Phase 5a (Export) postponed until before browser extension/Android app — the Anki add-on uses AnkiConnect, not `.apkg` export. Phase 5b (Billing) postponed until after active users exist — free tier enforcement is already in place.
 
 ## Database Schema
 
