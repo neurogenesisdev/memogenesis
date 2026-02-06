@@ -659,40 +659,41 @@ vars = { LOG_LEVEL = "info", STRIPE_MODE = "live", RATE_LIMIT_ENABLED = "true" }
 
 ---
 
-# PRD 2: Anki Enhancement Add-on
+# PRD 2: Anki Flashcard Add-on
 
 ```yaml
 ---
-title: "Anki Enhancement Add-on"
+title: "Anki Flashcard Add-on"
 type: prd
 status: draft
 priority: high
 created: 2025-01-26
 owner: Luis
 dependencies: ["Flashcard Tools Backend"]
-estimated_effort: 12-15 hours
+estimated_effort: 15-19 hours
 ---
 ```
 
 ## Executive Summary
 
-A Python-based Anki add-on enabling users to enhance their existing flashcards with AI-generated audio, images, contextual notes, and improved tagging—directly within Anki's native interface.
+A Python-based Anki add-on enabling users to generate AI-powered flashcards from pasted content and enhance existing cards with contextual notes, smart tagging, TTS audio, and images—directly within Anki's native interface.
 
 ## Problem Statement
 
 ### What problem are we solving?
-Anki users have large decks with text-only cards. Enhancing cards manually with audio, images, and context is too time-consuming, so users skip it. AI can automate these enhancements while the user reviews.
+Creating flashcards from study material is manual and tedious. Enhancing existing cards with audio, images, and context is even more so. Users need an AI-powered tool inside Anki that handles both generation and enhancement.
 
 ### Who has this problem?
-Anki power users with existing decks who want richer cards but lack time to enhance them individually.
+Anki users who want to create cards from content they're studying and enrich existing decks without manual effort.
 
 ### Current alternatives
-Manual audio recording, manual image search, no good batch enhancement options.
+Manual card creation, manual audio recording, manual image search, no AI-powered generation or batch enhancement inside Anki.
 
 ## Goals & Success Metrics
 
 | Metric | Target | Measurement |
 |--------|--------|-------------|
+| Generation latency | < 10s for 10 cards | Timed API calls |
 | Enhancement latency | < 5s per card | Timed API calls |
 | User adoption | 100 downloads in first month | Anki add-on stats |
 | User satisfaction | 4+ star rating | AnkiWeb reviews |
@@ -724,7 +725,8 @@ class AddonConfig(TypedDict):
 The add-on consumes these backend endpoints:
 - `POST /auth/login` — Initial authentication
 - `POST /auth/refresh` — Token renewal
-- `POST /cards/enhance` — Core functionality
+- `POST /cards/generate` — Generate cards from content
+- `POST /cards/enhance` — Enhance existing cards
 - `POST /assets/tts` — Individual TTS generation
 - `POST /assets/image` — Individual image search
 - `GET /usage/current` — Display usage in UI
@@ -734,7 +736,7 @@ The add-on consumes these backend endpoints:
 ## Project Structure
 
 ```
-anki-enhance-addon/
+flashcards-anki/
 ├── __init__.py              # Anki add-on entry point
 ├── manifest.json            # Anki add-on metadata
 ├── config.json              # Default configuration
@@ -747,13 +749,17 @@ anki-enhance-addon/
 │   ├── ui/
 │   │   ├── dialogs/
 │   │   │   ├── login.py     # Login dialog
+│   │   │   ├── generate.py  # Card generation dialog
 │   │   │   ├── enhance.py   # Enhancement options dialog
 │   │   │   ├── settings.py  # Settings dialog
 │   │   │   └── usage.py     # Usage stats dialog
 │   │   ├── widgets/
-│   │   │   ├── card_preview.py   # Enhanced card preview
+│   │   │   ├── card_preview.py   # Card preview (generated + enhanced)
 │   │   │   └── progress.py       # Progress indicators
 │   │   └── browser.py       # Browser integration
+│   ├── generate/
+│   │   ├── processor.py     # Generation orchestration
+│   │   └── creator.py       # Anki note creation
 │   ├── enhance/
 │   │   ├── processor.py     # Enhancement orchestration
 │   │   ├── media.py         # Media file handling
@@ -764,6 +770,7 @@ anki-enhance-addon/
 │       └── logging.py       # Logging utilities
 ├── tests/
 │   ├── test_api.py
+│   ├── test_generate.py
 │   ├── test_enhance.py
 │   └── conftest.py
 └── tools/
@@ -793,7 +800,6 @@ anki-enhance-addon/
 - Block the main thread during API calls
 
 ## Out of Scope (This Phase)
-- Card generation from clipboard (separate add-on concern)
 - Deck sharing/export with enhancements
 - Custom AI prompts (use backend defaults)
 - Multi-language support (English UI only)
@@ -823,7 +829,7 @@ anki-enhance-addon/
 **Commands**:
 ```bash
 # Development setup
-cd anki-enhance-addon
+cd flashcards-anki
 python -m venv venv
 source venv/bin/activate
 pip install pytest pytest-qt requests-mock
@@ -835,55 +841,91 @@ pytest tests/
 python tools/package.py  # Creates .ankiaddon file
 ```
 
-### Phase 2: Browser Integration (3-4 hours)
+### Phase 2: Card Generation UI (3-4 hours)
 
-**Objectives**: Enhancement UI accessible from card browser.
+**Objectives**: Generate flashcards from pasted content via the backend API.
+
+**Requirements**:
+1. Add "Generate Cards" menu item (Tools menu)
+2. Create generation dialog with:
+   - Text input field (paste/type content)
+   - Domain selector dropdown (10 domains: lang, general, med, stem-m, stem-cs, fin, law, arts, skill, mem)
+   - Card style selector (basic, cloze, mixed)
+   - Difficulty selector (beginner, intermediate, advanced)
+   - Max cards spinner (1-50, default 10)
+3. Call `POST /cards/generate` with `product_source: 'anki_addon'`
+4. Display generated cards in a review/edit list before creation
+5. Allow editing front, back, tags, and notes per card before accepting
+6. Allow deleting individual cards from the list
+7. Show usage counter (free remaining)
+8. Handle API errors (timeout, rate limit, usage exceeded)
+9. Write unit tests for generation processor
+
+**Acceptance Criteria**:
+- [ ] Tools menu shows "Generate Cards" option
+- [ ] Pasting content and clicking Generate returns cards
+- [ ] Cards are editable before creation
+- [ ] Domain selector shows all 10 domains
+- [ ] Usage counter updates after generation
+- [ ] Network failure shows retry dialog
+
+### Phase 3: Card Creation in Anki (2-3 hours)
+
+**Objectives**: Create Anki notes from generated cards.
+
+**Requirements**:
+1. Deck selector (existing decks + create new)
+2. Note type mapping (Basic → front/back, Cloze → text/extra)
+3. Apply tags from generated cards
+4. Batch creation with progress indicator
+5. Undo support via `mw.checkpoint("Generate Cards")`
+6. Show results summary ("Created 8 cards in deck 'Biology'")
+7. Handle mixed card types (basic + cloze in same batch)
+8. Write unit tests for note creator
+
+**Acceptance Criteria**:
+- [ ] Generated cards create valid Anki notes
+- [ ] Basic and Cloze note types mapped correctly
+- [ ] Tags applied to created notes
+- [ ] Deck selector works with existing and new decks
+- [ ] Ctrl+Z undoes card creation
+- [ ] Progress bar shows during batch creation
+
+### Phase 4: Browser Integration & Enhancement (3-4 hours)
+
+**Objectives**: Enhance existing cards from the card browser.
 
 **Requirements**:
 1. Add "Enhance Selected" to browser context menu
-2. Create enhancement options dialog
+2. Create enhancement options dialog (context, tags, formatting, TTS, images)
 3. Implement card selection handling
-4. Show preview of selected cards
-5. Add keyboard shortcut (Ctrl+Shift+E)
-6. Handle empty selection gracefully
+4. Add keyboard shortcut (Ctrl+Shift+E)
+5. Call `POST /cards/enhance` with selected cards
+6. Apply enhancements to card fields (merge tags, append notes)
+7. Implement undo support via Anki's checkpoint system
+8. Handle partial failure (show successful + failed)
+9. Write unit tests for enhancement processor
 
 **Acceptance Criteria**:
 - [ ] Right-click in browser shows "Enhance with AI" option
-- [ ] Dialog shows enhancement options (TTS, images, context, tags)
-- [ ] Preview updates when options change
-- [ ] Keyboard shortcut triggers dialog
-
-### Phase 3: Enhancement Processing (4-5 hours)
-
-**Objectives**: Core enhancement logic working.
-
-**Requirements**:
-1. Implement enhancement processor class
-2. Handle API communication with proper error handling
-3. Implement progress dialog for batch operations
-4. Update card fields with enhancements
-5. Handle media files (download, rename, add to collection)
-6. Implement undo support via Anki's checkpoint system
-7. Write unit tests for processor
-
-**Acceptance Criteria**:
+- [ ] Dialog shows enhancement options (context, tags, formatting, TTS, images)
 - [ ] Selected cards enhanced with chosen options
-- [ ] Progress bar shows during processing
-- [ ] Media files added to Anki's media folder
 - [ ] Ctrl+Z undoes enhancement operation
+- [ ] Keyboard shortcut triggers dialog
 - [ ] Network failure shows retry dialog
 
-### Phase 4: TTS & Image Handling (2-3 hours)
+### Phase 5: TTS & Image Handling (2-3 hours)
 
-**Objectives**: Media assets integrated properly.
+**Objectives**: Media assets from enhancement responses integrated into Anki.
 
 **Requirements**:
-1. Download TTS audio files from API URLs
+1. Download TTS audio files from `/assets/tts/:cacheKey`
 2. Rename media files to Anki's format (hash-based)
 3. Add `[sound:filename]` tag to appropriate field
 4. Download images and add to media folder
 5. Add image HTML to appropriate field
 6. Handle media conflicts (skip if exists)
+7. Progress indicator for media downloads
 
 **Acceptance Criteria**:
 - [ ] TTS audio plays in Anki reviewer
@@ -891,12 +933,12 @@ python tools/package.py  # Creates .ankiaddon file
 - [ ] Duplicate media files handled gracefully
 - [ ] Media syncs to AnkiWeb correctly
 
-### Phase 5: Settings & Polish (2-3 hours)
+### Phase 6: Settings & Polish (2-3 hours)
 
 **Objectives**: Production-ready add-on.
 
 **Requirements**:
-1. Create settings dialog
+1. Create settings dialog (default domain, default enhancements, batch size)
 2. Implement usage display widget
 3. Add "Enhance on Review" feature (optional auto-enhance)
 4. Create user documentation (config.md)
@@ -905,7 +947,7 @@ python tools/package.py  # Creates .ankiaddon file
 
 **Acceptance Criteria**:
 - [ ] Settings persist across sessions
-- [ ] Usage shows cards enhanced / remaining
+- [ ] Usage shows cards generated + enhanced / remaining
 - [ ] .ankiaddon file installs cleanly
 - [ ] Documentation covers all features
 
@@ -922,7 +964,7 @@ pytest tests/ -v
 pytest tests/ --cov=src --cov-report=html
 
 # Package for distribution
-python tools/package.py  # Outputs: anki-enhance-addon.ankiaddon
+python tools/package.py  # Outputs: flashcards-anki.ankiaddon
 
 # Lint
 flake8 src/
@@ -1638,7 +1680,7 @@ All three clients use the same backend endpoints:
 | `/auth/login` | ✓ | ✓ | ✓ |
 | `/auth/refresh` | ✓ | ✓ | ✓ |
 | `/auth/me` | ✓ | ✓ | ✓ |
-| `/cards/generate` | | ✓ | ✓ |
+| `/cards/generate` | ✓ | ✓ | ✓ |
 | `/cards/enhance` | ✓ | | |
 | `/assets/tts` | ✓ | | |
 | `/assets/image` | ✓ | | |
@@ -1708,12 +1750,12 @@ Dotted arrows: Recommended build order (each validates patterns for next)
 | Product | Estimated Hours | Complexity | Notes |
 |---------|-----------------|------------|-------|
 | Backend | 20-27 | High | Split Phase 5: +5-6h .apkg spike, +4-5h Stripe |
-| Anki Add-on | 12-15 | Medium | Accurate |
+| Anki Add-on | 15-19 | Medium | 6 phases: generation before enhancement |
 | Browser Extension | 17-22 | High | Core MVP without chat |
 | Browser Extension + Chat | 22-29 | High | If adding Phase 6 |
 | Android App | 18-22 | Medium | +1h cold start, +2h offline queue |
-| **Total (MVP)** | **67-86 hours** | | Without extension chat |
-| **Total (Full)** | **72-93 hours** | | With extension chat |
+| **Total (MVP)** | **70-90 hours** | | Without extension chat |
+| **Total (Full)** | **75-97 hours** | | With extension chat |
 
 At 20-30 hours/week: **3-4 weeks** for MVP, **3.5-4.5 weeks** with chat.
 
