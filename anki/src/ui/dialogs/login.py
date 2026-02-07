@@ -102,6 +102,7 @@ class LoginDialog(QDialog):
         self._login_button = QPushButton("Login")
         self._login_button.setDefault(True)
         self._cancel_button = QPushButton("Cancel")
+        self._cancel_button.setAutoDefault(False)
         button_layout.addStretch()
         button_layout.addWidget(self._cancel_button)
         button_layout.addWidget(self._login_button)

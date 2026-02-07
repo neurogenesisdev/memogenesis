@@ -226,10 +226,15 @@ class FlashcardApiClient:
             return response.status_code, response_body
 
         except requests.exceptions.Timeout:
+            logger.error("Request timed out: %s %s", method, url)
             raise NetworkError("Request timed out")
-        except requests.exceptions.ConnectionError:
+        except requests.exceptions.ConnectionError as exc:
+            logger.error(
+                "Connection error: %s %s — %s", method, url, exc
+            )
             raise NetworkError("Could not connect to server")
         except requests.exceptions.RequestException as exc:
+            logger.error("Request error: %s %s — %s", method, url, exc)
             raise NetworkError(f"Network error: {exc}")
 
     def _raise_for_status(

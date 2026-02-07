@@ -20,6 +20,7 @@ from .utils.logging import logger
 _menu: Optional[QMenu] = None
 _login_action: Optional[QAction] = None
 _logout_action: Optional[QAction] = None
+_generate_action: Optional[QAction] = None
 
 # Controller reference captured by enable_hooks
 _config: Optional[AddonConfig] = None
@@ -33,7 +34,7 @@ def setup_menu() -> None:
     Menu items are disabled until enable_hooks() is called after
     profile_did_open.
     """
-    global _menu, _login_action, _logout_action
+    global _menu, _login_action, _logout_action, _generate_action
 
     _menu = QMenu("Flashcard Tools", mw)
     mw.form.menuTools.addMenu(_menu)
@@ -48,6 +49,10 @@ def setup_menu() -> None:
     _menu.addAction(_logout_action)
 
     _menu.addSeparator()
+
+    _generate_action = QAction("Generate Cards...", mw)
+    _generate_action.setEnabled(False)
+    _menu.addAction(_generate_action)
 
 
 def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
@@ -65,6 +70,9 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
 
     if _logout_action is not None:
         qconnect(_logout_action.triggered, _on_logout)
+
+    if _generate_action is not None:
+        qconnect(_generate_action.triggered, _on_generate)
 
     # Register cleanup hook
     gui_hooks.profile_will_close.append(_on_profile_close)
@@ -106,6 +114,37 @@ def _on_logout() -> None:
     tooltip("Logged out of Flashcard Tools", parent=mw)
 
 
+def _on_generate() -> None:
+    """Show the generate cards dialog, then the review dialog."""
+    if _config is None or _client is None:
+        return
+
+    if not _config.has_stored_auth():
+        tooltip("Please log in first", parent=mw)
+        return
+
+    from .ui.dialogs.generate import GenerateDialog
+
+    dialog = GenerateDialog(
+        config=_config,
+        client=_client,
+        parent=mw,
+    )
+    # Store reference on mw to prevent GC
+    mw._flashcard_generate_dialog = dialog  # type: ignore[attr-defined]
+
+    if dialog.exec() and dialog.result is not None:
+        from .ui.dialogs.review import ReviewDialog
+
+        review = ReviewDialog(
+            result=dialog.result,
+            mw_ref=mw,
+            parent=mw,
+        )
+        mw._flashcard_review_dialog = review  # type: ignore[attr-defined]
+        review.exec()
+
+
 def _update_menu_state() -> None:
     """Update menu items based on auth state."""
     if _config is None:
@@ -126,10 +165,14 @@ def _update_menu_state() -> None:
         _logout_action.setEnabled(is_logged_in)
         _logout_action.setVisible(is_logged_in)
 
+    if _generate_action is not None:
+        _generate_action.setEnabled(is_logged_in)
+
 
 def _on_profile_close() -> None:
     """Cleanup when profile closes."""
-    global _config, _client
+    global _config, _client, _generate_action
     _config = None
     _client = None
+    _generate_action = None
     logger.info("Profile closing, Flashcard Tools cleaned up")

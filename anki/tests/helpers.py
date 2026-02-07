@@ -49,3 +49,43 @@ def make_me_response(
     user_id: str = "user-uuid-789",
 ) -> dict:
     return {"id": user_id, "email": email}
+
+
+def make_generate_response(
+    cards: list = None,  # type: ignore[assignment]
+    usage: dict = None,  # type: ignore[assignment]
+    warnings: list = None,  # type: ignore[assignment]
+) -> dict:
+    if cards is None:
+        cards = [
+            {
+                "front": "What is the powerhouse of the cell?",
+                "back": "The mitochondria is the powerhouse of the cell.",
+                "card_type": "basic",
+                "tags": ["biology", "cell-biology"],
+                "notes": "Key organelle for ATP production.",
+            },
+            {
+                "front": "The {{c1::mitochondria}} is responsible"
+                         " for producing ATP in the cell.",
+                "back": "",
+                "card_type": "cloze",
+                "tags": ["biology", "cell-biology"],
+                "notes": "ATP = adenosine triphosphate.",
+            },
+        ]
+    if usage is None:
+        usage = {
+            "cards_generated": len(cards),
+            "free_remaining": 48,
+            "cost_cents": 0,
+        }
+    if warnings is None:
+        warnings = []
+
+    return {
+        "request_id": "req-gen-test-001",
+        "cards": cards,
+        "usage": usage,
+        "warnings": warnings,
+    }

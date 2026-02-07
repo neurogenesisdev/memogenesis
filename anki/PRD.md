@@ -736,7 +736,7 @@ The add-on consumes these backend endpoints:
 ## Project Structure
 
 ```
-flashcards-anki/
+flashcard-anki/
 ├── __init__.py              # Anki add-on entry point
 ├── manifest.json            # Anki add-on metadata
 ├── config.json              # Default configuration
@@ -829,7 +829,7 @@ flashcards-anki/
 **Commands**:
 ```bash
 # Development setup
-cd flashcards-anki
+cd flashcard-anki
 python -m venv venv
 source venv/bin/activate
 pip install pytest pytest-qt requests-mock
