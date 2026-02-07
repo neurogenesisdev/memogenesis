@@ -5,13 +5,10 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - **Phase**: 1 — Complete (Project Setup & Auth)
 - **Last Session**: 2026-02-06 — Phase 1 implemented (18 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
-- **Blockers**: Supabase auth returning 500s on staging (pre-existing backend issue)
 <!-- Update at start of each session -->
 
 ## Next Session Tasks
-1. **Phase 1: Project Setup & Auth** — Add-on skeleton, config management, login dialog, token storage
-2. **Phase 2: Card Generation UI** — Generate dialog, domain selector, call /cards/generate, review/edit before creation
-3. **Investigate Supabase auth 500s** — May need backend fix before add-on can authenticate
+1. **Phase 2: Card Generation UI** — Generate dialog, domain selector, call /cards/generate, review/edit before creation
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
