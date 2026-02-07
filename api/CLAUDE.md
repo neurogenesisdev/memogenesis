@@ -5,13 +5,10 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 - **Phase**: 4 complete — TTS, images, multi-domain generation + enhancement (all 10 domains)
 - **Last Session**: Session 12 (2026-02-05) — Domain-specific enhancement prompts for all 10 domains
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
-- **Blockers**: Supabase auth returning 500s (pre-existing, needs investigation)
 <!-- Update at start of each session -->
 
 ## Next Session Tasks
-1. **Investigate Supabase auth 500 errors** — All auth routes (signup, login, refresh) returning INTERNAL_ERROR. Health/ready passes. Likely Supabase API key or project config issue.
-2. **Start Anki Add-on (PRD 2)** — Phase 1: Project setup, auth, configuration management
-3. **Phase 5a/5b postponed** — Export endpoint deferred until browser extension; billing deferred until active users exist
+1. **Phase 5a/5b postponed** — Export endpoint deferred until browser extension; billing deferred until active users exist
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
