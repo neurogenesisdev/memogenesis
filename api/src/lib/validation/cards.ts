@@ -93,7 +93,7 @@ export const LANGMetadataSchema = z.object({
   example_sentence: z.string(),
   example_translation: z.string(),
   register: z.enum(['formal', 'neutral', 'casual', 'vulgar']),
-  jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional(),
+  jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).nullish(),
   word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
   audio_recommended: z.boolean().optional(), // TTS hint: pronunciation important
   image_recommended: z.boolean().optional(), // Image hint: concrete/visual concept
@@ -1163,16 +1163,6 @@ export type MemGenerateOutput = z.infer<typeof MemGenerateOutputSchema>;
 // ---------------------------------------------------------------------------
 
 /**
- * Rejected card detail in API response.
- */
-export const RejectedCardSchema = z.object({
-  card: LANGCardSchema,
-  errors: z.array(z.string()),
-});
-
-export type RejectedCard = z.infer<typeof RejectedCardSchema>;
-
-/**
  * Usage info returned in generation response.
  */
 export const GenerateUsageSchema = z.object({
@@ -1183,17 +1173,3 @@ export const GenerateUsageSchema = z.object({
 });
 
 export type GenerateUsage = z.infer<typeof GenerateUsageSchema>;
-
-/**
- * POST /cards/generate response body.
- */
-export const GenerateResponseSchema = z.object({
-  request_id: z.string(),
-  cards: z.array(LANGCardSchema),
-  rejected: z.array(RejectedCardSchema).optional(),
-  unsuitable_content: z.array(UnsuitableContentSchema).optional(),
-  usage: GenerateUsageSchema,
-  warnings: z.array(z.string()),
-});
-
-export type GenerateResponse = z.infer<typeof GenerateResponseSchema>;

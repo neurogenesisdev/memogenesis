@@ -284,6 +284,7 @@ All error responses follow this structure:
 | `USAGE_EXCEEDED` | 402 | Free tier exhausted, no payment method |
 | `FORBIDDEN` | 403 | Valid auth but insufficient permissions |
 | `NOT_FOUND` | 404 | Resource doesn't exist |
+| `CONFLICT` | 409 | Duplicate resource (e.g., email already registered) |
 | `CONTENT_TOO_LARGE` | 413 | Request body exceeds size limit |
 | `RATE_LIMITED` | 429 | Per-user rate limit exceeded |
 | `INTERNAL_ERROR` | 500 | Unexpected server error |
@@ -308,6 +309,7 @@ All clients must handle API errors consistently to ensure uniform UX across the 
 | `VALIDATION_ERROR` | 400 | Highlight invalid fields, show inline error messages |
 | `UNAUTHORIZED` | 401 | Clear stored token, redirect to login screen |
 | `USAGE_EXCEEDED` | 402 | Display upgrade modal, block the attempted action |
+| `CONFLICT` | 409 | Show "already exists" message, suggest login instead |
 | `CONTENT_TOO_LARGE` | 413 | Show "Content too large" message with size limit |
 | `RATE_LIMITED` | 429 | Show toast notification, auto-retry after `retry_after` seconds |
 | `INTERNAL_ERROR` | 500 | Show generic "Something went wrong" toast, log `request_id` for support |

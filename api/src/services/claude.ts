@@ -3,7 +3,7 @@ import type { Env } from '../types';
 const CLAUDE_MODEL = 'claude-sonnet-4-5-20250929';
 const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 const DEFAULT_MAX_TOKENS = 4096;
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 60_000;
 
 export interface ClaudeRequest {
   systemPrompt: string;
@@ -11,8 +11,6 @@ export interface ClaudeRequest {
   promptVersion: string;
   requestId: string;
   maxTokens?: number;
-  /** JSON schema for structured output. When provided, enables constrained decoding. */
-  responseSchema?: Record<string, unknown>;
 }
 
 export interface ClaudeResponse {
@@ -38,7 +36,7 @@ export class ClaudeError extends Error {
  * Sends a completion request to the Claude API.
  *
  * - Model: claude-sonnet-4-5-20250929
- * - Timeout: 30 seconds via AbortController
+ * - Timeout: 60 seconds via AbortController
  * - Retry: Once on 5xx, no retry on 4xx or timeout
  * - Logs observability data on every call (success and failure)
  */
@@ -60,16 +58,6 @@ export async function generateCompletion(
     'x-api-key': env.ANTHROPIC_API_KEY,
     'anthropic-version': '2023-06-01',
   };
-
-  // Enable structured output when a JSON schema is provided
-  // NOTE: Structured outputs beta not available - relying on prompt instructions
-  // if (request.responseSchema) {
-  //   headers['anthropic-beta'] = 'structured-outputs-2025-01-01';
-  //   bodyObj['response_format'] = {
-  //     type: 'json_schema',
-  //     json_schema: request.responseSchema,
-  //   };
-  // }
 
   const body = JSON.stringify(bodyObj);
 

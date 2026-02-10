@@ -21,7 +21,12 @@ import {
   type FailedCardOutput,
 } from '../lib/validation/enhance';
 import { generateCompletion, ClaudeError } from '../services/claude';
-import { canGenerateCards, getUserUsageStatus, recordUsage } from '../services/usage';
+import {
+  canGenerateCards,
+  getUserUsageStatus,
+  recordUsage,
+  UsageServiceError,
+} from '../services/usage';
 import {
   filterAndValidateCards,
   filterAndValidateGeneralCards,
@@ -40,61 +45,51 @@ import {
   buildSystemPrompt as buildLangSystemPrompt,
   buildUserMessage as buildLangUserMessage,
   PROMPT_VERSION as LANG_PROMPT_VERSION,
-  LANG_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/lang-v1.0.0';
 import {
   buildSystemPrompt as buildGeneralSystemPrompt,
   buildUserMessage as buildGeneralUserMessage,
   PROMPT_VERSION as GENERAL_PROMPT_VERSION,
-  GENERAL_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/general-v1.0.0';
 import {
   buildSystemPrompt as buildMedSystemPrompt,
   buildUserMessage as buildMedUserMessage,
   PROMPT_VERSION as MED_PROMPT_VERSION,
-  MED_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/med-v1.0.0';
 import {
   buildSystemPrompt as buildStemMSystemPrompt,
   buildUserMessage as buildStemMUserMessage,
   PROMPT_VERSION as STEM_M_PROMPT_VERSION,
-  STEM_M_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/stem-m-v1.0.0';
 import {
   buildSystemPrompt as buildStemCSSystemPrompt,
   buildUserMessage as buildStemCSUserMessage,
   PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
-  STEM_CS_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/stem-cs-v1.0.0';
 import {
   buildSystemPrompt as buildFinSystemPrompt,
   buildUserMessage as buildFinUserMessage,
   PROMPT_VERSION as FIN_PROMPT_VERSION,
-  FIN_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/fin-v1.0.0';
 import {
   buildSystemPrompt as buildLawSystemPrompt,
   buildUserMessage as buildLawUserMessage,
   PROMPT_VERSION as LAW_PROMPT_VERSION,
-  LAW_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/law-v1.0.0';
 import {
   buildSystemPrompt as buildArtsSystemPrompt,
   buildUserMessage as buildArtsUserMessage,
   PROMPT_VERSION as ARTS_PROMPT_VERSION,
-  ARTS_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/arts-v1.0.0';
 import {
   buildSystemPrompt as buildSkillSystemPrompt,
   buildUserMessage as buildSkillUserMessage,
   PROMPT_VERSION as SKILL_PROMPT_VERSION,
-  SKILL_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/skill-v1.0.0';
 import {
   buildSystemPrompt as buildMemSystemPrompt,
   buildUserMessage as buildMemUserMessage,
   PROMPT_VERSION as MEM_PROMPT_VERSION,
-  MEM_OUTPUT_JSON_SCHEMA,
 } from '../lib/prompts/mem-v1.0.0';
 import {
   buildEnhanceSystemPrompt,
@@ -197,7 +192,6 @@ interface DomainConfig {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   buildUserMessage: (content: string, options: any) => string;
   promptVersion: string;
-  outputSchema: Record<string, unknown>;
   zodSchema: z.ZodTypeAny;
   validateAndFilter: (output: unknown) => FilterResult;
 }
@@ -212,7 +206,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildLangSystemPrompt,
         buildUserMessage: buildLangUserMessage,
         promptVersion: LANG_PROMPT_VERSION,
-        outputSchema: LANG_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: LANGGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = LANGGenerateOutputSchema.parse(output);
@@ -225,7 +218,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildGeneralSystemPrompt,
         buildUserMessage: buildGeneralUserMessage,
         promptVersion: GENERAL_PROMPT_VERSION,
-        outputSchema: GENERAL_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: GeneralGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = GeneralGenerateOutputSchema.parse(output);
@@ -238,7 +230,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildMedSystemPrompt,
         buildUserMessage: buildMedUserMessage,
         promptVersion: MED_PROMPT_VERSION,
-        outputSchema: MED_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: MedGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = MedGenerateOutputSchema.parse(output);
@@ -250,7 +241,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildStemMSystemPrompt,
         buildUserMessage: buildStemMUserMessage,
         promptVersion: STEM_M_PROMPT_VERSION,
-        outputSchema: STEM_M_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: StemMGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = StemMGenerateOutputSchema.parse(output);
@@ -262,7 +252,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildStemCSSystemPrompt,
         buildUserMessage: buildStemCSUserMessage,
         promptVersion: STEM_CS_PROMPT_VERSION,
-        outputSchema: STEM_CS_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: StemCSGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = StemCSGenerateOutputSchema.parse(output);
@@ -274,7 +263,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildFinSystemPrompt,
         buildUserMessage: buildFinUserMessage,
         promptVersion: FIN_PROMPT_VERSION,
-        outputSchema: FIN_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: FinGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = FinGenerateOutputSchema.parse(output);
@@ -286,7 +274,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildLawSystemPrompt,
         buildUserMessage: buildLawUserMessage,
         promptVersion: LAW_PROMPT_VERSION,
-        outputSchema: LAW_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: LawGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = LawGenerateOutputSchema.parse(output);
@@ -298,7 +285,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildArtsSystemPrompt,
         buildUserMessage: buildArtsUserMessage,
         promptVersion: ARTS_PROMPT_VERSION,
-        outputSchema: ARTS_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: ArtsGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = ArtsGenerateOutputSchema.parse(output);
@@ -310,7 +296,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildSkillSystemPrompt,
         buildUserMessage: buildSkillUserMessage,
         promptVersion: SKILL_PROMPT_VERSION,
-        outputSchema: SKILL_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: SkillGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = SkillGenerateOutputSchema.parse(output);
@@ -322,7 +307,6 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         buildSystemPrompt: buildMemSystemPrompt,
         buildUserMessage: buildMemUserMessage,
         promptVersion: MEM_PROMPT_VERSION,
-        outputSchema: MEM_OUTPUT_JSON_SCHEMA as unknown as Record<string, unknown>,
         zodSchema: MemGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = MemGenerateOutputSchema.parse(output);
@@ -476,7 +460,23 @@ cardsRoutes.post('/generate', async (c) => {
   const freeTierEnabled = c.env.FREE_TIER_ENABLED === 'true';
 
   if (freeTierEnabled) {
-    const usageCheck = await canGenerateCards(userId, options.max_cards, supabase);
+    let usageCheck;
+    try {
+      usageCheck = await canGenerateCards(userId, options.max_cards, supabase);
+    } catch (error) {
+      if (error instanceof UsageServiceError) {
+        return c.json(
+          {
+            request_id: requestId,
+            error: 'Usage service temporarily unavailable. Please try again.',
+            code: 'INTERNAL_ERROR',
+          },
+          503,
+        );
+      }
+      throw error;
+    }
+
     if (!usageCheck.allowed) {
       return c.json(
         {
@@ -504,7 +504,6 @@ cardsRoutes.post('/generate', async (c) => {
         promptVersion: domainConfig.promptVersion,
         requestId,
         maxTokens: 8192,
-        responseSchema: domainConfig.outputSchema,
       },
       c.env,
     );
@@ -596,11 +595,16 @@ cardsRoutes.post('/generate', async (c) => {
     supabase,
   );
 
-  // 10. Get updated usage status
+  // 10. Get updated usage status (best-effort — don't discard generated cards on failure)
   let freeRemaining: number | null = null;
   if (freeTierEnabled) {
-    const usageStatus = await getUserUsageStatus(userId, supabase);
-    freeRemaining = usageStatus.freeCardsRemaining;
+    try {
+      const usageStatus = await getUserUsageStatus(userId, supabase);
+      freeRemaining = usageStatus.freeCardsRemaining;
+    } catch {
+      // DB read failed — return cards with free_remaining: null rather than 503
+      freeRemaining = null;
+    }
   }
 
   // 11. Return response
