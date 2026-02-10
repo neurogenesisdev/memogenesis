@@ -35,3 +35,6 @@ Thumbs.db
 # Environment
 .env
 .env.local
+
+# Local metadata (may contain tokens)
+meta.json

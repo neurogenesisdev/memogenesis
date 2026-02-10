@@ -4,8 +4,6 @@ Tests for the API client, auth module, and config.
 Uses requests-mock to intercept HTTP calls. No Anki runtime needed.
 """
 
-import time
-
 import pytest
 import requests
 import requests_mock as rm
@@ -41,7 +39,9 @@ from tests.helpers import (
 class TestApiClient:
     """Tests for FlashcardApiClient."""
 
-    def test_successful_post(self, api_client_authed: FlashcardApiClient) -> None:
+    def test_successful_post(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
         """POST request returns parsed JSON body."""
         with rm.Mocker() as m:
             m.post(
@@ -112,7 +112,7 @@ class TestApiClient:
             )
 
             result = client.request("GET", "/auth/me")
-            assert result["email"] == "test@example.com"
+            assert result["user"]["email"] == "test@example.com"
             # Verify refresh was called
             assert any(
                 "/auth/refresh" in str(h.url) for h in m.request_history
@@ -233,6 +233,23 @@ class TestAuth:
             assert result.access_token == "new-access-token"
             assert result.user_email == "test@example.com"
 
+    def test_login_converts_expires_in_to_epoch(
+        self, mock_config: AddonConfig,
+    ) -> None:
+        """login() converts expires_in (seconds) to absolute epoch."""
+        import time
+        client = FlashcardApiClient(mock_config)
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/auth/login",
+                json=make_login_response(),
+            )
+            before = int(time.time())
+            result = login(client, "test@example.com", "pw")
+            after = int(time.time())
+            # expires_in=3600 → epoch should be ~now+3600
+            assert before + 3600 <= result.expires_at <= after + 3600
+
     def test_login_invalid_credentials(
         self, mock_config: AddonConfig,
     ) -> None:
@@ -296,6 +313,23 @@ class TestAuth:
         state = verify_auth(client, mock_config)
         assert state.is_authenticated is False
         assert state.user_email == ""
+
+    def test_refresh_converts_expires_in_to_epoch(
+        self, mock_config_with_auth: AddonConfig,
+    ) -> None:
+        """try_refresh() converts expires_in to absolute epoch."""
+        import time
+        client = FlashcardApiClient(mock_config_with_auth)
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/auth/refresh",
+                json=make_refresh_response(),
+            )
+            before = int(time.time())
+            assert client.try_refresh() is True
+            after = int(time.time())
+            stored = mock_config_with_auth.get_token_expires_at()
+            assert before + 3600 <= stored <= after + 3600
 
 
 # ===================================================================

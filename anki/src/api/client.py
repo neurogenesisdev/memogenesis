@@ -171,7 +171,9 @@ class FlashcardApiClient:
                     refresh_token=str(response_body.get(
                         "refresh_token", ""
                     )),
-                    expires_at=int(response_body.get("expires_at", 0)),
+                    expires_at=int(time.time()) + int(
+                        response_body.get("expires_in", 0)
+                    ),
                 )
                 logger.info("Token refresh successful")
                 return True

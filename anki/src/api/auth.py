@@ -67,7 +67,7 @@ def login(
     return AuthResult(
         access_token=str(response.get("access_token", "")),
         refresh_token=str(response.get("refresh_token", "")),
-        expires_at=int(response.get("expires_at", 0)),
+        expires_at=int(time.time()) + int(response.get("expires_in", 0)),
         user_email=str(user.get("email", "")),
         user_id=str(user.get("id", "")),
     )
@@ -129,7 +129,9 @@ def verify_auth(
         )
         return AuthState(
             is_authenticated=True,
-            user_email=str(response.get("email", "")),
+            user_email=str(
+                response.get("user", {}).get("email", "")
+            ),
             token_expires_at=expires_at,
         )
     except AuthenticationError:

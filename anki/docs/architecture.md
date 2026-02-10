@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-07*
+*Last updated: 2026-02-10*
 
 ---
 
@@ -73,10 +73,10 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | API worker | ✅ Done | `src/api/worker.py` — `ApiWorker(QThread)` with signals |
 | Login dialog | ✅ Done | `src/ui/dialogs/login.py` — modal, cancel-while-worker guard |
 | Token storage | ✅ Done | Plain-text in Anki config (no encryption) |
-| Token refresh | ✅ Done | Transparent 401 → `try_refresh()` → retry |
+| Token refresh | ✅ Done | Transparent 401 → `try_refresh()` → retry; converts `expires_in` → epoch |
 | Menu integration | ✅ Done | `src/hooks.py` — disabled until `profile_did_open` |
 | Entry point | ✅ Done | `__init__.py` — duplicate-profile guard, controller on `mw._flashcard` |
-| Tests | ✅ Done | 18 tests: 8 client, 6 auth, 4 config |
+| Tests | ✅ Done | 20 tests: 8 client, 8 auth, 4 config |
 | Packaging | ✅ Done | `tools/package.py` → `flashcard-tools.ankiaddon` |
 
 ### Phase 2: Card Generation UI (Complete)
