@@ -97,7 +97,7 @@ export const MED_OUTPUT_JSON_SCHEMA = {
           type: "object",
           properties: {
             front: { type: "string", description: "Question or clinical vignette" },
-            back: { type: "string", description: "Answer (max 15-20 words, except drug summary cards)" },
+            back: { type: "string", description: "Answer (max 15-20 words for Latin scripts, max 30-40 characters for CJK, except drug summary cards)" },
             card_type: { type: "string", enum: ["basic", "cloze"] },
             tags: { 
               type: "array", 
@@ -197,6 +197,11 @@ Transform the provided medical content into high-quality flashcards suitable for
 - Use correct medical terminology—do NOT oversimplify.
 - Safety-critical domain: precision matters.
 - Include proper drug names (generic preferred), units, and measurements.
+
+### Rule 4b: Answer Length
+- For Latin-script languages: maximum 15 words (soft limit), 20 words (hard limit) in the back field (except drug summary cards).
+- For CJK languages (Chinese, Japanese, Korean): maximum 30 characters (soft limit), 40 characters (hard limit) in the back field.
+- If the answer requires more, split into multiple cards.
 
 ### Rule 5: Distinguish Confusables
 - Explicitly contrast similar items.

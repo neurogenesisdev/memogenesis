@@ -137,7 +137,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
 | Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
-| Unit tests | ✅ Created | 222 total tests (50 validator, 25 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
+| Unit tests | ✅ Created | 238 total tests (66 validator, 25 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
 
 ### Phase 5: Postponed
 

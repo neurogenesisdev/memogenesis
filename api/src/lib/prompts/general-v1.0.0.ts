@@ -81,7 +81,7 @@ export const GENERAL_OUTPUT_JSON_SCHEMA = {
           type: "object",
           properties: {
             front: { type: "string", description: "Question or prompt side of the card" },
-            back: { type: "string", description: "Answer side (max 15-20 words)" },
+            back: { type: "string", description: "Answer side (max 15-20 words for Latin scripts, max 30-40 characters for CJK)" },
             card_type: { type: "string", enum: ["basic", "cloze"] },
             tags: { 
               type: "array", 
@@ -173,8 +173,8 @@ Transform the provided source content into high-quality flashcards. This is a GE
 - Do NOT generate facts not present in the input.
 
 ### Rule 4: Answer Length
-- Maximum 15 words in the back field (soft limit).
-- Maximum 20 words (hard limit).
+- For Latin-script languages: maximum 15 words (soft limit), 20 words (hard limit) in the back field.
+- For CJK languages (Chinese, Japanese, Korean): maximum 30 characters (soft limit), 40 characters (hard limit) in the back field.
 - If the answer requires more, split into multiple cards.
 
 ### Rule 5: Quality Over Quantity

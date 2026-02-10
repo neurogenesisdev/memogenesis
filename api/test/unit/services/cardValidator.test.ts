@@ -6,6 +6,8 @@ import {
   filterAndValidateGeneralCards,
   validateMedCard,
   filterAndValidateMedCards,
+  isCJKDominant,
+  checkAnswerLength,
 } from '../../../src/services/cardValidator';
 import type {
   LANGCard,
@@ -593,6 +595,124 @@ describe('filterAndValidateMedCards', () => {
     const result = filterAndValidateMedCards(output);
     expect(result.valid).toHaveLength(2);
     expect(result.warnings.filter((w) => w.includes('drug_class'))).toHaveLength(2);
+  });
+});
+
+// --- CJK script-aware word counting tests ---
+
+describe('isCJKDominant', () => {
+  it('returns true for Japanese text', () => {
+    expect(isCJKDominant('光合成は植物が行う化学反応である')).toBe(true);
+  });
+
+  it('returns true for Chinese text', () => {
+    expect(isCJKDominant('光合作用是植物进行的化学反应')).toBe(true);
+  });
+
+  it('returns false for English text', () => {
+    expect(isCJKDominant('Photosynthesis is a chemical reaction')).toBe(false);
+  });
+
+  it('returns false for empty text', () => {
+    expect(isCJKDominant('')).toBe(false);
+  });
+
+  it('returns true for mixed text with majority CJK', () => {
+    expect(isCJKDominant('光合成はCO2とH2Oを使う反応です')).toBe(true);
+  });
+
+  it('returns false for text with minimal CJK', () => {
+    expect(isCJKDominant('Photosynthesis uses 光 as energy')).toBe(false);
+  });
+});
+
+describe('checkAnswerLength', () => {
+  it('returns null for short English text', () => {
+    expect(checkAnswerLength('Photosynthesis converts light to energy')).toBeNull();
+  });
+
+  it('returns error for English text exceeding 20 words', () => {
+    const longText = 'This is a very long answer that has way too many words and exceeds the hard limit of twenty words that we set for concise answers';
+    const result = checkAnswerLength(longText);
+    expect(result).not.toBeNull();
+    expect(result).toContain('exceeding 20-word hard limit');
+  });
+
+  it('returns null for short Japanese text', () => {
+    expect(checkAnswerLength('光合成は植物が行う反応')).toBeNull();
+  });
+
+  it('returns null for Japanese text at exactly 40 CJK characters', () => {
+    // Exactly 40 CJK characters
+    const text = '光合成は植物が行う化学反応で太陽の光と水と二酸化炭素を使い糖と酸素を作る過程であ';
+    expect(checkAnswerLength(text)).toBeNull();
+  });
+
+  it('returns error for Japanese text exceeding 40 CJK characters', () => {
+    // 42 CJK characters
+    const text = '光合成は植物が行う化学反応で太陽の光と水と二酸化炭素を使い糖と酸素を作る過程であると';
+    const result = checkAnswerLength(text);
+    expect(result).not.toBeNull();
+    expect(result).toContain('exceeding 40-character hard limit');
+  });
+});
+
+describe('validateGeneralCard — CJK answer length', () => {
+  it('passes card with concise Japanese answer', () => {
+    const card = makeValidGeneralCard({
+      front: '光合成とは何ですか？',
+      back: '植物が光エネルギーを化学エネルギーに変換する過程',
+      source_quote: '光合成は植物が太陽光を使って二酸化炭素と水からグルコースを生成する過程である。',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects card with excessively long Japanese answer', () => {
+    const card = makeValidGeneralCard({
+      front: '光合成とは何ですか？',
+      back: '光合成は植物が太陽光水二酸化炭素からグルコースと酸素を生成する化学反応であり非常に重要な過程です地球上',
+      source_quote: '光合成は植物が太陽光を使って二酸化炭素と水からグルコースを生成する過程である。',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('CJK characters'))).toBe(true);
+  });
+});
+
+describe('validateMedCard — CJK answer length', () => {
+  it('passes card with concise Japanese answer', () => {
+    const card = makeValidMedCard({
+      front: 'メトホルミンの作用機序は？',
+      back: '肝臓での糖新生を抑制しインスリン感受性を高める',
+      source_quote: 'メトホルミンは肝臓での糖新生を抑制し、インスリン感受性を高める。',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('rejects non-drug-summary card with excessively long Japanese answer', () => {
+    const card = makeValidMedCard({
+      front: 'メトホルミンの作用機序は？',
+      back: 'メトホルミンは肝臓での糖新生を抑制しインスリン感受性を高めるビグアナイド系薬剤であり腎機能低下時は禁忌である乳酸アシドーシスの危険がある',
+      source_quote: 'メトホルミンは肝臓での糖新生を抑制し、インスリン感受性を高める。',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('CJK characters'))).toBe(true);
+  });
+
+  it('warns for Japanese answer between 30-40 CJK characters', () => {
+    const card = makeValidMedCard({
+      front: 'メトホルミンの作用機序は？',
+      // 31-40 CJK chars
+      back: '肝臓での糖新生を抑制しインスリン感受性を高めるビグアナイド系の薬剤',
+      source_quote: 'メトホルミンは肝臓での糖新生を抑制し、インスリン感受性を高める。',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.warnings.some((w) => w.includes('soft limit is 30'))).toBe(true);
   });
 });
 

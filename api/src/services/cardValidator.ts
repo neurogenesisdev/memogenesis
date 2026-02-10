@@ -37,6 +37,37 @@ export interface ValidationResult {
 }
 
 /**
+ * Checks if text is primarily CJK (Chinese, Japanese, Korean).
+ * Returns true if more than 30% of non-whitespace characters are CJK.
+ */
+export function isCJKDominant(text: string): boolean {
+  const cjkChars = (text.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
+  const nonWhitespaceLength = text.replace(/\s/g, '').length;
+  return nonWhitespaceLength > 0 && cjkChars > nonWhitespaceLength * 0.3;
+}
+
+/**
+ * Checks answer length in a script-aware way.
+ * For CJK-dominant text, uses character count with a 40-character hard limit.
+ * For Latin/other scripts, uses word count with a 20-word hard limit.
+ * Returns null if within limits, or an error string if exceeded.
+ */
+export function checkAnswerLength(text: string): string | null {
+  if (isCJKDominant(text)) {
+    const cjkChars = (text.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
+    if (cjkChars > 40) {
+      return `Answer is ${cjkChars} CJK characters, exceeding 40-character hard limit`;
+    }
+    return null;
+  }
+  const wordCount = text.split(/\s+/).length;
+  if (wordCount > 20) {
+    return `Answer is ${wordCount} words, exceeding 20-word hard limit`;
+  }
+  return null;
+}
+
+/**
  * Validates a single LANG flashcard against quality thresholds and format rules.
  *
  * Checks:
@@ -154,10 +185,10 @@ export function validateGeneralCard(card: GeneralCard): ValidationResult {
     errors.push('Source quote is missing or too short');
   }
 
-  // Answer length check
-  const wordCount = card.back.split(/\s+/).length;
-  if (wordCount > 20) {
-    errors.push(`Answer is ${wordCount} words, exceeding 20-word hard limit`);
+  // Answer length check (script-aware: CJK uses character count, Latin uses word count)
+  const answerLengthError = checkAnswerLength(card.back);
+  if (answerLengthError) {
+    errors.push(answerLengthError);
   }
 
   // Context leakage detection
@@ -235,15 +266,26 @@ export function validateMedCard(card: MedCard): ValidationResult & { warnings: s
     errors.push('Source quote is missing or too short');
   }
 
-  // Answer length check (more lenient for drug summary cards)
-  const wordCount = card.back.split(/\s+/).length;
+  // Answer length check (more lenient for drug summary cards, script-aware for CJK)
   const isDrugSummary = card.med_metadata.card_subtype === 'drug_card' && card.back.includes('•');
 
-  if (!isDrugSummary && wordCount > 20) {
-    errors.push(`Answer is ${wordCount} words, exceeding 20-word hard limit`);
-  }
-  if (!isDrugSummary && wordCount > 15 && wordCount <= 20) {
-    warnings.push(`Answer is ${wordCount} words (soft limit is 15)`);
+  if (!isDrugSummary) {
+    if (isCJKDominant(card.back)) {
+      const cjkChars = (card.back.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
+      if (cjkChars > 40) {
+        errors.push(`Answer is ${cjkChars} CJK characters, exceeding 40-character hard limit`);
+      } else if (cjkChars > 30) {
+        warnings.push(`Answer is ${cjkChars} CJK characters (soft limit is 30)`);
+      }
+    } else {
+      const wordCount = card.back.split(/\s+/).length;
+      if (wordCount > 20) {
+        errors.push(`Answer is ${wordCount} words, exceeding 20-word hard limit`);
+      }
+      if (wordCount > 15 && wordCount <= 20) {
+        warnings.push(`Answer is ${wordCount} words (soft limit is 15)`);
+      }
+    }
   }
 
   // Context leakage detection
