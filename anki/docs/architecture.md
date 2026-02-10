@@ -71,7 +71,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | API client | ✅ Done | `src/api/client.py` — 401→refresh→retry, 429 retry, error mapping, timeout vs connection logging |
 | Auth module | ✅ Done | `src/api/auth.py` — `login()`, `logout()`, `verify_auth()` |
 | API worker | ✅ Done | `src/api/worker.py` — `ApiWorker(QThread)` with signals |
-| Login dialog | ✅ Done | `src/ui/dialogs/login.py` — modal, cancel-while-worker guard |
+| Login dialog | ✅ Done | `src/ui/dialogs/login.py` — modal, worker detach on accept/reject |
 | Token storage | ✅ Done | Plain-text in Anki config (no encryption) |
 | Token refresh | ✅ Done | Transparent 401 → `try_refresh()` → retry; converts `expires_in` → epoch |
 | Menu integration | ✅ Done | `src/hooks.py` — disabled until `profile_did_open` |
@@ -83,7 +83,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Generate dialog | ✅ Done | `src/ui/dialogs/generate.py` — text input, domain/style/difficulty combos, max cards spinner |
+| Generate dialog | ✅ Done | `src/ui/dialogs/generate.py` — text input, domain/style/difficulty combos, max cards spinner, worker detach on accept/reject |
 | Domain selector | ✅ Done | All 10 domains (lang, general, med, stem-m, stem-cs, fin, law, arts, skill, mem) |
 | Card review list | ✅ Done | `src/ui/dialogs/review.py` — edit front/back/tags, select/deselect, deck selector |
 | Generation API | ✅ Done | `src/api/cards.py` — `generate_cards()`, GeneratedCard/UsageInfo/GenerateResult dataclasses |

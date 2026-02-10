@@ -205,13 +205,27 @@ class LoginDialog(QDialog):
 
     def reject(self) -> None:
         """Override reject to disconnect worker signals before closing."""
-        if self._worker is not None:
-            try:
-                self._worker.success.disconnect()
-                self._worker.error.disconnect()
-            except (TypeError, RuntimeError):
-                pass
+        self._detach_worker()
         super().reject()
+
+    def accept(self) -> None:
+        """Override accept to detach worker before closing."""
+        self._detach_worker()
+        super().accept()
+
+    def _detach_worker(self) -> None:
+        """Detach a running worker to prevent crash on destruction."""
+        if self._worker is None:
+            return
+        try:
+            self._worker.success.disconnect()
+            self._worker.error.disconnect()
+        except (TypeError, RuntimeError):
+            pass
+        if self._worker.isRunning():
+            self._worker.finished.connect(self._worker.deleteLater)
+            self._worker.setParent(self.parent())
+        self._worker = None
 
     # ------------------------------------------------------------------
     # UI helpers
