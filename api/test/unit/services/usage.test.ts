@@ -3,6 +3,7 @@ import {
   getUserUsageStatus,
   canGenerateCards,
   recordUsage,
+  UsageServiceError,
 } from '../../../src/services/usage';
 
 // --- Mock Supabase ---
@@ -11,11 +12,15 @@ function createMockSupabase(options?: {
   stripeCustomerId?: string | null;
   usageRecords?: Array<{ card_count: number }>;
   insertError?: { message: string };
+  userQueryError?: { message: string };
+  usageQueryError?: { message: string };
 }) {
   const {
     stripeCustomerId = null,
     usageRecords = [],
     insertError,
+    userQueryError,
+    usageQueryError,
   } = options ?? {};
 
   const mockInsert = vi.fn().mockResolvedValue({
@@ -31,7 +36,7 @@ function createMockSupabase(options?: {
               single: vi.fn(() =>
                 Promise.resolve({
                   data: { stripe_customer_id: stripeCustomerId },
-                  error: null,
+                  error: userQueryError ?? null,
                 }),
               ),
             })),
@@ -48,7 +53,7 @@ function createMockSupabase(options?: {
                     gte: vi.fn(() =>
                       Promise.resolve({
                         data: usageRecords,
-                        error: null,
+                        error: usageQueryError ?? null,
                       }),
                     ),
                   };
@@ -127,6 +132,28 @@ describe('getUserUsageStatus', () => {
     expect(status.currentPeriodStart.getUTCDate()).toBe(1);
     expect(status.currentPeriodStart.getUTCMonth()).toBe(now.getUTCMonth());
     expect(status.currentPeriodStart.getUTCFullYear()).toBe(now.getUTCFullYear());
+  });
+
+  it('throws UsageServiceError when user lookup fails', async () => {
+    const supabase = createMockSupabase({
+      userQueryError: { message: 'users table unavailable' },
+    });
+
+    await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      getUserUsageStatus(TEST_USER_ID, supabase as any),
+    ).rejects.toBeInstanceOf(UsageServiceError);
+  });
+
+  it('throws UsageServiceError when usage lookup fails', async () => {
+    const supabase = createMockSupabase({
+      usageQueryError: { message: 'usage_records table unavailable' },
+    });
+
+    await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      getUserUsageStatus(TEST_USER_ID, supabase as any),
+    ).rejects.toBeInstanceOf(UsageServiceError);
   });
 });
 

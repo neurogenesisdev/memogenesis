@@ -1,7 +1,7 @@
 /**
  * MEM Domain Enhancement Prompt — Memory Techniques Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: mem (Memory Techniques, Method of Loci, Peg System, PAO, Major System)
  *
  * Purpose: Enhance existing memory technique flashcards with encoding strategy
@@ -15,7 +15,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_MEM_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_MEM_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -173,6 +173,17 @@ All tags MUST use the \`mem::\` prefix namespace. This separates memory techniqu
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure mnemonic technique definitions, abstract encoding strategies
+- Good: "memory palace ancient Roman building interior", "mind map colorful diagram brainstorm"
+- Bad: "memory" (too vague), "encoding" (abstract)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -207,7 +218,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -254,6 +266,7 @@ export interface EnhanceMemExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -301,12 +314,13 @@ export const ENHANCE_MEM_FEW_SHOT_EXAMPLES: EnhanceMemExample[] = [
               reason: 'formatting already clean — Major System notation correct (R=4, N=2)',
             },
           ],
+          image_search_query: 'heavy rain storm falling on tin roof',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Major System card with no existing context. Encoding strategy added first (vivid imagery with sensory details), then loci placement suggestion and alternative words. Tags use mem:: namespace with technique, data type, and practice. Formatting skipped because notation is correct.',
+      'Major System card with no existing context. Encoding strategy added first (vivid imagery with sensory details), then loci placement suggestion and alternative words. Tags use mem:: namespace with technique, data type, and practice. Formatting skipped because notation is correct. Image query targets the vivid rain imagery from the mnemonic encoding.',
   },
   {
     name: 'well_formed_pao_card_skip',
@@ -355,12 +369,13 @@ export const ENHANCE_MEM_FEW_SHOT_EXAMPLES: EnhanceMemExample[] = [
               reason: 'PAO notation is consistent and clear — Person/Action/Object format correct',
             },
           ],
+          image_search_query: 'superhero flying through sky red cape flapping',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has vivid encoding imagery, loci placement suggestion, competition tip, and 3 well-structured mem:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has vivid encoding imagery, loci placement suggestion, competition tip, and 3 well-structured mem:: tags. All three enhancements are skipped with specific reasons. Image query captures the vivid PAO scene of Superman flying with cape.',
   },
   {
     name: 'inconsistent_mapping_flag',
@@ -394,12 +409,13 @@ export const ENHANCE_MEM_FEW_SHOT_EXAMPLES: EnhanceMemExample[] = [
           context_notes:
             'Notation issue: Major System mapping \'7=K\' is incomplete — standard mapping is \'7=K,G\' (hard C/K and hard G sounds). Mnemonic: K looks like two 7s back-to-back.',
           skipped_enhancements: [],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Back field has incomplete Major System mapping "7=K" (missing G) — flagged in context_notes with complete standard mapping, NOT rewritten in front/back. Tags upgraded from generic "memory"/"major-system" to proper mem:: namespace. Mnemonic for remembering the mapping added.',
+      'Back field has incomplete Major System mapping "7=K" (missing G) — flagged in context_notes with complete standard mapping, NOT rewritten in front/back. Tags upgraded from generic "memory"/"major-system" to proper mem:: namespace. Mnemonic for remembering the mapping added. Image query is null because this is a pure technique definition (consonant-to-number mapping) with no concrete visual scene.',
   },
 ];
 

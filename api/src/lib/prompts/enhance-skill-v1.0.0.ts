@@ -1,7 +1,7 @@
 /**
  * SKILL Domain Enhancement Prompt — Practical Skills Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: skill (Practical Skills, Hobbies, Cooking, Sports, Crafts)
  *
  * Purpose: Enhance existing practical skills flashcards with safety warnings,
@@ -14,7 +14,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_SKILL_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_SKILL_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -172,6 +172,17 @@ All tags MUST use the \`skill::\` prefix namespace. This separates practical ski
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure procedural checklists, abstract methodology descriptions
+- Good: "chef knife cutting vegetables kitchen", "woodworking dovetail joint handsaw"
+- Bad: "cooking" (too vague), "skill" (generic)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -206,7 +217,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -253,6 +265,7 @@ export interface EnhanceSkillExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -301,12 +314,13 @@ export const ENHANCE_SKILL_FEW_SHOT_EXAMPLES: EnhanceSkillExample[] = [
               reason: 'formatting already clean — no HTML issues or measurement inconsistencies',
             },
           ],
+          image_search_query: 'chef dicing onion knife cutting board kitchen',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Cooking technique card with no existing context. Safety warning added first (highest priority), then practice tip (keep root end), and related techniques. Tags use skill:: namespace with category, type, difficulty, and equipment. Formatting skipped because front/back are clean.',
+      'Cooking technique card with no existing context. Safety warning added first (highest priority), then practice tip (keep root end), and related techniques. Tags use skill:: namespace with category, type, difficulty, and equipment. Formatting skipped because front/back are clean. Image query describes the concrete visual scene of the technique.',
   },
   {
     name: 'well_formed_woodworking_card_skip',
@@ -355,12 +369,13 @@ export const ENHANCE_SKILL_FEW_SHOT_EXAMPLES: EnhanceSkillExample[] = [
               reason: 'formatting already clean — consistent measurements, no HTML issues',
             },
           ],
+          image_search_query: 'table saw blade height adjustment woodworking workshop',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has comprehensive safety warnings, a common mistake note, a practice tip, and 3 well-structured skill:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has comprehensive safety warnings, a common mistake note, a practice tip, and 3 well-structured skill:: tags. All three enhancements are skipped with specific reasons. Image query shows the equipment in use despite other enhancements being skipped.',
   },
   {
     name: 'mixed_measurements_flag',
@@ -394,12 +409,13 @@ export const ENHANCE_SKILL_FEW_SHOT_EXAMPLES: EnhanceSkillExample[] = [
           context_notes:
             'Measurement inconsistency: mixes \'350F\' and \'180C\' — use one system or show both consistently (350\u00B0F / 177\u00B0C). Tip: use oven thermometer, most ovens are off by 25\u00B0F.',
           skipped_enhancements: [],
+          image_search_query: 'bread loaf baking oven kitchen golden crust',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Back field mixes Fahrenheit and Celsius without degree symbols or consistent formatting — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "baking"/"bread" to proper skill:: namespace. Practice tip about oven thermometer added.',
+      'Back field mixes Fahrenheit and Celsius without degree symbols or consistent formatting — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "baking"/"bread" to proper skill:: namespace. Practice tip about oven thermometer added. Image query depicts the visual result of the technique.',
   },
 ];
 

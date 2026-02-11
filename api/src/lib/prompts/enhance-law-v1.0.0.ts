@@ -15,7 +15,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_LAW_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_LAW_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -174,6 +174,17 @@ All tags MUST use the \`law::\` prefix namespace. This separates legal tags from
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure legal citations, abstract procedural rules
+- Good: "courtroom judge gavel legal proceeding", "contract signing business agreement"
+- Bad: "law" (too vague), "§ 1983" (citation, not visual)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -208,7 +219,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -255,6 +267,7 @@ export interface EnhanceLawExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -303,6 +316,7 @@ export const ENHANCE_LAW_FEW_SHOT_EXAMPLES: EnhanceLawExample[] = [
               reason: 'formatting already clean — no HTML issues or citation problems',
             },
           ],
+          image_search_query: 'contract signing business agreement handshake',
         },
       ],
       failed_cards: [],
@@ -358,12 +372,13 @@ export const ENHANCE_LAW_FEW_SHOT_EXAMPLES: EnhanceLawExample[] = [
               reason: 'elements properly enumerated, no citation format issues, HTML clean',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has jurisdiction, causation detail, a key case, MBE relevance, and 4 well-structured law:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has jurisdiction, causation detail, a key case, MBE relevance, and 4 well-structured law:: tags. All three enhancements are skipped with specific reasons. image_search_query is null because the card is about abstract elements of negligence with no concrete visual scene.',
   },
   {
     name: 'improper_citation_flag',
@@ -398,12 +413,13 @@ export const ENHANCE_LAW_FEW_SHOT_EXAMPLES: EnhanceLawExample[] = [
           context_notes:
             'Citation format: \'Mapp v Ohio\' should use Bluebook: Mapp v. Ohio, 367 U.S. 643 (1961). Extends exclusionary rule to states via 14th Amendment.',
           skipped_enhancements: [],
+          image_search_query: 'courtroom judge gavel legal proceeding',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Back field contains improper citation "Mapp v Ohio" (missing period after v, no reporter) — flagged in context_notes with Bluebook format, NOT rewritten in front/back. Tags upgraded from generic "criminal-law"/"constitutional" to proper law:: namespace. Constitutional context added.',
+      'Back field contains improper citation "Mapp v Ohio" (missing period after v, no reporter) — flagged in context_notes with Bluebook format, NOT rewritten in front/back. Tags upgraded from generic "criminal-law"/"constitutional" to proper law:: namespace. Constitutional context added. image_search_query targets a courtroom scene relevant to the exclusionary rule.',
   },
 ];
 

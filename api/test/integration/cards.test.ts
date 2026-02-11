@@ -361,6 +361,118 @@ describe('POST /cards/generate', () => {
 
       expect(res.status).toBe(200);
     });
+
+    it('returns 503 when usage lookup fails while free tier is enabled', async () => {
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'users') {
+          return {
+            select: () => ({
+              eq: () => ({
+                single: () =>
+                  Promise.resolve({
+                    data: null,
+                    error: { message: 'database unavailable' },
+                  }),
+              }),
+            }),
+          };
+        }
+        if (table === 'usage_records') {
+          return {
+            select: () => ({
+              eq: (_col: string, _val: string) => ({
+                eq: (_col2: string, _val2: string) => ({
+                  gte: () => Promise.resolve({ data: [], error: null }),
+                }),
+              }),
+            }),
+            insert: () => Promise.resolve({ error: null }),
+          };
+        }
+        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      });
+
+      const app = await createTestApp();
+      const res = await postGenerate(
+        app,
+        {
+          content: 'Test content',
+          content_type: 'text',
+          domain: 'lang',
+          product_source: 'api',
+        },
+        { FREE_TIER_ENABLED: 'true' },
+      );
+
+      expect(res.status).toBe(503);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.code).toBe('INTERNAL_ERROR');
+      expect(json.error).toContain('Usage service temporarily unavailable');
+    });
+
+    it('returns cards with free_remaining null when post-generation usage read fails', async () => {
+      const claudeContent = makeClaudeOutput([makeValidCardOutput()]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      // First call (pre-generation check): succeed
+      // Second call (post-generation read): fail
+      let usersCallCount = 0;
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'users') {
+          usersCallCount++;
+          if (usersCallCount <= 1) {
+            // Pre-generation: succeed
+            return {
+              select: () => ({
+                eq: () => ({
+                  single: () =>
+                    Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+                }),
+              }),
+            };
+          }
+          // Post-generation: fail
+          return {
+            select: () => ({
+              eq: () => ({
+                single: () =>
+                  Promise.resolve({ data: null, error: { message: 'transient DB failure' } }),
+              }),
+            }),
+          };
+        }
+        if (table === 'usage_records') {
+          return {
+            select: () => ({
+              eq: (_col: string, _val: string) => ({
+                eq: (_col2: string, _val2: string) => ({
+                  gte: () => Promise.resolve({ data: [], error: null }),
+                }),
+              }),
+            }),
+            insert: () => Promise.resolve({ error: null }),
+          };
+        }
+        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      });
+
+      const app = await createTestApp();
+      const res = await postGenerate(
+        app,
+        {
+          content: 'Test content',
+          content_type: 'text',
+          domain: 'lang',
+          product_source: 'api',
+        },
+        { FREE_TIER_ENABLED: 'true' },
+      );
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.free_remaining).toBeNull();
+    });
   });
 
   describe('Claude API error handling', () => {

@@ -1,7 +1,7 @@
 /**
  * ARTS Domain Enhancement Prompt — Arts & Humanities Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: arts (Visual Arts, Music, Literature, Film, Art History)
  *
  * Purpose: Enhance existing arts flashcards with period/movement context,
@@ -14,7 +14,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_ARTS_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_ARTS_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -173,6 +173,17 @@ All tags MUST use the \`arts::\` prefix namespace. This separates arts tags from
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure music theory notation, abstract aesthetic concepts
+- Good: "Starry Night Van Gogh painting", "Baroque cathedral interior architecture"
+- Bad: "art" (too vague), "sonata form" (abstract music structure)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -207,7 +218,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -254,6 +266,7 @@ export interface EnhanceArtsExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -302,12 +315,13 @@ export const ENHANCE_ARTS_FEW_SHOT_EXAMPLES: EnhanceArtsExample[] = [
               reason: 'formatting already clean — no HTML issues or title formatting problems',
             },
           ],
+          image_search_query: 'Starry Night Van Gogh painting swirling sky',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Painting card with no existing context. Period/movement added first (Post-Impressionism), then medium, biographical context (asylum), and museum location. Tags use arts:: namespace with subdomain, movement, artist, and medium. Formatting skipped because front/back are clean.',
+      'Painting card with no existing context. Period/movement added first (Post-Impressionism), then medium, biographical context (asylum), and museum location. Tags use arts:: namespace with subdomain, movement, artist, and medium. Formatting skipped because front/back are clean. Image query describes the specific artwork for visual reference.',
   },
   {
     name: 'well_formed_music_card_skip',
@@ -356,12 +370,13 @@ export const ENHANCE_ARTS_FEW_SHOT_EXAMPLES: EnhanceArtsExample[] = [
               reason: 'formatting already clean — title formatting and dates consistent',
             },
           ],
+          image_search_query: 'Vivaldi Four Seasons violin concert performance',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has period context (Baroque), artist biographical note, work detail, and 3 well-structured arts:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has period context (Baroque), artist biographical note, work detail, and 3 well-structured arts:: tags. All three enhancements are skipped with specific reasons. Image query targets a violin performance scene since this is a well-known concerto.',
   },
   {
     name: 'non_italicized_title_flag',
@@ -396,12 +411,13 @@ export const ENHANCE_ARTS_FEW_SHOT_EXAMPLES: EnhanceArtsExample[] = [
           context_notes:
             'Title format: \'The Persistence of Memory\' should be italicized. Surrealism (1931). Oil on canvas, 24.1 x 33 cm. Collection: MoMA, New York.',
           skipped_enhancements: [],
+          image_search_query: 'Persistence of Memory Dali melting clocks painting',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Back field contains non-italicized artwork title "The Persistence of Memory" — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "art"/"surrealism" to proper arts:: namespace. Period, medium, and museum location added.',
+      'Back field contains non-italicized artwork title "The Persistence of Memory" — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "art"/"surrealism" to proper arts:: namespace. Period, medium, and museum location added. Image query describes the iconic visual elements of the painting.',
   },
 ];
 

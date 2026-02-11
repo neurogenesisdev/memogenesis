@@ -1,7 +1,7 @@
 /**
  * STEM-CS Domain Enhancement Prompt — Computer Science Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: stem-cs (Programming, Algorithms, Data Structures, System Design)
  *
  * Purpose: Enhance existing CS flashcards with time/space complexity,
@@ -14,7 +14,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_STEM_CS_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_STEM_CS_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -171,6 +171,17 @@ All tags MUST use the \`stem-cs::\` prefix namespace. This separates CS tags fro
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure syntax definitions, abstract complexity notation
+- Good: "binary search algorithm sorted array diagram", "network packets data transfer cables"
+- Bad: "O(n log n)" (notation, not visual), "computer science" (too vague)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -205,7 +216,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -252,6 +264,7 @@ export interface EnhanceStemCSExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -299,6 +312,7 @@ export const ENHANCE_STEM_CS_FEW_SHOT_EXAMPLES: EnhanceStemCSExample[] = [
               reason: 'formatting already clean — no code syntax issues',
             },
           ],
+          image_search_query: 'binary search algorithm sorted array diagram',
         },
       ],
       failed_cards: [],
@@ -353,6 +367,7 @@ export const ENHANCE_STEM_CS_FEW_SHOT_EXAMPLES: EnhanceStemCSExample[] = [
               reason: 'formatting already clean — no code syntax issues',
             },
           ],
+          image_search_query: 'hash table data structure buckets chaining diagram',
         },
       ],
       failed_cards: [],
@@ -391,12 +406,13 @@ export const ENHANCE_STEM_CS_FEW_SHOT_EXAMPLES: EnhanceStemCSExample[] = [
           context_notes:
             'Syntax issue: missing semicolons in JavaScript code. O(n) time/space. Gotcha: fails with Unicode surrogate pairs (emoji). ES6 alt: [...str].reverse().join("")',
           skipped_enhancements: [],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Code has missing semicolons — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "javascript"/"strings" to proper stem-cs:: namespace. Complexity and Unicode gotcha added as context.',
+      'Code has missing semicolons — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "javascript"/"strings" to proper stem-cs:: namespace. Complexity and Unicode gotcha added as context. image_search_query is null because this is a pure syntax/string manipulation card with no meaningful visual.',
   },
 ];
 

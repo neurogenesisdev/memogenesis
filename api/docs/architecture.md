@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-10*
+*Last updated: 2026-02-11*
 
 ---
 
@@ -123,7 +123,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Domain-specific enhance prompts | ✅ Created | All 10 domains: LANG, MED, GENERAL, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
 | `/cards/enhance` endpoint | ✅ Created | Domain-specific routing via `getEnhanceDomainConfig()`, TTS/images integrated |
-| Unit tests | ✅ Created | 25 tests for enhancement processor |
+| `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts; used by image search before fallback extraction |
+| Unit tests | ✅ Created | 27 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
 
 ### Phase 4: Asset Generation (Complete)
@@ -138,7 +139,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
 | Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
-| Unit tests | ✅ Created | 238 total tests (66 validator, 25 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
+| Unit tests | ✅ Created | 240 total tests (66 validator, 27 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
 
 ### Phase 5: Postponed
 

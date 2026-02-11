@@ -3,6 +3,16 @@ import type { ProductSource, ActionType } from '../types';
 
 const FREE_TIER_CARDS_PER_MONTH = 50;
 
+export class UsageServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'USAGE_READ_FAILED',
+  ) {
+    super(message);
+    this.name = 'UsageServiceError';
+  }
+}
+
 export interface UsageStatus {
   freeCardsUsed: number;
   freeCardsRemaining: number;
@@ -35,21 +45,27 @@ export async function getUserUsageStatus(
   const periodStart = getCurrentPeriodStart();
 
   // Check if user has a Stripe customer ID (paid user)
-  const { data: userData } = await supabase
+  const { data: userData, error: userError } = await supabase
     .from('users')
     .select('stripe_customer_id')
     .eq('id', userId)
     .single();
+  if (userError) {
+    throw new UsageServiceError('Failed to read user usage status', 'USAGE_READ_FAILED');
+  }
 
   const isPaidUser = !!(userData?.stripe_customer_id);
 
   // Sum card_count for 'generate' actions in current period
-  const { data: usageData } = await supabase
+  const { data: usageData, error: usageError } = await supabase
     .from('usage_records')
     .select('card_count')
     .eq('user_id', userId)
     .eq('action_type', 'generate')
     .gte('created_at', periodStart.toISOString());
+  if (usageError) {
+    throw new UsageServiceError('Failed to read usage records', 'USAGE_READ_FAILED');
+  }
 
   const freeCardsUsed = usageData
     ? usageData.reduce((sum: number, r: { card_count: number }) => sum + r.card_count, 0)

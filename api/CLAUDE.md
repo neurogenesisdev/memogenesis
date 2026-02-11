@@ -3,7 +3,7 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 
 ## Current Status
 - **Phase**: 4 complete — TTS, images, multi-domain generation + enhancement (all 10 domains)
-- **Last Session**: Session 12 (2026-02-05) — Domain-specific enhancement prompts for all 10 domains
+- **Last Session**: Session 16 (2026-02-11) — image_search_query in enhance prompts, UsageServiceError
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 <!-- Update at start of each session -->
 

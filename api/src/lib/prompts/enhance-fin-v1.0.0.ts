@@ -1,7 +1,7 @@
 /**
  * FIN Domain Enhancement Prompt — Finance Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: fin (Finance, Accounting, CFA/CPA, Corporate Finance)
  *
  * Purpose: Enhance existing finance flashcards with GAAP vs IFRS differences,
@@ -15,7 +15,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_FIN_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_FIN_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -172,6 +172,17 @@ All tags MUST use the \`fin::\` prefix namespace. This separates finance tags fr
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure accounting formulas, abstract financial ratios
+- Good: "stock market trading floor monitors", "balance sheet financial document desk"
+- Bad: "GAAP" (acronym, not visual), "finance" (too vague)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -206,7 +217,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -253,6 +265,7 @@ export interface EnhanceFinExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -300,12 +313,13 @@ export const ENHANCE_FIN_FEW_SHOT_EXAMPLES: EnhanceFinExample[] = [
               reason: 'formatting already clean — consistent notation, no HTML issues',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Ratio card with no existing context. Interpretation added (>1 meaning), GAAP/IFRS note, related ratio, and CFA relevance. Tags use fin:: namespace with subdomain, type, and certification. Formatting skipped because front/back are clean.',
+      'Ratio card with no existing context. Interpretation added (>1 meaning), GAAP/IFRS note, related ratio, and CFA relevance. Tags use fin:: namespace with subdomain, type, and certification. Formatting skipped because front/back are clean. image_search_query is null because a pure ratio formula has no concrete visual scene.',
   },
   {
     name: 'well_formed_cfa_card_skip',
@@ -355,12 +369,13 @@ export const ENHANCE_FIN_FEW_SHOT_EXAMPLES: EnhanceFinExample[] = [
               reason: 'notation is consistent — Greek symbols and mathematical notation used correctly',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has comprehensive variable definitions, CFA exam relevance, related concept (WACC), and 4 well-structured fin:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has comprehensive variable definitions, CFA exam relevance, related concept (WACC), and 4 well-structured fin:: tags. All three enhancements are skipped with specific reasons. image_search_query is null because CAPM is a pure formula with no concrete visual.',
   },
   {
     name: 'inconsistent_notation_flag',
@@ -394,12 +409,13 @@ export const ENHANCE_FIN_FEW_SHOT_EXAMPLES: EnhanceFinExample[] = [
           context_notes:
             'Notation issue: mixing \'$\' and \'USD\', inconsistent thousands separators (\'1,000,000\' vs \'500000\'). D/E = Total Debt / Total Equity. >1 = more debt than equity.',
           skipped_enhancements: [],
+          image_search_query: 'balance sheet financial document desk',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Front field mixes "$" and "USD" currency notation and inconsistent thousands separators — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "accounting"/"ratios" to proper fin:: namespace. Ratio interpretation added.',
+      'Front field mixes "$" and "USD" currency notation and inconsistent thousands separators — flagged in context_notes, NOT rewritten in front/back. Tags upgraded from generic "accounting"/"ratios" to proper fin:: namespace. Ratio interpretation added. image_search_query targets a concrete balance sheet scene since the card involves dollar amounts and liabilities.',
   },
 ];
 

@@ -13,7 +13,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // JSON Schema for structured output (passed to Claude API)
@@ -38,6 +38,7 @@ export const ENHANCE_OUTPUT_JSON_SCHEMA = {
             'suggested_tags',
             'context_notes',
             'skipped_enhancements',
+            'image_search_query',
           ],
           additionalProperties: false,
           properties: {
@@ -63,6 +64,11 @@ export const ENHANCE_OUTPUT_JSON_SCHEMA = {
                   reason: { type: 'string' },
                 },
               },
+            },
+            image_search_query: {
+              type: ['string', 'null'],
+              description:
+                '3-8 word English search query for stock photo search, or null if no meaningful image exists',
             },
           },
         },
@@ -224,6 +230,18 @@ Your task: Enhance existing flashcards by adding context, improving tags, and fi
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure formulas, abstract concepts, or meta-learning content
+- Always generate for every card — costs minimal tokens, enables later image search
+- Good: "mother holding child in arms", "courtroom judge legal document"
+- Bad: "hold carry" (too literal), "mitochondria" (single word, too vague), "abstract concept" (generic)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -258,7 +276,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -305,6 +324,7 @@ export interface EnhanceExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -348,6 +368,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
               reason: 'formatting already clean',
             },
           ],
+          image_search_query: 'mitochondria cell organelle microscope',
         },
       ],
       failed_cards: [],
@@ -396,6 +417,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
               reason: 'formatting already clean',
             },
           ],
+          image_search_query: 'glass of water H2O molecule',
         },
       ],
       failed_cards: [],
@@ -450,6 +472,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
               reason: 'formatting already clean',
             },
           ],
+          image_search_query: 'World War 2 victory celebration soldiers',
         },
         {
           id: 'batch-b',
@@ -459,6 +482,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
           context_notes:
             'Mnemonic: "Pair-is" — France is PAIRED with Paris. Also called "City of Light" (Ville Lumière).',
           skipped_enhancements: [],
+          image_search_query: 'Paris France Eiffel Tower cityscape',
         },
         {
           id: 'batch-c',
@@ -480,6 +504,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
               reason: 'formatting already clean',
             },
           ],
+          image_search_query: 'plant leaf sunlight photosynthesis green',
         },
       ],
       failed_cards: [],
@@ -530,6 +555,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
               reason: 'formatting already clean',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [
@@ -569,6 +595,7 @@ export const ENHANCE_FEW_SHOT_EXAMPLES: EnhanceExample[] = [
           suggested_tags: ['science::physics', 'constant', 'relativity'],
           context_notes: '',
           skipped_enhancements: [],
+          image_search_query: 'light beam prism rainbow spectrum',
         },
       ],
       failed_cards: [],

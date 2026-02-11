@@ -100,11 +100,11 @@ export function mergeEnhancements(
     tags: uniqueTags,
     notes,
     skipped_enhancements: claudeOutput.skipped_enhancements,
-    // Phase 4 placeholder: TTS and images not yet implemented
     tts_front_url: null,
     tts_back_url: null,
     image_url: null,
     image_attribution: null,
+    image_search_query: claudeOutput.image_search_query,
   };
 }
 

@@ -1,7 +1,7 @@
 /**
  * MED Domain Enhancement Prompt — Medical Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: med (Medical Education)
  *
  * Purpose: Enhance existing medical flashcards with clinical pearls,
@@ -14,7 +14,7 @@
  * - Wozniak's 20 Rules of Formulating Knowledge
  */
 
-export const ENHANCE_MED_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_MED_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -182,6 +182,17 @@ All tags MUST use the \`med::\` prefix namespace. This separates medical tags fr
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure drug interaction lists, abstract pharmacokinetic concepts
+- Good: "metformin diabetes medication pill bottle", "heart anatomy cross section diagram"
+- Bad: "pharmacology" (too vague), "drug" (generic)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -216,7 +227,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -264,6 +276,7 @@ export interface EnhanceMedExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -312,12 +325,13 @@ export const ENHANCE_MED_FEW_SHOT_EXAMPLES: EnhanceMedExample[] = [
               reason: 'formatting already clean — generic drug name used, no abbreviation issues',
             },
           ],
+          image_search_query: 'metformin diabetes medication pill bottle',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Pharmacology card with no existing context. Clinical pearl about lactic acidosis risk added first (highest priority safety info), plus drug interaction with contrast and mechanism detail. Tags use med:: namespace with sub-domain, organ system, card type, and yield marker. Formatting skipped because generic name is used and no abbreviation issues.',
+      'Pharmacology card with no existing context. Clinical pearl about lactic acidosis risk added first (highest priority safety info), plus drug interaction with contrast and mechanism detail. Tags use med:: namespace with sub-domain, organ system, card type, and yield marker. Formatting skipped because generic name is used and no abbreviation issues. Image query targets a concrete visual of the drug.',
   },
   {
     name: 'well_formed_card_skip',
@@ -367,12 +381,13 @@ export const ENHANCE_MED_FEW_SHOT_EXAMPLES: EnhanceMedExample[] = [
               reason: 'generic drug name used, no unexpanded abbreviations, consistent terminology',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has comprehensive clinical context (red flag, drug interaction, safety warning), 4 well-structured med:: tags covering all dimensions, and uses proper generic naming. All three enhancements are skipped with specific reasons referencing what already exists.',
+      'This card already has comprehensive clinical context (red flag, drug interaction, safety warning), 4 well-structured med:: tags covering all dimensions, and uses proper generic naming. All three enhancements are skipped with specific reasons referencing what already exists. Image query is null because the card focuses on an abstract adverse effect concept (lactic acidosis risk) with no concrete visual scene.',
   },
   {
     name: 'abbreviation_formatting_fix',
@@ -406,12 +421,13 @@ export const ENHANCE_MED_FEW_SHOT_EXAMPLES: EnhanceMedExample[] = [
           context_notes:
             'Brand name detected: Lipitor = atorvastatin (generic preferred). Statins: ↓ LDL, hepatotoxicity risk → monitor LFTs.',
           skipped_enhancements: [],
+          image_search_query: 'statin cholesterol medication tablets closeup',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Front field uses brand name "Lipitor" — flagged in context_notes with generic equivalent, NOT rewritten in front/back (same pattern as LANG inline reading fix: note the issue, don\'t rewrite the card). Tags upgraded from generic "cardiology"/"drugs" to proper med:: namespace. Clinical context added with statin class info and monitoring note.',
+      'Front field uses brand name "Lipitor" — flagged in context_notes with generic equivalent, NOT rewritten in front/back (same pattern as LANG inline reading fix: note the issue, don\'t rewrite the card). Tags upgraded from generic "cardiology"/"drugs" to proper med:: namespace. Clinical context added with statin class info and monitoring note. Image query describes a concrete visual of statin medication.',
   },
 ];
 

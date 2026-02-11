@@ -20,6 +20,7 @@ function makeValidEnhancedCardOutput(overrides: Partial<EnhancedCardOutput> = {}
     suggested_tags: ['geography', 'capital-city'],
     context_notes: 'Known as the City of Light.',
     skipped_enhancements: [],
+    image_search_query: 'Paris France Eiffel Tower',
     ...overrides,
   };
 }
@@ -228,6 +229,28 @@ describe('mergeEnhancements', () => {
 
     expect(result.front).toBe('<b>Reformatted Question</b>');
     expect(result.back).toBe('Paris (formatted)');
+  });
+
+  it('passes through image_search_query string from Claude output', () => {
+    const claudeOutput = makeValidEnhancedCardOutput({
+      image_search_query: 'Paris France Eiffel Tower cityscape',
+    });
+    const originalCard = makeInputCard();
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    expect(result.image_search_query).toBe('Paris France Eiffel Tower cityscape');
+  });
+
+  it('passes through null image_search_query from Claude output', () => {
+    const claudeOutput = makeValidEnhancedCardOutput({
+      image_search_query: null,
+    });
+    const originalCard = makeInputCard();
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    expect(result.image_search_query).toBeNull();
   });
 
   it('preserves skipped_enhancements from Claude output', () => {

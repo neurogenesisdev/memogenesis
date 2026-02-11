@@ -72,6 +72,7 @@ export const EnhancedCardOutputSchema = z.object({
   suggested_tags: z.array(z.string()),
   context_notes: z.string(),
   skipped_enhancements: z.array(SkippedEnhancementSchema),
+  image_search_query: z.string().nullable(),
 });
 
 export type EnhancedCardOutput = z.infer<typeof EnhancedCardOutputSchema>;
@@ -105,6 +106,7 @@ export const EnhancedCardResponseSchema = z.object({
   tts_back_url: z.string().nullable(),
   image_url: z.string().nullable(),
   image_attribution: z.string().nullable(),
+  image_search_query: z.string().nullable(),
 });
 
 export type EnhancedCardResponse = z.infer<typeof EnhancedCardResponseSchema>;

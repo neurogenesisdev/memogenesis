@@ -15,7 +15,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_LANG_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_LANG_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -171,6 +171,17 @@ All tags MUST use the \`lang::\` prefix namespace. This separates language-learn
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language (Japanese cards get English queries)
+- Describe a CONCRETE VISUAL SCENE, not a literal translation of the word
+- Return null for pure kana drills, abstract grammar concepts, or particles
+- Good: "person eating food chopsticks restaurant" for 食べる, "rain falling on umbrella city" for 雨
+- Bad: "eat" (too literal), "食べる" (not English), "verb" (generic)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -205,7 +216,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -252,6 +264,7 @@ export interface EnhanceLangExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -300,6 +313,7 @@ export const ENHANCE_LANG_FEW_SHOT_EXAMPLES: EnhanceLangExample[] = [
               reason: 'formatting already clean — no HTML issues or inline readings',
             },
           ],
+          image_search_query: 'person eating food chopsticks restaurant',
         },
       ],
       failed_cards: [],
@@ -355,6 +369,7 @@ export const ENHANCE_LANG_FEW_SHOT_EXAMPLES: EnhanceLangExample[] = [
               reason: 'formatting already clean — no HTML issues or inline readings',
             },
           ],
+          image_search_query: 'rain falling on umbrella city street',
         },
       ],
       failed_cards: [],
@@ -395,6 +410,7 @@ export const ENHANCE_LANG_FEW_SHOT_EXAMPLES: EnhanceLangExample[] = [
           context_notes:
             '飲む[1] (atamadaka). Inline reading detected in front — reading belongs in Anki note field. 例: 水を飲みましょう。(Let\'s drink water.) Pairs: 水を飲む, 薬を飲む',
           skipped_enhancements: [],
+          image_search_query: 'person drinking glass of water',
         },
       ],
       failed_cards: [],

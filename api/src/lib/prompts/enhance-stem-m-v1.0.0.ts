@@ -1,7 +1,7 @@
 /**
  * STEM-M Domain Enhancement Prompt — Math/Physics Flashcard Improvement
  *
- * Version: 1.0.0
+ * Version: 1.1.0
  * Domain: stem-m (Mathematics, Physics, Calculus, Linear Algebra, Statistics)
  *
  * Purpose: Enhance existing STEM math/physics flashcards with variable definitions,
@@ -14,7 +14,7 @@
  * - Anki tagging best practices
  */
 
-export const ENHANCE_STEM_M_PROMPT_VERSION = '1.0.0';
+export const ENHANCE_STEM_M_PROMPT_VERSION = '1.1.0';
 
 // ---------------------------------------------------------------------------
 // System prompt
@@ -170,6 +170,17 @@ All tags MUST use the \`stem-m::\` prefix namespace. This separates math/physics
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+## ENHANCEMENT TYPE: image_search_query
+
+- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Must be English regardless of card language
+- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- Return null for pure mathematical formulas, abstract proofs, or notation definitions
+- Good: "pendulum swinging physics experiment", "calculus graph derivative tangent line"
+- Bad: "F=ma" (formula, not visual), "mathematics" (too vague)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ## FAILED CARDS
 
 A card should be placed in failed_cards (not enhanced_cards) when:
@@ -204,7 +215,8 @@ Return a JSON object with this exact structure:
           "type": "add_context" | "add_tags" | "fix_formatting",
           "reason": "string — brief explanation why skipped"
         }
-      ]
+      ],
+      "image_search_query": "string — 3-8 word English stock photo query, or null if no image fits"
     }
   ],
   "failed_cards": [
@@ -251,6 +263,7 @@ export interface EnhanceStemMExample {
         type: 'add_context' | 'add_tags' | 'fix_formatting';
         reason: string;
       }>;
+      image_search_query: string | null;
     }>;
     failed_cards: Array<{
       id: string;
@@ -298,12 +311,13 @@ export const ENHANCE_STEM_M_FEW_SHOT_EXAMPLES: EnhanceStemMExample[] = [
               reason: 'formatting already clean — no LaTeX issues or notation inconsistencies',
             },
           ],
+          image_search_query: 'right triangle geometry diagram hypotenuse',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Formula card with no existing context. Variable definitions added first (highest priority), then domain restriction and related formulas. Tags use stem-m:: namespace with subdomain, theorem name, and type. Formatting skipped because front/back are clean.',
+      'Formula card with no existing context. Variable definitions added first (highest priority), then domain restriction and related formulas. Tags use stem-m:: namespace with subdomain, theorem name, and type. Formatting skipped because front/back are clean. Image query describes a concrete geometric visual.',
   },
   {
     name: 'well_formed_theorem_skip',
@@ -352,12 +366,13 @@ export const ENHANCE_STEM_M_FEW_SHOT_EXAMPLES: EnhanceStemMExample[] = [
               reason: 'LaTeX notation is correct and consistent throughout',
             },
           ],
+          image_search_query: null,
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'This card already has variable definitions, domain restrictions, a common mistake note, and 3 well-structured stem-m:: tags. All three enhancements are skipped with specific reasons.',
+      'This card already has variable definitions, domain restrictions, a common mistake note, and 3 well-structured stem-m:: tags. All three enhancements are skipped with specific reasons. Image query is null because the card is a pure formula/theorem definition with no concrete visual.',
   },
   {
     name: 'malformed_latex_flag',
@@ -390,12 +405,13 @@ export const ENHANCE_STEM_M_FEW_SHOT_EXAMPLES: EnhanceStemMExample[] = [
           context_notes:
             'LaTeX syntax issue: unclosed \\frac in front — should be \\frac{x^2}{3x+1}. where u=x^2, v=3x+1, u\'=2x, v\'=3.',
           skipped_enhancements: [],
+          image_search_query: 'calculus graph derivative tangent line curve',
         },
       ],
       failed_cards: [],
     },
     explanation:
-      'Front field contains malformed LaTeX (missing closing brace) — flagged in context_notes with correction, NOT rewritten in front/back. Tags upgraded from generic "calculus"/"derivatives" to proper stem-m:: namespace. Variable definitions added for the quotient rule application.',
+      'Front field contains malformed LaTeX (missing closing brace) — flagged in context_notes with correction, NOT rewritten in front/back. Tags upgraded from generic "calculus"/"derivatives" to proper stem-m:: namespace. Variable definitions added for the quotient rule application. Image query describes a concrete visual of a derivative graph with tangent line.',
   },
 ];
 

@@ -828,6 +828,7 @@ cardsRoutes.post('/enhance', async (c) => {
       tts_back_url: null,
       image_url: null,
       image_attribution: null,
+      image_search_query: null,
     }));
   }
 
@@ -906,7 +907,9 @@ cardsRoutes.post('/enhance', async (c) => {
     // Execute all image searches in parallel
     const imageResults = await Promise.allSettled(
       enhancedCards.map(async (card) => {
-        const searchQuery = await extractSearchQuery(card.front, requestId, c.env);
+        const searchQuery = card.image_search_query
+          ? card.image_search_query.slice(0, 100)
+          : await extractSearchQuery(card.front, requestId, c.env);
         const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
         return { card, imageResult };
       }),

@@ -103,6 +103,7 @@ function makeValidEnhancedCardOutput(id: string, overrides: Record<string, unkno
     skipped_enhancements: [
       { type: 'fix_formatting', reason: 'formatting already clean' },
     ],
+    image_search_query: 'Paris France Eiffel Tower cityscape',
     ...overrides,
   };
 }
@@ -170,6 +171,7 @@ interface EnhanceResponseBody {
     tts_back_url: string | null;
     image_url: string | null;
     image_attribution: string | null;
+    image_search_query: string | null;
   }>;
   failed_cards?: Array<{ id: string; error: string }>;
   usage?: {
@@ -220,6 +222,7 @@ describe('POST /cards/enhance', () => {
       expect(card0?.tags).toContain('test');
       expect(card0?.tags).toContain('geography');
       expect(card0?.notes).toBe('Known as the City of Light.');
+      expect(card0?.image_search_query).toBe('Paris France Eiffel Tower cityscape');
       expect(card0?.tts_front_url).toBeNull();
       expect(json.failed_cards).toHaveLength(0);
       expect(json.usage?.cards_enhanced).toBe(1);
@@ -490,6 +493,8 @@ describe('POST /cards/enhance', () => {
       // Phase 4: Image URL is populated
       expect(enhancedCard?.image_url).toBe('https://images.unsplash.com/photo-1');
       expect(enhancedCard?.image_attribution).toBe('Photo by Test Photographer on Unsplash');
+      // No Claude enhancement — image_search_query should be null (fallback to extraction)
+      expect(enhancedCard?.image_search_query).toBeNull();
       expect(json.usage?.cards_enhanced).toBe(1);
     });
   });
