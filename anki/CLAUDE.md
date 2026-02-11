@@ -2,13 +2,13 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: 4 — Complete (Browser Integration & Enhancement)
-- **Last Session**: 2026-02-11 — Phase 4 implemented (54 tests, all passing)
+- **Phase**: 5 — Complete (TTS & Image Handling)
+- **Last Session**: 2026-02-11 — Phase 5 implemented (79 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
 <!-- Update at start of each session -->
 
 ## Next Session Tasks
-1. **Phase 5: TTS & Image Handling** — Download TTS/images from enhance response, add to Anki media, update fields
+1. **Phase 6: Settings & Polish** — Settings dialog, usage display, auto-enhance on review, packaging
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens

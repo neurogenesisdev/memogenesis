@@ -210,7 +210,7 @@ def _on_enhance_from_browser(browser: Any) -> None:
         from .enhance.processor import apply_enhancements
 
         enhanced, unchanged = apply_enhancements(
-            mw, dialog.result, selected
+            mw, dialog.result, selected, _client
         )
 
         if enhanced == 0 and unchanged > 0:

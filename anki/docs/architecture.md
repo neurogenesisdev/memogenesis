@@ -117,16 +117,19 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Undo support | ✅ Done | `mw.checkpoint("Enhance Cards")` before modifications |
 | Tests | ✅ Done | 26 tests: 13 API, 4 dataclass, 9 field helpers in `tests/test_enhance.py` |
 
-### Phase 5: TTS & Image Handling (Pending)
+### Phase 5: TTS & Image Handling (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| TTS download | ⏳ Pending | Download from `/assets/tts/:cacheKey` |
-| TTS integration | ⏳ Pending | Add `[sound:filename]` to fields |
-| Image download | ⏳ Pending | Download from Unsplash URLs |
-| Image integration | ⏳ Pending | Add `<img>` HTML to fields |
-| Media conflict handling | ⏳ Pending | Skip if file exists |
-| Progress indicator | ⏳ Pending | Media download progress |
+| Media module | ✅ Done | `src/enhance/media.py` — `download_tts()`, `download_image()`, `save_media_file()`, `generate_filename()`, `get_image_extension()` |
+| TTS download | ✅ Done | Authenticated GET via client session to `/assets/tts/{cacheKey}`, returns raw MP3 bytes |
+| TTS integration | ✅ Done | `_apply_tts_to_field()` in processor — appends `[sound:filename]` to front/back fields |
+| Image download | ✅ Done | Direct GET to Unsplash URL (no auth), returns raw image bytes |
+| Image integration | ✅ Done | `_apply_image_to_field()` in processor — appends `<img>` + attribution to back field |
+| Media conflict handling | ✅ Done | `col.media.have()` check — skips download if file exists |
+| Dedup in fields | ✅ Done | `[sound:filename]` / `<img src="filename">` presence check before download |
+| Error resilience | ✅ Done | All download failures return None, logged as warnings, card still gets text enhancements |
+| Tests | ✅ Done | 22 tests in `tests/test_media.py` |
 
 ### Phase 6: Settings & Polish (Pending)
 

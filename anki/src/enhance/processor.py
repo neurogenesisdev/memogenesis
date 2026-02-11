@@ -3,13 +3,22 @@ Enhancement processor for the Flashcard Tools add-on.
 
 Applies enhancement results to existing Anki notes.
 Reads note fields for building API payloads.
+Downloads and integrates TTS audio and images.
 Runs on the main thread because it touches mw.col.
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
+from ..api.client import FlashcardApiClient
 from ..api.enhance import EnhanceResult, EnhancedCard
 from ..utils.logging import logger
+from .media import (
+    download_image,
+    download_tts,
+    generate_filename,
+    get_image_extension,
+    save_media_file,
+)
 
 
 def get_front_field_name(note: Any) -> str:
@@ -80,10 +89,88 @@ def build_cards_payload(
     return cards
 
 
+def _apply_tts_to_field(
+    note: Any,
+    field_name: str,
+    tts_url: str,
+    card_id: str,
+    field_label: str,
+    client: FlashcardApiClient,
+    col: Any,
+) -> bool:
+    """
+    Download TTS audio and add [sound:filename] to a note field.
+
+    Returns True if the field was modified.
+    """
+    if not tts_url or not field_name:
+        return False
+
+    filename = generate_filename(card_id, field_label, "mp3")
+    sound_tag = f"[sound:{filename}]"
+
+    # Skip if already present
+    if sound_tag in note[field_name]:
+        return False
+
+    data = download_tts(client, tts_url)
+    if data is None:
+        return False
+
+    saved = save_media_file(col, data, filename)
+    if saved is None:
+        return False
+
+    note[field_name] = note[field_name] + sound_tag
+    return True
+
+
+def _apply_image_to_field(
+    note: Any,
+    field_name: str,
+    enhanced_card: EnhancedCard,
+    card_id: str,
+    col: Any,
+) -> bool:
+    """
+    Download an image and add <img> HTML to a note field.
+
+    Returns True if the field was modified.
+    """
+    image_url = enhanced_card.image_url
+    if not image_url or not field_name:
+        return False
+
+    ext = get_image_extension(image_url)
+    filename = generate_filename(card_id, "image", ext)
+    img_tag = f'<img src="{filename}">'
+
+    # Skip if already present
+    if img_tag in note[field_name]:
+        return False
+
+    data = download_image(image_url)
+    if data is None:
+        return False
+
+    saved = save_media_file(col, data, filename)
+    if saved is None:
+        return False
+
+    html = f"<br><br>{img_tag}"
+    if enhanced_card.image_attribution:
+        html += (
+            f'<br><small>{enhanced_card.image_attribution}</small>'
+        )
+    note[field_name] = note[field_name] + html
+    return True
+
+
 def apply_enhancements(
     mw: Any,
     result: EnhanceResult,
     note_ids: List[int],
+    client: Optional[FlashcardApiClient] = None,
 ) -> Tuple[int, int]:
     """
     Apply enhancement results to existing Anki notes.
@@ -95,6 +182,8 @@ def apply_enhancements(
         mw: Anki main window reference.
         result: EnhanceResult from the API.
         note_ids: Original note IDs that were enhanced.
+        client: API client for authenticated TTS downloads.
+                Optional for backwards compatibility.
 
     Returns:
         Tuple of (enhanced_count, skipped_count).
@@ -161,6 +250,26 @@ def apply_enhancements(
                     + "</i>"
                 )
                 changed = True
+
+        # Download and apply TTS audio
+        if client is not None:
+            if _apply_tts_to_field(
+                note, front_field, enhanced_card.tts_front_url,
+                card_id, "front", client, col,
+            ):
+                changed = True
+
+            if _apply_tts_to_field(
+                note, back_field, enhanced_card.tts_back_url,
+                card_id, "back", client, col,
+            ):
+                changed = True
+
+        # Download and apply image
+        if _apply_image_to_field(
+            note, back_field, enhanced_card, card_id, col,
+        ):
+            changed = True
 
         if changed:
             col.update_note(note)
