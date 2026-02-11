@@ -209,13 +209,23 @@ def _on_enhance_from_browser(browser: Any) -> None:
     if dialog.exec() and dialog.result is not None:
         from .enhance.processor import apply_enhancements
 
-        enhanced, skipped = apply_enhancements(
+        enhanced, unchanged = apply_enhancements(
             mw, dialog.result, selected
         )
 
-        msg = f"Enhanced {enhanced} card{'s' if enhanced != 1 else ''}"
-        if skipped:
-            msg += f" ({skipped} skipped)"
+        if enhanced == 0 and unchanged > 0:
+            msg = (
+                f"No changes applied to "
+                f"{unchanged} card{'s' if unchanged != 1 else ''}."
+                f"\nTry a different domain or enhancement options."
+            )
+        else:
+            msg = (
+                f"Enhanced {enhanced} "
+                f"card{'s' if enhanced != 1 else ''}"
+            )
+            if unchanged:
+                msg += f" ({unchanged} unchanged)"
         tooltip(msg, parent=browser)
 
 

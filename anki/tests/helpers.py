@@ -73,6 +73,7 @@ def make_enhance_response(
                 "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
+                "skipped_enhancements": [],
             },
         ]
     if usage is None:

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from aqt.qt import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -30,6 +31,21 @@ from ...api.worker import ApiWorker
 from ...enhance.processor import build_cards_payload
 from ...utils.config import AddonConfig
 from ...utils.logging import logger
+
+
+# Domain options: (display name, API value)
+_DOMAINS = [
+    ("Language Learning", "lang"),
+    ("General Knowledge", "general"),
+    ("Medical / Health", "med"),
+    ("Mathematics", "stem-m"),
+    ("Programming / CS", "stem-cs"),
+    ("Finance / Business", "fin"),
+    ("Legal", "law"),
+    ("Arts / Humanities", "arts"),
+    ("Skills / Hobbies", "skill"),
+    ("Memory Techniques", "mem"),
+]
 
 
 class EnhanceDialog(QDialog):
@@ -82,6 +98,20 @@ class EnhanceDialog(QDialog):
         layout.addWidget(count_label)
 
         layout.addSpacing(10)
+
+        # Domain selector
+        domain_layout = QHBoxLayout()
+        domain_layout.addWidget(QLabel("Domain:"))
+        self._domain_combo = QComboBox()
+        for display, value in _DOMAINS:
+            self._domain_combo.addItem(display, value)
+        self._set_combo_by_data(
+            self._domain_combo, self._config.get_default_domain()
+        )
+        domain_layout.addWidget(self._domain_combo)
+        layout.addLayout(domain_layout)
+
+        layout.addSpacing(5)
 
         # Enhancement options
         options_label = QLabel("Enhancement Options:")
@@ -203,11 +233,14 @@ class EnhanceDialog(QDialog):
         self._set_loading(True)
         self._hide_error()
 
+        domain = str(self._domain_combo.currentData())
+
         self._worker = ApiWorker(
             enhance_cards,
             self._client,
             cards_payload,
             enhancements,
+            domain,
             parent=self,
         )
         self._worker.success.connect(self._handle_success)
@@ -299,6 +332,7 @@ class EnhanceDialog(QDialog):
     # ------------------------------------------------------------------
 
     def _set_loading(self, loading: bool) -> None:
+        self._domain_combo.setEnabled(not loading)
         for cb in self._enhancement_checkboxes():
             cb.setEnabled(not loading)
         self._enhance_button.setEnabled(not loading)
@@ -314,3 +348,10 @@ class EnhanceDialog(QDialog):
 
     def _hide_error(self) -> None:
         self._error_label.hide()
+
+    @staticmethod
+    def _set_combo_by_data(combo: QComboBox, value: str) -> None:
+        """Set combo box selection by data value."""
+        idx = combo.findData(value)
+        if idx >= 0:
+            combo.setCurrentIndex(idx)

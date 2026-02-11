@@ -89,6 +89,7 @@ def apply_enhancements(
     Apply enhancement results to existing Anki notes.
 
     Must run on the main thread (accesses mw.col).
+    Only counts a card as "enhanced" if something actually changed.
 
     Args:
         mw: Anki main window reference.
@@ -127,19 +128,27 @@ def apply_enhancements(
 
         front_field = get_front_field_name(note)
         back_field = get_back_field_name(note)
+        changed = False
 
         # Update front/back with enhanced versions (formatting fixes)
         if front_field and enhanced_card.front:
-            note[front_field] = enhanced_card.front
+            if note[front_field] != enhanced_card.front:
+                note[front_field] = enhanced_card.front
+                changed = True
 
         if back_field and enhanced_card.back:
-            note[back_field] = enhanced_card.back
+            if note[back_field] != enhanced_card.back:
+                note[back_field] = enhanced_card.back
+                changed = True
 
         # Merge tags (existing + new, deduplicated)
         if enhanced_card.tags:
             existing_tags = set(note.tags)
             new_tags = set(enhanced_card.tags)
-            note.tags = sorted(existing_tags | new_tags)
+            merged = sorted(existing_tags | new_tags)
+            if merged != sorted(note.tags):
+                note.tags = merged
+                changed = True
 
         # Append context notes to back field
         if enhanced_card.notes and back_field:
@@ -151,13 +160,17 @@ def apply_enhancements(
                     + enhanced_card.notes
                     + "</i>"
                 )
+                changed = True
 
-        col.update_note(note)
-        enhanced_count += 1
+        if changed:
+            col.update_note(note)
+            enhanced_count += 1
+        else:
+            skipped_count += 1
 
     mw.reset()
     logger.info(
-        "Applied enhancements: %d enhanced, %d skipped",
+        "Applied enhancements: %d enhanced, %d unchanged",
         enhanced_count, skipped_count,
     )
 

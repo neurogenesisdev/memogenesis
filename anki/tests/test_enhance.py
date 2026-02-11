@@ -112,6 +112,7 @@ class TestEnhanceCards:
                 "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
+                "skipped_enhancements": [],
             },
             {
                 "id": "1002",
@@ -123,6 +124,7 @@ class TestEnhanceCards:
                 "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
+                "skipped_enhancements": [],
             },
         ]
         with rm.Mocker() as m:
@@ -291,6 +293,79 @@ class TestEnhanceCards:
                     self._default_enhancements(),
                 )
 
+    def test_enhance_cards_domain_passed(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Domain field is included in request body."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/enhance",
+                json=make_enhance_response(),
+            )
+            enhance_cards(
+                api_client_authed,
+                self._default_cards(),
+                self._default_enhancements(),
+                domain="lang",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["domain"] == "lang"
+
+    def test_enhance_cards_default_domain(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Default domain is 'general' when not specified."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/enhance",
+                json=make_enhance_response(),
+            )
+            enhance_cards(
+                api_client_authed,
+                self._default_cards(),
+                self._default_enhancements(),
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["domain"] == "general"
+
+    def test_enhanced_card_skipped_enhancements(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """skipped_enhancements list is parsed from response."""
+        cards_resp = [
+            {
+                "id": "1001",
+                "front": "Q?",
+                "back": "A.",
+                "tags": [],
+                "notes": "",
+                "tts_front_url": None,
+                "tts_back_url": None,
+                "image_url": None,
+                "image_attribution": None,
+                "skipped_enhancements": [
+                    {
+                        "type": "add_context",
+                        "reason": "Card is well-formed",
+                    },
+                ],
+            },
+        ]
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/enhance",
+                json=make_enhance_response(enhanced_cards=cards_resp),
+            )
+            result = enhance_cards(
+                api_client_authed,
+                self._default_cards(),
+                self._default_enhancements(),
+            )
+            card = result.enhanced_cards[0]
+            assert len(card.skipped_enhancements) == 1
+            assert card.skipped_enhancements[0]["type"] == "add_context"
+            assert "well-formed" in card.skipped_enhancements[0]["reason"]
+
 
 # ===================================================================
 # TestEnhanceDataclasses — no HTTP
@@ -312,6 +387,7 @@ class TestEnhanceDataclasses:
             tts_back_url="",
             image_url="https://example.com/img.jpg",
             image_attribution="Photo by Test",
+            skipped_enhancements=[],
         )
         assert card.id == "123"
         assert card.front == "What is X?"
@@ -335,10 +411,10 @@ class TestEnhanceDataclasses:
         """EnhanceResult.enhanced_cards length matches expected."""
         cards = [
             EnhancedCard(
-                "1", "Q1", "A1", [], "", "", "", "", ""
+                "1", "Q1", "A1", [], "", "", "", "", "", []
             ),
             EnhancedCard(
-                "2", "Q2", "A2", [], "", "", "", "", ""
+                "2", "Q2", "A2", [], "", "", "", "", "", []
             ),
         ]
         result = EnhanceResult(
@@ -361,6 +437,7 @@ class TestEnhanceDataclasses:
             "tts_back_url": None,
             "image_url": None,
             "image_attribution": None,
+            "skipped_enhancements": [],
         }
         card = EnhancedCard(
             id=str(raw.get("id", "")),
@@ -373,6 +450,9 @@ class TestEnhanceDataclasses:
             image_url=str(raw.get("image_url", "") or ""),
             image_attribution=str(
                 raw.get("image_attribution", "") or ""
+            ),
+            skipped_enhancements=list(
+                raw.get("skipped_enhancements", [])
             ),
         )
         assert card.tts_front_url == ""

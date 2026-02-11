@@ -108,14 +108,14 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Context menu | ✅ Done | `src/hooks.py` — `browser_will_show_context_menu` hook, "Enhance with AI" |
-| Enhancement dialog | ✅ Done | `src/ui/dialogs/enhance.py` — checkboxes for context, tags, formatting, TTS, images; ApiWorker pattern |
-| Enhancement API | ✅ Done | `src/api/enhance.py` — `enhance_cards()`, EnhancedCard/EnhanceUsageInfo/EnhanceResult dataclasses |
-| Enhancement processor | ✅ Done | `src/enhance/processor.py` — `apply_enhancements()`, `build_cards_payload()`, field helpers |
+| Enhancement dialog | ✅ Done | `src/ui/dialogs/enhance.py` — domain selector, checkboxes for context, tags, formatting, TTS, images; ApiWorker pattern |
+| Enhancement API | ✅ Done | `src/api/enhance.py` — `enhance_cards()` with `domain` param, `skipped_enhancements` parsing; EnhancedCard/EnhanceUsageInfo/EnhanceResult dataclasses |
+| Enhancement processor | ✅ Done | `src/enhance/processor.py` — `apply_enhancements()` with change-detection, `build_cards_payload()`, field helpers |
 | Card selection | ✅ Done | `browser.selected_notes()` → note IDs passed to dialog |
 | Keyboard shortcut | ✅ Done | `src/hooks.py` — `browser_menus_did_init` hook, Ctrl+Shift+E in Edit menu |
 | Field updates | ✅ Done | Front/back replacement, tag merge (deduplicated, sorted), context notes appended in `<i>` |
 | Undo support | ✅ Done | `mw.checkpoint("Enhance Cards")` before modifications |
-| Tests | ✅ Done | 23 tests: 10 API, 4 dataclass, 9 field helpers in `tests/test_enhance.py` |
+| Tests | ✅ Done | 26 tests: 13 API, 4 dataclass, 9 field helpers in `tests/test_enhance.py` |
 
 ### Phase 5: TTS & Image Handling (Pending)
 

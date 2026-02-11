@@ -25,6 +25,7 @@ class EnhancedCard:
     tts_back_url: str
     image_url: str
     image_attribution: str
+    skipped_enhancements: List[Dict[str, str]]
 
 
 @dataclass
@@ -47,6 +48,7 @@ def enhance_cards(
     client: FlashcardApiClient,
     cards: List[Dict[str, Any]],
     enhancements: Dict[str, bool],
+    domain: str = "general",
 ) -> EnhanceResult:
     """
     Enhance existing cards via the backend API.
@@ -69,6 +71,7 @@ def enhance_cards(
     body: Dict[str, Any] = {
         "cards": cards,
         "enhancements": enhancements,
+        "domain": domain,
     }
 
     response: Dict[str, Any] = client.request(
@@ -92,6 +95,9 @@ def enhance_cards(
             image_url=str(raw.get("image_url", "") or ""),
             image_attribution=str(
                 raw.get("image_attribution", "") or ""
+            ),
+            skipped_enhancements=list(
+                raw.get("skipped_enhancements", [])
             ),
         ))
 
