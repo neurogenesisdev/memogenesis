@@ -4,6 +4,8 @@ Tests for card enhancement API, dataclasses, and processor helpers.
 Uses requests-mock to intercept HTTP calls. No Anki runtime needed.
 """
 
+from unittest.mock import MagicMock
+
 import pytest
 import requests
 import requests_mock as rm
@@ -21,6 +23,8 @@ from src.api.client import (
     NetworkError,
 )
 from src.enhance.processor import (
+    MAX_BATCH_SIZE,
+    build_cards_payload,
     get_front_field_name,
     get_back_field_name,
 )
@@ -521,3 +525,116 @@ class TestFieldHelpers:
         """Note with one field returns empty for back."""
         note = _MockNote(["OnlyField"])
         assert get_back_field_name(note) == ""
+
+
+# ===================================================================
+# TestSecurityHardening — html escaping and batch guard
+# ===================================================================
+
+
+class TestSecurityHardening:
+    """Tests for security hardening in the enhancement processor."""
+
+    def test_context_notes_html_escaped(self) -> None:
+        """Context notes with HTML entities are escaped."""
+        from src.enhance.processor import apply_enhancements
+        from src.api.enhance import EnhancedCard, EnhanceResult
+        from src.api.enhance import EnhanceUsageInfo
+
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = lambda self, k: {
+            "Front": "What is XSS?",
+            "Back": "It is a vulnerability.",
+        }[k]
+        mock_note.__setitem__ = MagicMock()
+        mock_note.tags = ["security"]
+        mock_mw.col.get_note.return_value = mock_note
+
+        malicious_notes = '<script>alert("xss")</script>'
+        card = EnhancedCard(
+            id="1001",
+            front="What is XSS?",
+            back="It is a vulnerability.",
+            tags=["security"],
+            notes=malicious_notes,
+            tts_front_url="",
+            tts_back_url="",
+            image_url="",
+            image_attribution="",
+            skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-sec-001",
+            enhanced_cards=[card],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        apply_enhancements(mock_mw, result, [1001])
+
+        # Check that setitem was called and content is escaped
+        calls = mock_note.__setitem__.call_args_list
+        back_calls = [c for c in calls if c[0][0] == "Back"]
+        assert len(back_calls) > 0
+        written_back = back_calls[-1][0][1]
+        assert "<script>" not in written_back
+        assert "&lt;script&gt;" in written_back
+
+    def test_image_attribution_html_escaped(self) -> None:
+        """Image attribution with HTML is escaped."""
+        from src.enhance.processor import _apply_image_to_field
+        from src.api.enhance import EnhancedCard
+
+        mock_note = MagicMock()
+        mock_note.__getitem__ = lambda self, k: ""
+        mock_note.__setitem__ = MagicMock()
+
+        mock_col = MagicMock()
+        mock_col.media.have.return_value = False
+        mock_col.media.write_data.return_value = None
+
+        malicious_attr = 'Photo <img src=x onerror=alert(1)>'
+        card = EnhancedCard(
+            id="2001",
+            front="Q?",
+            back="A.",
+            tags=[],
+            notes="",
+            tts_front_url="",
+            tts_back_url="",
+            image_url="https://images.unsplash.com/photo-test",
+            image_attribution=malicious_attr,
+            skipped_enhancements=[],
+        )
+
+        with rm.Mocker() as m:
+            m.get(
+                "https://images.unsplash.com/photo-test",
+                content=b"\x89PNG\r\n" * 10,
+                status_code=200,
+            )
+            changed = _apply_image_to_field(
+                mock_note, "Back", card, "2001", mock_col,
+            )
+
+        assert changed is True
+        calls = mock_note.__setitem__.call_args_list
+        written = calls[-1][0][1]
+        # The <img> tag in attribution is escaped, neutralizing XSS
+        assert "<img src=x" not in written
+        assert "&lt;img src=x" in written
+
+    def test_batch_size_guard_truncates(self) -> None:
+        """build_cards_payload truncates to MAX_BATCH_SIZE."""
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = lambda self, k: "content"
+        mock_note.tags = []
+        mock_mw.col.get_note.return_value = mock_note
+
+        # Generate more IDs than MAX_BATCH_SIZE
+        note_ids = list(range(1, MAX_BATCH_SIZE + 20))
+        result = build_cards_payload(mock_mw, note_ids)
+        assert len(result) == MAX_BATCH_SIZE

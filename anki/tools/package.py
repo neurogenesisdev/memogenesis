@@ -34,7 +34,9 @@ def should_exclude(path: str) -> bool:
 
 def build_package() -> None:
     project_root = Path(__file__).parent.parent
-    output_path = project_root / OUTPUT_FILENAME
+    dist_dir = project_root / "dist"
+    dist_dir.mkdir(exist_ok=True)
+    output_path = dist_dir / OUTPUT_FILENAME
 
     if output_path.exists():
         output_path.unlink()

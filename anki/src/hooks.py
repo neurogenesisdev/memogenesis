@@ -21,6 +21,7 @@ _menu: Optional[QMenu] = None
 _login_action: Optional[QAction] = None
 _logout_action: Optional[QAction] = None
 _generate_action: Optional[QAction] = None
+_settings_action: Optional[QAction] = None
 
 # Controller reference captured by enable_hooks
 _config: Optional[AddonConfig] = None
@@ -35,6 +36,7 @@ def setup_menu() -> None:
     profile_did_open.
     """
     global _menu, _login_action, _logout_action, _generate_action
+    global _settings_action
 
     _menu = QMenu("Flashcard Tools", mw)
     mw.form.menuTools.addMenu(_menu)
@@ -53,6 +55,12 @@ def setup_menu() -> None:
     _generate_action = QAction("Generate Cards...", mw)
     _generate_action.setEnabled(False)
     _menu.addAction(_generate_action)
+
+    _menu.addSeparator()
+
+    _settings_action = QAction("Settings...", mw)
+    _settings_action.setEnabled(False)
+    _menu.addAction(_settings_action)
 
 
 def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
@@ -73,6 +81,10 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
 
     if _generate_action is not None:
         qconnect(_generate_action.triggered, _on_generate)
+
+    if _settings_action is not None:
+        _settings_action.setEnabled(True)
+        qconnect(_settings_action.triggered, _on_settings)
 
     # Register lifecycle and browser hooks
     gui_hooks.profile_will_close.append(_on_profile_close)
@@ -147,6 +159,21 @@ def _on_generate() -> None:
         )
         mw._flashcard_review_dialog = review  # type: ignore[attr-defined]
         review.exec()
+
+
+def _on_settings() -> None:
+    """Show the settings dialog."""
+    if _config is None:
+        return
+
+    from .ui.dialogs.settings import SettingsDialog
+
+    dialog = SettingsDialog(
+        config=_config,
+        parent=mw,
+    )
+    mw._flashcard_settings_dialog = dialog  # type: ignore[attr-defined]
+    dialog.exec()
 
 
 # ------------------------------------------------------------------
@@ -259,8 +286,9 @@ def _update_menu_state() -> None:
 
 def _on_profile_close() -> None:
     """Cleanup when profile closes."""
-    global _config, _client, _generate_action
+    global _config, _client, _generate_action, _settings_action
     _config = None
     _client = None
     _generate_action = None
+    _settings_action = None
     logger.info("Profile closing, Flashcard Tools cleaned up")

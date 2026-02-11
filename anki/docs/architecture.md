@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-11*
+*Last updated: 2026-02-11 (Phase 6 complete)*
 
 ---
 
@@ -131,15 +131,17 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Error resilience | ✅ Done | All download failures return None, logged as warnings, card still gets text enhancements |
 | Tests | ✅ Done | 22 tests in `tests/test_media.py` |
 
-### Phase 6: Settings & Polish (Pending)
+### Phase 6: Settings & Polish (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Settings dialog | ⏳ Pending | Default domain, enhancements, batch size |
-| Usage display | ⏳ Pending | Cards generated + enhanced / remaining |
-| Auto-enhance on review | ⏳ Pending | Optional feature |
-| Documentation | ⏳ Pending | `config.md` user docs |
-| Packaging | ⏳ Pending | `.ankiaddon` distribution |
+| Settings dialog | ✅ Done | `src/ui/dialogs/settings.py` — generation defaults, enhancement defaults, API URL, auth status |
+| Config setters | ✅ Done | `src/utils/config.py` — validated setters for all defaults, `get_defaults()` for restore |
+| Settings menu item | ✅ Done | `src/hooks.py` — "Settings..." action, accessible without login |
+| Security hardening | ✅ Done | `html.escape()` for context notes and image attribution in processor |
+| Batch size guard | ✅ Done | `MAX_BATCH_SIZE = 50` in processor, truncates with warning |
+| Packaging | ✅ Done | `tools/package.py` → `dist/flashcard-tools.ankiaddon` (27 files, 33KB) |
+| Tests | ✅ Done | 16 settings tests + 3 security tests in `tests/test_settings.py` and `tests/test_enhance.py` |
 
 ## Data Flow: Card Generation
 

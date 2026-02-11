@@ -7,6 +7,7 @@ Downloads and integrates TTS audio and images.
 Runs on the main thread because it touches mw.col.
 """
 
+import html
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..api.client import FlashcardApiClient
@@ -19,6 +20,8 @@ from .media import (
     get_image_extension,
     save_media_file,
 )
+
+MAX_BATCH_SIZE = 50
 
 
 def get_front_field_name(note: Any) -> str:
@@ -67,6 +70,14 @@ def build_cards_payload(
     """
     col = mw.col
     cards: List[Dict[str, Any]] = []
+
+    # Guard: truncate to MAX_BATCH_SIZE
+    if len(note_ids) > MAX_BATCH_SIZE:
+        logger.warning(
+            "Truncating batch from %d to %d notes",
+            len(note_ids), MAX_BATCH_SIZE,
+        )
+        note_ids = note_ids[:MAX_BATCH_SIZE]
 
     for nid in note_ids:
         try:
@@ -157,12 +168,13 @@ def _apply_image_to_field(
     if saved is None:
         return False
 
-    html = f"<br><br>{img_tag}"
+    img_html = f"<br><br>{img_tag}"
     if enhanced_card.image_attribution:
-        html += (
-            f'<br><small>{enhanced_card.image_attribution}</small>'
+        escaped_attr = html.escape(enhanced_card.image_attribution)
+        img_html += (
+            f'<br><small>{escaped_attr}</small>'
         )
-    note[field_name] = note[field_name] + html
+    note[field_name] = note[field_name] + img_html
     return True
 
 
@@ -242,11 +254,12 @@ def apply_enhancements(
         # Append context notes to back field
         if enhanced_card.notes and back_field:
             current_back = note[back_field]
-            if enhanced_card.notes not in current_back:
+            escaped_notes = html.escape(enhanced_card.notes)
+            if escaped_notes not in current_back:
                 note[back_field] = (
                     current_back
                     + "<br><br><i>"
-                    + enhanced_card.notes
+                    + escaped_notes
                     + "</i>"
                 )
                 changed = True

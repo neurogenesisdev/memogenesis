@@ -180,3 +180,47 @@ class AddonConfig:
     def get_enhance_batch_size(self) -> int:
         val = self._get("enhance_batch_size", 10)
         return max(1, min(100, int(val)))
+
+    # --- Setters for settings dialog ---
+
+    def set_api_base_url(self, value: str) -> None:
+        self._set("api_base_url", value.strip().rstrip("/"))
+
+    def set_default_domain(self, value: str) -> None:
+        allowed = {
+            "lang", "general", "med", "stem-m", "stem-cs",
+            "fin", "law", "arts", "skill", "mem",
+        }
+        if value in allowed:
+            self._set("default_domain", value)
+
+    def set_default_card_style(self, value: str) -> None:
+        allowed = {"basic", "cloze", "mixed"}
+        if value in allowed:
+            self._set("default_card_style", value)
+
+    def set_default_difficulty(self, value: str) -> None:
+        allowed = {"beginner", "intermediate", "advanced"}
+        if value in allowed:
+            self._set("default_difficulty", value)
+
+    def set_default_max_cards(self, value: int) -> None:
+        self._set("default_max_cards", max(1, min(50, int(value))))
+
+    def set_default_enhancements(self, value: Dict[str, bool]) -> None:
+        self._set("default_enhancements", {
+            k: bool(v) for k, v in value.items()
+        })
+
+    def set_enhance_batch_size(self, value: int) -> None:
+        self._set("enhance_batch_size", max(1, min(100, int(value))))
+
+    def get_defaults(self) -> Dict[str, Any]:
+        """Return a copy of the built-in defaults."""
+        result: Dict[str, Any] = {}
+        for k, v in _DEFAULTS.items():
+            if isinstance(v, dict):
+                result[k] = dict(v)
+            else:
+                result[k] = v
+        return result

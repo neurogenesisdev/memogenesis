@@ -1,0 +1,135 @@
+"""
+Tests for config setters and settings dialog helpers.
+
+No Anki runtime needed — uses AddonConfig.create_test_config().
+"""
+
+from src.utils.config import AddonConfig
+
+
+# ===================================================================
+# TestConfigSetters
+# ===================================================================
+
+
+class TestConfigSetters:
+    """Tests for AddonConfig setter methods."""
+
+    def test_set_default_domain_valid(self) -> None:
+        """Valid domain value is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_default_domain("lang")
+        assert config.get_default_domain() == "lang"
+
+    def test_set_default_domain_invalid(self) -> None:
+        """Invalid domain value is rejected; original value kept."""
+        config = AddonConfig.create_test_config()
+        original = config.get_default_domain()
+        config.set_default_domain("bogus")
+        assert config.get_default_domain() == original
+
+    def test_set_default_card_style_valid(self) -> None:
+        """Valid card style is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_default_card_style("cloze")
+        assert config.get_default_card_style() == "cloze"
+
+    def test_set_default_card_style_invalid(self) -> None:
+        """Invalid card style is rejected."""
+        config = AddonConfig.create_test_config()
+        original = config.get_default_card_style()
+        config.set_default_card_style("invalid")
+        assert config.get_default_card_style() == original
+
+    def test_set_default_difficulty_valid(self) -> None:
+        """Valid difficulty is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_default_difficulty("advanced")
+        assert config.get_default_difficulty() == "advanced"
+
+    def test_set_default_difficulty_invalid(self) -> None:
+        """Invalid difficulty is rejected."""
+        config = AddonConfig.create_test_config()
+        original = config.get_default_difficulty()
+        config.set_default_difficulty("expert")
+        assert config.get_default_difficulty() == original
+
+    def test_set_default_max_cards_in_range(self) -> None:
+        """Max cards within range is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_default_max_cards(25)
+        assert config.get_default_max_cards() == 25
+
+    def test_set_default_max_cards_clamped_low(self) -> None:
+        """Max cards below 1 is clamped to 1."""
+        config = AddonConfig.create_test_config()
+        config.set_default_max_cards(0)
+        assert config.get_default_max_cards() == 1
+
+    def test_set_default_max_cards_clamped_high(self) -> None:
+        """Max cards above 50 is clamped to 50."""
+        config = AddonConfig.create_test_config()
+        config.set_default_max_cards(100)
+        assert config.get_default_max_cards() == 50
+
+    def test_set_default_enhancements(self) -> None:
+        """Enhancement defaults are persisted."""
+        config = AddonConfig.create_test_config()
+        new_enhancements = {
+            "add_context": False,
+            "add_tags": True,
+            "fix_formatting": False,
+            "add_tts": True,
+            "add_images": True,
+        }
+        config.set_default_enhancements(new_enhancements)
+        result = config.get_default_enhancements()
+        assert result["add_context"] is False
+        assert result["add_tts"] is True
+        assert result["add_images"] is True
+
+    def test_set_enhance_batch_size_in_range(self) -> None:
+        """Batch size within range is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_enhance_batch_size(20)
+        assert config.get_enhance_batch_size() == 20
+
+    def test_set_enhance_batch_size_clamped(self) -> None:
+        """Batch size above 100 is clamped to 100."""
+        config = AddonConfig.create_test_config()
+        config.set_enhance_batch_size(200)
+        assert config.get_enhance_batch_size() == 100
+
+    def test_set_api_base_url(self) -> None:
+        """API URL is stored with trailing slash stripped."""
+        config = AddonConfig.create_test_config()
+        config.set_api_base_url("https://example.com/api/")
+        assert config.get_api_base_url() == "https://example.com/api"
+
+    def test_set_api_base_url_strips_whitespace(self) -> None:
+        """API URL whitespace is trimmed."""
+        config = AddonConfig.create_test_config()
+        config.set_api_base_url("  https://example.com  ")
+        assert config.get_api_base_url() == "https://example.com"
+
+    def test_get_defaults_returns_copy(self) -> None:
+        """get_defaults() returns a fresh copy, not a reference."""
+        config = AddonConfig.create_test_config()
+        d1 = config.get_defaults()
+        d2 = config.get_defaults()
+        d1["default_domain"] = "changed"
+        assert d2["default_domain"] != "changed"
+
+    def test_get_defaults_has_all_keys(self) -> None:
+        """get_defaults() includes all expected config keys."""
+        config = AddonConfig.create_test_config()
+        defaults = config.get_defaults()
+        expected_keys = {
+            "api_base_url", "auth_token", "refresh_token",
+            "token_expires_at", "user_email", "user_id",
+            "default_enhancements", "default_domain",
+            "default_card_style", "default_difficulty",
+            "default_max_cards", "auto_enhance_on_review",
+            "enhance_batch_size",
+        }
+        assert expected_keys.issubset(set(defaults.keys()))
