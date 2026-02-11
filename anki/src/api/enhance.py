@@ -1,0 +1,111 @@
+"""
+Card enhancement API functions for the Flashcard Tools add-on.
+
+Provides enhance_cards() which calls POST /cards/enhance.
+Blocking function — must be called from a background thread.
+"""
+
+from dataclasses import dataclass
+from typing import Any, Dict, List
+
+from ..utils.logging import logger
+from . import endpoints
+from .client import FlashcardApiClient
+
+
+@dataclass
+class EnhancedCard:
+    """A single card returned by the enhancement endpoint."""
+    id: str
+    front: str
+    back: str
+    tags: List[str]
+    notes: str
+    tts_front_url: str
+    tts_back_url: str
+    image_url: str
+    image_attribution: str
+
+
+@dataclass
+class EnhanceUsageInfo:
+    """Usage information from an enhancement response."""
+    cards_enhanced: int
+    tts_characters: int
+    cost_cents: int
+
+
+@dataclass
+class EnhanceResult:
+    """Full result from POST /cards/enhance."""
+    request_id: str
+    enhanced_cards: List[EnhancedCard]
+    usage: EnhanceUsageInfo
+
+
+def enhance_cards(
+    client: FlashcardApiClient,
+    cards: List[Dict[str, Any]],
+    enhancements: Dict[str, bool],
+) -> EnhanceResult:
+    """
+    Enhance existing cards via the backend API.
+
+    Args:
+        client: Authenticated API client.
+        cards: List of card dicts with id, front, back,
+               existing_tags, existing_notes.
+        enhancements: Dict of enhancement flags
+                      (add_context, add_tags, etc.).
+
+    Returns:
+        EnhanceResult with enhanced cards and usage info.
+
+    Raises:
+        AuthenticationError: 401 (after refresh attempt)
+        ApiError: Server error, usage exceeded (402), etc.
+        NetworkError: Connection failure
+    """
+    body: Dict[str, Any] = {
+        "cards": cards,
+        "enhancements": enhancements,
+    }
+
+    response: Dict[str, Any] = client.request(
+        "POST",
+        endpoints.CARDS_ENHANCE,
+        body=body,
+        timeout=endpoints.TIMEOUT_ENHANCE,
+    )
+
+    raw_cards = response.get("enhanced_cards", [])
+    enhanced: List[EnhancedCard] = []
+    for raw in raw_cards:
+        enhanced.append(EnhancedCard(
+            id=str(raw.get("id", "")),
+            front=str(raw.get("front", "")),
+            back=str(raw.get("back", "")),
+            tags=list(raw.get("tags", [])),
+            notes=str(raw.get("notes", "")),
+            tts_front_url=str(raw.get("tts_front_url", "") or ""),
+            tts_back_url=str(raw.get("tts_back_url", "") or ""),
+            image_url=str(raw.get("image_url", "") or ""),
+            image_attribution=str(
+                raw.get("image_attribution", "") or ""
+            ),
+        ))
+
+    raw_usage = response.get("usage", {})
+    usage = EnhanceUsageInfo(
+        cards_enhanced=int(raw_usage.get("cards_enhanced", 0)),
+        tts_characters=int(raw_usage.get("tts_characters", 0)),
+        cost_cents=int(raw_usage.get("cost_cents", 0)),
+    )
+
+    logger.info("Enhanced %d cards", len(enhanced))
+
+    return EnhanceResult(
+        request_id=str(response.get("request_id", "")),
+        enhanced_cards=enhanced,
+        usage=usage,
+    )

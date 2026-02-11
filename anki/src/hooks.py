@@ -5,7 +5,7 @@ Provides setup_menu() for module-load time (disabled items)
 and enable_hooks() for after profile loads (enables items).
 """
 
-from typing import Optional
+from typing import Any, Optional
 
 from aqt import gui_hooks, mw
 from aqt.qt import QAction, QMenu
@@ -74,8 +74,12 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
     if _generate_action is not None:
         qconnect(_generate_action.triggered, _on_generate)
 
-    # Register cleanup hook
+    # Register lifecycle and browser hooks
     gui_hooks.profile_will_close.append(_on_profile_close)
+    gui_hooks.browser_will_show_context_menu.append(
+        _on_browser_context_menu
+    )
+    gui_hooks.browser_menus_did_init.append(_on_browser_menus_init)
 
     _update_menu_state()
     logger.info("Flashcard Tools hooks enabled")
@@ -144,6 +148,80 @@ def _on_generate() -> None:
         mw._flashcard_review_dialog = review  # type: ignore[attr-defined]
         review.exec()
 
+
+# ------------------------------------------------------------------
+# Browser integration — context menu + keyboard shortcut
+# ------------------------------------------------------------------
+
+def _on_browser_context_menu(browser: Any, menu: Any) -> None:
+    """Add 'Enhance with AI' to the browser right-click menu."""
+    if not _config or not _config.has_stored_auth():
+        return
+
+    selected = browser.selected_notes()
+    if not selected:
+        return
+
+    action = menu.addAction("Enhance with AI")
+    qconnect(
+        action.triggered,
+        lambda: _on_enhance_from_browser(browser),
+    )
+
+
+def _on_browser_menus_init(browser: Any) -> None:
+    """Add 'Enhance with AI' action to the browser Edit menu."""
+    action = QAction("Enhance with AI", browser)
+    action.setShortcut("Ctrl+Shift+E")
+    qconnect(
+        action.triggered,
+        lambda: _on_enhance_from_browser(browser),
+    )
+    browser.form.menuEdit.addSeparator()
+    browser.form.menuEdit.addAction(action)
+
+
+def _on_enhance_from_browser(browser: Any) -> None:
+    """Show the enhance dialog for selected cards in the browser."""
+    if _config is None or _client is None:
+        return
+
+    if not _config.has_stored_auth():
+        tooltip("Please log in first", parent=browser)
+        return
+
+    selected = list(browser.selected_notes())
+    if not selected:
+        tooltip("No cards selected", parent=browser)
+        return
+
+    from .ui.dialogs.enhance import EnhanceDialog
+
+    dialog = EnhanceDialog(
+        config=_config,
+        client=_client,
+        note_ids=selected,
+        mw_ref=mw,
+        parent=browser,
+    )
+    mw._flashcard_enhance_dialog = dialog  # type: ignore[attr-defined]
+
+    if dialog.exec() and dialog.result is not None:
+        from .enhance.processor import apply_enhancements
+
+        enhanced, skipped = apply_enhancements(
+            mw, dialog.result, selected
+        )
+
+        msg = f"Enhanced {enhanced} card{'s' if enhanced != 1 else ''}"
+        if skipped:
+            msg += f" ({skipped} skipped)"
+        tooltip(msg, parent=browser)
+
+
+# ------------------------------------------------------------------
+# Menu state management
+# ------------------------------------------------------------------
 
 def _update_menu_state() -> None:
     """Update menu items based on auth state."""

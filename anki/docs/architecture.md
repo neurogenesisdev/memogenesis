@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-10*
+*Last updated: 2026-02-11*
 
 ---
 
@@ -103,18 +103,19 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Undo support | ✅ Done | `mw.checkpoint("Generate Cards")` before creation |
 | Tests | ✅ Done | Covered via API tests; processor tested via Anki integration |
 
-### Phase 4: Browser Integration & Enhancement (Pending)
+### Phase 4: Browser Integration & Enhancement (Complete)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Context menu | ⏳ Pending | "Enhance with AI" in browser right-click |
-| Enhancement dialog | ⏳ Pending | Options: context, tags, formatting, TTS, images |
-| Enhancement processor | ⏳ Pending | `src/enhance/processor.py` — orchestration |
-| Card selection | ⏳ Pending | Handle selected cards from browser |
-| Keyboard shortcut | ⏳ Pending | Ctrl+Shift+E |
-| Field updates | ⏳ Pending | Apply enhancements to card fields |
-| Undo support | ⏳ Pending | `mw.checkpoint("Enhance Cards")` |
-| Tests | ⏳ Pending | pytest + requests-mock |
+| Context menu | ✅ Done | `src/hooks.py` — `browser_will_show_context_menu` hook, "Enhance with AI" |
+| Enhancement dialog | ✅ Done | `src/ui/dialogs/enhance.py` — checkboxes for context, tags, formatting, TTS, images; ApiWorker pattern |
+| Enhancement API | ✅ Done | `src/api/enhance.py` — `enhance_cards()`, EnhancedCard/EnhanceUsageInfo/EnhanceResult dataclasses |
+| Enhancement processor | ✅ Done | `src/enhance/processor.py` — `apply_enhancements()`, `build_cards_payload()`, field helpers |
+| Card selection | ✅ Done | `browser.selected_notes()` → note IDs passed to dialog |
+| Keyboard shortcut | ✅ Done | `src/hooks.py` — `browser_menus_did_init` hook, Ctrl+Shift+E in Edit menu |
+| Field updates | ✅ Done | Front/back replacement, tag merge (deduplicated, sorted), context notes appended in `<i>` |
+| Undo support | ✅ Done | `mw.checkpoint("Enhance Cards")` before modifications |
+| Tests | ✅ Done | 23 tests: 10 API, 4 dataclass, 9 field helpers in `tests/test_enhance.py` |
 
 ### Phase 5: TTS & Image Handling (Pending)
 

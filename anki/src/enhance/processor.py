@@ -1,0 +1,164 @@
+"""
+Enhancement processor for the Flashcard Tools add-on.
+
+Applies enhancement results to existing Anki notes.
+Reads note fields for building API payloads.
+Runs on the main thread because it touches mw.col.
+"""
+
+from typing import Any, Dict, List, Tuple
+
+from ..api.enhance import EnhanceResult, EnhancedCard
+from ..utils.logging import logger
+
+
+def get_front_field_name(note: Any) -> str:
+    """Get the front-facing field name for an Anki note.
+
+    Returns 'Front' for Basic, 'Text' for Cloze, or the first field.
+    """
+    keys = list(note.keys())
+    if "Front" in keys:
+        return "Front"
+    if "Text" in keys:
+        return "Text"
+    return keys[0] if keys else ""
+
+
+def get_back_field_name(note: Any) -> str:
+    """Get the back-facing field name for an Anki note.
+
+    Returns 'Back' for Basic, 'Back Extra' for Cloze,
+    or the second field.
+    """
+    keys = list(note.keys())
+    if "Back" in keys:
+        return "Back"
+    if "Back Extra" in keys:
+        return "Back Extra"
+    return keys[1] if len(keys) > 1 else ""
+
+
+def build_cards_payload(
+    mw: Any,
+    note_ids: List[int],
+) -> List[Dict[str, Any]]:
+    """
+    Read Anki notes and build card dicts for the enhance API.
+
+    Must run on the main thread (accesses mw.col).
+
+    Args:
+        mw: Anki main window reference.
+        note_ids: Note IDs to read.
+
+    Returns:
+        List of card dicts with id, front, back, existing_tags,
+        existing_notes.
+    """
+    col = mw.col
+    cards: List[Dict[str, Any]] = []
+
+    for nid in note_ids:
+        try:
+            note = col.get_note(nid)
+        except Exception:
+            logger.warning("Could not load note %d", nid)
+            continue
+
+        front_name = get_front_field_name(note)
+        back_name = get_back_field_name(note)
+
+        cards.append({
+            "id": str(nid),
+            "front": note[front_name] if front_name else "",
+            "back": note[back_name] if back_name else "",
+            "existing_tags": list(note.tags),
+            "existing_notes": "",
+        })
+
+    return cards
+
+
+def apply_enhancements(
+    mw: Any,
+    result: EnhanceResult,
+    note_ids: List[int],
+) -> Tuple[int, int]:
+    """
+    Apply enhancement results to existing Anki notes.
+
+    Must run on the main thread (accesses mw.col).
+
+    Args:
+        mw: Anki main window reference.
+        result: EnhanceResult from the API.
+        note_ids: Original note IDs that were enhanced.
+
+    Returns:
+        Tuple of (enhanced_count, skipped_count).
+    """
+    if not result.enhanced_cards:
+        return (0, 0)
+
+    mw.checkpoint("Enhance Cards")
+    col = mw.col
+    enhanced_count = 0
+    skipped_count = 0
+
+    # Build lookup from card ID to enhanced card
+    enhanced_by_id: Dict[str, EnhancedCard] = {
+        ec.id: ec for ec in result.enhanced_cards
+    }
+
+    for nid in note_ids:
+        card_id = str(nid)
+        enhanced_card = enhanced_by_id.get(card_id)
+        if enhanced_card is None:
+            skipped_count += 1
+            continue
+
+        try:
+            note = col.get_note(nid)
+        except Exception:
+            logger.warning("Could not load note %d", nid)
+            skipped_count += 1
+            continue
+
+        front_field = get_front_field_name(note)
+        back_field = get_back_field_name(note)
+
+        # Update front/back with enhanced versions (formatting fixes)
+        if front_field and enhanced_card.front:
+            note[front_field] = enhanced_card.front
+
+        if back_field and enhanced_card.back:
+            note[back_field] = enhanced_card.back
+
+        # Merge tags (existing + new, deduplicated)
+        if enhanced_card.tags:
+            existing_tags = set(note.tags)
+            new_tags = set(enhanced_card.tags)
+            note.tags = sorted(existing_tags | new_tags)
+
+        # Append context notes to back field
+        if enhanced_card.notes and back_field:
+            current_back = note[back_field]
+            if enhanced_card.notes not in current_back:
+                note[back_field] = (
+                    current_back
+                    + "<br><br><i>"
+                    + enhanced_card.notes
+                    + "</i>"
+                )
+
+        col.update_note(note)
+        enhanced_count += 1
+
+    mw.reset()
+    logger.info(
+        "Applied enhancements: %d enhanced, %d skipped",
+        enhanced_count, skipped_count,
+    )
+
+    return (enhanced_count, skipped_count)

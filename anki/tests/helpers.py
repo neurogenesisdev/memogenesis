@@ -49,6 +49,46 @@ def make_me_response(
     return {"user": {"id": user_id, "email": email}}
 
 
+def make_enhance_response(
+    enhanced_cards: list = None,  # type: ignore[assignment]
+    usage: dict = None,  # type: ignore[assignment]
+) -> dict:
+    if enhanced_cards is None:
+        enhanced_cards = [
+            {
+                "id": "1001",
+                "front": "What is the powerhouse of the cell?",
+                "back": (
+                    "The mitochondria is the powerhouse of the cell."
+                    " It produces ATP through cellular respiration."
+                ),
+                "tags": [
+                    "biology", "cell-biology", "organelles",
+                    "ai-enhanced",
+                ],
+                "notes": (
+                    "Mnemonic: Mighty Mitochondria Makes energy."
+                ),
+                "tts_front_url": None,
+                "tts_back_url": None,
+                "image_url": None,
+                "image_attribution": None,
+            },
+        ]
+    if usage is None:
+        usage = {
+            "cards_enhanced": len(enhanced_cards),
+            "tts_characters": 0,
+            "cost_cents": 5,
+        }
+
+    return {
+        "request_id": "req-enhance-test-001",
+        "enhanced_cards": enhanced_cards,
+        "usage": usage,
+    }
+
+
 def make_generate_response(
     cards: list = None,  # type: ignore[assignment]
     usage: dict = None,  # type: ignore[assignment]
