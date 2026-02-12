@@ -277,6 +277,80 @@ describe('mergeEnhancements', () => {
     expect(result.notes).toBe('食べる[0] (heiban)');
   });
 
+  it('passes through HTML-wrapped front/back from Claude output', () => {
+    const claudeOutput = makeValidEnhancedCardOutput({
+      id: 'gen-html-1',
+      front: '<div class="fc-front"><div class="fc-question">What is the powerhouse of the cell?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Mitochondria</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Produces ATP via oxidative phosphorylation</div></div></div>',
+      suggested_tags: ['general::biology'],
+      context_notes: 'Often called the powerhouse of the cell.',
+    });
+    const originalCard = makeInputCard({
+      id: 'gen-html-1',
+      front: 'What is the powerhouse of the cell?',
+      back: 'Mitochondria',
+      existing_tags: [],
+      existing_notes: '',
+    });
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    expect(result.front).toBe('<div class="fc-front"><div class="fc-question">What is the powerhouse of the cell?</div></div>');
+    expect(result.back).toBe('<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Mitochondria</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Produces ATP via oxidative phosphorylation</div></div></div>');
+    expect(result.tags).toEqual(['general::biology']);
+    expect(result.notes).toBe('Often called the powerhouse of the cell.');
+  });
+
+  it('preserves existing fc-* HTML when Claude returns it unchanged', () => {
+    const htmlFront = '<div class="fc-front"><div class="fc-question">Define entropy</div></div>';
+    const htmlBack = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">A measure of disorder</div></div><div class="fc-section fc-formula"><div class="fc-content">\\(S = k_B \\ln \\Omega\\)</div></div></div>';
+    const claudeOutput = makeValidEnhancedCardOutput({
+      id: 'keep-html-1',
+      front: htmlFront,
+      back: htmlBack,
+      suggested_tags: ['stem-m::thermodynamics'],
+      context_notes: 'Second law of thermodynamics.',
+    });
+    const originalCard = makeInputCard({
+      id: 'keep-html-1',
+      front: htmlFront,
+      back: htmlBack,
+      existing_tags: ['physics'],
+      existing_notes: '',
+    });
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    expect(result.front).toBe(htmlFront);
+    expect(result.back).toBe(htmlBack);
+    expect(result.tags).toEqual(['physics', 'stem-m::thermodynamics']);
+  });
+
+  it('does not nest HTML when merging notes with HTML back field', () => {
+    const claudeOutput = makeValidEnhancedCardOutput({
+      id: 'notes-html-1',
+      front: '<div class="fc-front"><div class="fc-question">Capital of Japan?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">Tokyo</div></div></div>',
+      context_notes: 'Largest metropolitan area in the world.',
+    });
+    const originalCard = makeInputCard({
+      id: 'notes-html-1',
+      front: 'Capital of Japan?',
+      back: 'Tokyo',
+      existing_notes: 'User personal note here.',
+    });
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    // notes should be plain text concatenation, not nested in HTML
+    expect(result.notes).toBe('User personal note here.\n\n---\nLargest metropolitan area in the world.');
+    // back should be the HTML from Claude, separate from notes
+    expect(result.back).toBe('<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">Tokyo</div></div></div>');
+    // Verify notes do NOT contain HTML
+    expect(result.notes).not.toContain('<div');
+    expect(result.notes).not.toContain('fc-');
+  });
+
   it('preserves skipped_enhancements from Claude output', () => {
     const claudeOutput = makeValidEnhancedCardOutput({
       skipped_enhancements: [

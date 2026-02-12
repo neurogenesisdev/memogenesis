@@ -95,7 +95,7 @@ import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
   ENHANCE_PROMPT_VERSION,
-} from '../lib/prompts/enhance-v1.0.0';
+} from '../lib/prompts/enhance-v1.2.0';
 import {
   buildEnhanceLangSystemPrompt,
   buildEnhanceLangUserMessage,
@@ -105,47 +105,47 @@ import {
   buildEnhanceMedSystemPrompt,
   buildEnhanceMedUserMessage,
   ENHANCE_MED_PROMPT_VERSION,
-} from '../lib/prompts/enhance-med-v1.0.0';
+} from '../lib/prompts/enhance-med-v1.2.0';
 import {
   buildEnhanceGeneralSystemPrompt,
   buildEnhanceGeneralUserMessage,
   ENHANCE_GENERAL_PROMPT_VERSION,
-} from '../lib/prompts/enhance-general-v1.0.0';
+} from '../lib/prompts/enhance-general-v1.2.0';
 import {
   buildEnhanceStemMSystemPrompt,
   buildEnhanceStemMUserMessage,
   ENHANCE_STEM_M_PROMPT_VERSION,
-} from '../lib/prompts/enhance-stem-m-v1.0.0';
+} from '../lib/prompts/enhance-stem-m-v1.2.0';
 import {
   buildEnhanceStemCSSystemPrompt,
   buildEnhanceStemCSUserMessage,
   ENHANCE_STEM_CS_PROMPT_VERSION,
-} from '../lib/prompts/enhance-stem-cs-v1.0.0';
+} from '../lib/prompts/enhance-stem-cs-v1.2.0';
 import {
   buildEnhanceFinSystemPrompt,
   buildEnhanceFinUserMessage,
   ENHANCE_FIN_PROMPT_VERSION,
-} from '../lib/prompts/enhance-fin-v1.0.0';
+} from '../lib/prompts/enhance-fin-v1.2.0';
 import {
   buildEnhanceLawSystemPrompt,
   buildEnhanceLawUserMessage,
   ENHANCE_LAW_PROMPT_VERSION,
-} from '../lib/prompts/enhance-law-v1.0.0';
+} from '../lib/prompts/enhance-law-v1.2.0';
 import {
   buildEnhanceArtsSystemPrompt,
   buildEnhanceArtsUserMessage,
   ENHANCE_ARTS_PROMPT_VERSION,
-} from '../lib/prompts/enhance-arts-v1.0.0';
+} from '../lib/prompts/enhance-arts-v1.2.0';
 import {
   buildEnhanceSkillSystemPrompt,
   buildEnhanceSkillUserMessage,
   ENHANCE_SKILL_PROMPT_VERSION,
-} from '../lib/prompts/enhance-skill-v1.0.0';
+} from '../lib/prompts/enhance-skill-v1.2.0';
 import {
   buildEnhanceMemSystemPrompt,
   buildEnhanceMemUserMessage,
   ENHANCE_MEM_PROMPT_VERSION,
-} from '../lib/prompts/enhance-mem-v1.0.0';
+} from '../lib/prompts/enhance-mem-v1.2.0';
 import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';

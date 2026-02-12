@@ -120,12 +120,13 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
-| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.0.0.ts` — domain-agnostic fallback |
-| Domain-specific enhance prompts | ✅ Created | All 10 domains: LANG, MED, GENERAL, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.2.0.ts` — domain-agnostic fallback |
+| Domain-specific enhance prompts | ✅ Created | All 10 domains at v1.2.0: LANG, MED, GENERAL, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| Enhancement prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains + generic fallback |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
 | `/cards/enhance` endpoint | ✅ Created | Domain-specific routing via `getEnhanceDomainConfig()`, TTS/images integrated |
 | `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts; used by image search before fallback extraction |
-| Unit tests | ✅ Created | 27 tests for enhancement processor |
+| Unit tests | ✅ Created | 31 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
 
 ### Phase 4: Asset Generation (Complete)
@@ -142,7 +143,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
-| Unit tests | ✅ Created | 292 total tests (104 validator, 28 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| Unit tests | ✅ Created | 295 total tests (104 validator, 31 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
 
 ### Phase 5: Postponed
 
