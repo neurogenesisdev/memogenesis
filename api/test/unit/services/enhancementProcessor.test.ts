@@ -253,6 +253,30 @@ describe('mergeEnhancements', () => {
     expect(result.image_search_query).toBeNull();
   });
 
+  it('merges enhancements for HTML cards correctly', () => {
+    const claudeOutput = makeValidEnhancedCardOutput({
+      id: 'lang-html-1',
+      front: '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">to eat</div></div></div>',
+      suggested_tags: ['lang::jlpt-n5', 'lang::pos::verb'],
+      context_notes: '食べる[0] (heiban)',
+    });
+    const originalCard = makeInputCard({
+      id: 'lang-html-1',
+      front: '食べる',
+      back: 'to eat',
+      existing_tags: ['japanese'],
+      existing_notes: '',
+    });
+
+    const result = mergeEnhancements(claudeOutput, originalCard);
+
+    expect(result.front).toBe('<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div></div>');
+    expect(result.back).toBe('<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">to eat</div></div></div>');
+    expect(result.tags).toEqual(['japanese', 'lang::jlpt-n5', 'lang::pos::verb']);
+    expect(result.notes).toBe('食べる[0] (heiban)');
+  });
+
   it('preserves skipped_enhancements from Claude output', () => {
     const claudeOutput = makeValidEnhancedCardOutput({
       skipped_enhancements: [

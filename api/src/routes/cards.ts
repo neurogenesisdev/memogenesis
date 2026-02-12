@@ -45,52 +45,52 @@ import {
   buildSystemPrompt as buildLangSystemPrompt,
   buildUserMessage as buildLangUserMessage,
   PROMPT_VERSION as LANG_PROMPT_VERSION,
-} from '../lib/prompts/lang-v1.0.0';
+} from '../lib/prompts/lang-v1.2.0';
 import {
   buildSystemPrompt as buildGeneralSystemPrompt,
   buildUserMessage as buildGeneralUserMessage,
   PROMPT_VERSION as GENERAL_PROMPT_VERSION,
-} from '../lib/prompts/general-v1.0.0';
+} from '../lib/prompts/general-v1.2.0';
 import {
   buildSystemPrompt as buildMedSystemPrompt,
   buildUserMessage as buildMedUserMessage,
   PROMPT_VERSION as MED_PROMPT_VERSION,
-} from '../lib/prompts/med-v1.0.0';
+} from '../lib/prompts/med-v1.2.0';
 import {
   buildSystemPrompt as buildStemMSystemPrompt,
   buildUserMessage as buildStemMUserMessage,
   PROMPT_VERSION as STEM_M_PROMPT_VERSION,
-} from '../lib/prompts/stem-m-v1.0.0';
+} from '../lib/prompts/stem-m-v1.2.0';
 import {
   buildSystemPrompt as buildStemCSSystemPrompt,
   buildUserMessage as buildStemCSUserMessage,
   PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
-} from '../lib/prompts/stem-cs-v1.0.0';
+} from '../lib/prompts/stem-cs-v1.2.0';
 import {
   buildSystemPrompt as buildFinSystemPrompt,
   buildUserMessage as buildFinUserMessage,
   PROMPT_VERSION as FIN_PROMPT_VERSION,
-} from '../lib/prompts/fin-v1.0.0';
+} from '../lib/prompts/fin-v1.2.0';
 import {
   buildSystemPrompt as buildLawSystemPrompt,
   buildUserMessage as buildLawUserMessage,
   PROMPT_VERSION as LAW_PROMPT_VERSION,
-} from '../lib/prompts/law-v1.0.0';
+} from '../lib/prompts/law-v1.2.0';
 import {
   buildSystemPrompt as buildArtsSystemPrompt,
   buildUserMessage as buildArtsUserMessage,
   PROMPT_VERSION as ARTS_PROMPT_VERSION,
-} from '../lib/prompts/arts-v1.0.0';
+} from '../lib/prompts/arts-v1.2.0';
 import {
   buildSystemPrompt as buildSkillSystemPrompt,
   buildUserMessage as buildSkillUserMessage,
   PROMPT_VERSION as SKILL_PROMPT_VERSION,
-} from '../lib/prompts/skill-v1.0.0';
+} from '../lib/prompts/skill-v1.2.0';
 import {
   buildSystemPrompt as buildMemSystemPrompt,
   buildUserMessage as buildMemUserMessage,
   PROMPT_VERSION as MEM_PROMPT_VERSION,
-} from '../lib/prompts/mem-v1.0.0';
+} from '../lib/prompts/mem-v1.2.0';
 import {
   buildEnhanceSystemPrompt,
   buildEnhanceUserMessage,
@@ -100,7 +100,7 @@ import {
   buildEnhanceLangSystemPrompt,
   buildEnhanceLangUserMessage,
   ENHANCE_LANG_PROMPT_VERSION,
-} from '../lib/prompts/enhance-lang-v1.0.0';
+} from '../lib/prompts/enhance-lang-v1.2.0';
 import {
   buildEnhanceMedSystemPrompt,
   buildEnhanceMedUserMessage,
@@ -150,6 +150,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
+import { stripHtmlTags } from '../lib/html-utils';
 import type { z } from 'zod';
 
 /**
@@ -209,8 +210,7 @@ function getDomainConfig(domain: CardDomain): DomainConfig {
         zodSchema: LANGGenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
           const parsed = LANGGenerateOutputSchema.parse(output);
-          const result = filterAndValidateCards(parsed);
-          return { ...result, warnings: [] };
+          return filterAndValidateCards(parsed);
         },
       };
     case 'general':
@@ -845,12 +845,12 @@ cardsRoutes.post('/enhance', async (c) => {
         text: string;
       }> = [];
 
-      const frontText = card.front.slice(0, 500);
+      const frontText = stripHtmlTags(card.front).slice(0, 500);
       if (frontText.length > 0) {
         tasks.push({ card, field: 'front', text: frontText });
       }
 
-      const backText = card.back.slice(0, 500);
+      const backText = stripHtmlTags(card.back).slice(0, 500);
       if (backText.length > 0) {
         tasks.push({ card, field: 'back', text: backText });
       }
@@ -909,7 +909,7 @@ cardsRoutes.post('/enhance', async (c) => {
       enhancedCards.map(async (card) => {
         const searchQuery = card.image_search_query
           ? card.image_search_query.slice(0, 100)
-          : await extractSearchQuery(card.front, requestId, c.env);
+          : await extractSearchQuery(stripHtmlTags(card.front), requestId, c.env);
         const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
         return { card, imageResult };
       }),

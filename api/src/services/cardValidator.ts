@@ -1,3 +1,4 @@
+import { isFcHtml, stripHtmlTags } from '../lib/html-utils';
 import type {
   LANGCard,
   LANGGenerateOutput,
@@ -77,9 +78,12 @@ export function checkAnswerLength(text: string): string | null {
  * - Example sentence required for vocab/expression cards
  * - No inline furigana in front/back fields
  * - Cloze syntax for cloze cards
+ * - No ruby tags inside cloze deletions
+ * - Soft warning for partial fc-* HTML (fc- present but fc-front missing)
  */
-export function validateLANGCard(card: LANGCard): ValidationResult {
+export function validateLANGCard(card: LANGCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
+  const warnings: string[] = [];
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -111,6 +115,7 @@ export function validateLANGCard(card: LANGCard): ValidationResult {
 
   // Inline reading detection: parenthesized kana in front/back
   // Matches patterns like (たべる) or （たべる） containing hiragana/katakana
+  // Note: <rt>たべる</rt> does NOT match (starts with <, not ( or （)
   const inlineReadingPattern = /[(\uff08][ぁ-んァ-ヴー]+[)\uff09]/;
   if (inlineReadingPattern.test(card.front)) {
     errors.push('Inline reading detected in front field — use lang_metadata.reading instead');
@@ -121,25 +126,43 @@ export function validateLANGCard(card: LANGCard): ValidationResult {
 
   // Cloze syntax validation
   if (card.card_type === 'cloze') {
-    if (!/\{\{c1::.*?\}\}/.test(card.front)) {
+    if (!/\{\{c\d+::.*?\}\}/.test(card.front)) {
       errors.push('Cloze card missing {{c1::...}} deletion in front field');
+    }
+
+    // Check for ruby/rt inside cloze deletions — Anki processes cloze before HTML
+    const clozeContentPattern = /\{\{c\d+::([\s\S]*?)\}\}/g;
+    let clozeMatch;
+    while ((clozeMatch = clozeContentPattern.exec(card.front)) !== null) {
+      const clozeContent = clozeMatch[1]!;
+      if (/<ruby>|<rt>/i.test(clozeContent)) {
+        errors.push('Ruby furigana detected inside cloze deletion — Anki cannot render HTML inside {{c1::}}');
+        break;
+      }
     }
   }
 
-  return { valid: errors.length === 0, errors };
+  // Soft warning: fc-* classes present but fc-front missing
+  if (isFcHtml(card.front) && !card.front.includes('class="fc-front"')) {
+    warnings.push('Card uses fc-* classes but missing fc-front wrapper');
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
 }
 
 /**
  * Filters and validates all cards from a Claude LANG generation output.
- * Returns valid cards, rejected cards with reasons, and unsuitable content.
+ * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
 export function filterAndValidateCards(output: LANGGenerateOutput): {
   valid: LANGCard[];
   rejected: Array<{ card: LANGCard; errors: string[] }>;
   unsuitable: UnsuitableContent[];
+  warnings: string[];
 } {
   const valid: LANGCard[] = [];
   const rejected: Array<{ card: LANGCard; errors: string[] }> = [];
+  const allWarnings: string[] = [];
 
   for (const card of output.cards) {
     const result = validateLANGCard(card);
@@ -148,9 +171,10 @@ export function filterAndValidateCards(output: LANGGenerateOutput): {
     } else {
       rejected.push({ card, errors: result.errors });
     }
+    allWarnings.push(...result.warnings);
   }
 
-  return { valid, rejected, unsuitable: output.unsuitable_content };
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +193,8 @@ export function filterAndValidateCards(output: LANGGenerateOutput): {
  */
 export function validateGeneralCard(card: GeneralCard): ValidationResult {
   const errors: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -186,18 +212,18 @@ export function validateGeneralCard(card: GeneralCard): ValidationResult {
   }
 
   // Answer length check (script-aware: CJK uses character count, Latin uses word count)
-  const answerLengthError = checkAnswerLength(card.back);
+  const answerLengthError = checkAnswerLength(backText);
   if (answerLengthError) {
     errors.push(answerLengthError);
   }
 
   // Context leakage detection
   const contextLeaks = /\b(this|that|the above|as mentioned|it)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained (contains "this", "that", etc.)');
   }
 
-  // Cloze syntax validation
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -250,6 +276,8 @@ export function filterAndValidateGeneralCards(output: GeneralGenerateOutput): {
 export function validateMedCard(card: MedCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -267,18 +295,18 @@ export function validateMedCard(card: MedCard): ValidationResult & { warnings: s
   }
 
   // Answer length check (more lenient for drug summary cards, script-aware for CJK)
-  const isDrugSummary = card.med_metadata.card_subtype === 'drug_card' && card.back.includes('•');
+  const isDrugSummary = card.med_metadata.card_subtype === 'drug_card' && backText.includes('•');
 
   if (!isDrugSummary) {
-    if (isCJKDominant(card.back)) {
-      const cjkChars = (card.back.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
+    if (isCJKDominant(backText)) {
+      const cjkChars = (backText.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
       if (cjkChars > 40) {
         errors.push(`Answer is ${cjkChars} CJK characters, exceeding 40-character hard limit`);
       } else if (cjkChars > 30) {
         warnings.push(`Answer is ${cjkChars} CJK characters (soft limit is 30)`);
       }
     } else {
-      const wordCount = card.back.split(/\s+/).length;
+      const wordCount = backText.split(/\s+/).length;
       if (wordCount > 20) {
         errors.push(`Answer is ${wordCount} words, exceeding 20-word hard limit`);
       }
@@ -290,7 +318,7 @@ export function validateMedCard(card: MedCard): ValidationResult & { warnings: s
 
   // Context leakage detection
   const contextLeaks = /\b(this patient|the drug above|as mentioned|the above)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 
@@ -404,6 +432,8 @@ export function validateLatex(content: string): { valid: boolean; issues: string
 export function validateStemMCard(card: StemMCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -420,15 +450,15 @@ export function validateStemMCard(card: StemMCard): ValidationResult & { warning
     errors.push('Source quote is missing or too short');
   }
 
-  // Validate LaTeX in back field
-  const latexValidation = validateLatex(card.back);
+  // Validate LaTeX in back field (use stripped text to avoid false positives from HTML)
+  const latexValidation = validateLatex(backText);
   if (!latexValidation.valid) {
     warnings.push(...latexValidation.issues);
   }
 
   // Check formula cards have variables defined
   if (card.stem_m_metadata.card_subtype === 'formula_card') {
-    const hasVariablesInBack = /where\s+/.test(card.back.toLowerCase());
+    const hasVariablesInBack = /where\s+/.test(backText.toLowerCase());
     const hasVariablesInMetadata =
       card.stem_m_metadata.variables && Object.keys(card.stem_m_metadata.variables).length > 0;
 
@@ -437,7 +467,7 @@ export function validateStemMCard(card: StemMCard): ValidationResult & { warning
     }
   }
 
-  // Cloze syntax validation
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -447,7 +477,7 @@ export function validateStemMCard(card: StemMCard): ValidationResult & { warning
 
   // Context leakage detection
   const contextLeaks = /\b(this equation|the above|as shown|this formula)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 
@@ -565,6 +595,8 @@ export function isIDEAnswerable(content: string): boolean {
 export function validateStemCSCard(card: StemCSCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -581,8 +613,8 @@ export function validateStemCSCard(card: StemCSCard): ValidationResult & { warni
     errors.push('Source quote is missing or too short');
   }
 
-  // Validate code blocks
-  const codeValidation = validateCodeBlock(card.front + card.back);
+  // Validate code blocks (use stripped text to avoid matching HTML tags as code issues)
+  const codeValidation = validateCodeBlock(frontText + backText);
   if (!codeValidation.valid) {
     warnings.push(...codeValidation.issues);
   }
@@ -601,7 +633,7 @@ export function validateStemCSCard(card: StemCSCard): ValidationResult & { warni
     }
   }
 
-  // Cloze syntax validation (should be rare in STEM-CS)
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -612,7 +644,7 @@ export function validateStemCSCard(card: StemCSCard): ValidationResult & { warni
 
   // Context leakage detection
   const contextLeaks = /\b(the function above|this variable|as shown|the code above)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 
@@ -714,6 +746,8 @@ export function validateFormula(
 export function validateFinCard(card: FinCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -732,7 +766,7 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
 
   // Validate formula cards have variable definitions
   if (card.fin_metadata.card_subtype === 'formula_card') {
-    const formulaValidation = validateFormula(card.back, card.fin_metadata.variables);
+    const formulaValidation = validateFormula(backText, card.fin_metadata.variables);
     if (!formulaValidation.valid) {
       warnings.push(...formulaValidation.issues);
     }
@@ -740,7 +774,7 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
 
   // Check ethics cards have violation specified
   if (card.fin_metadata.card_subtype === 'ethics_card') {
-    if (!card.fin_metadata.ethical_violation && card.back.toLowerCase().includes('yes')) {
+    if (!card.fin_metadata.ethical_violation && backText.toLowerCase().includes('yes')) {
       warnings.push('Ethics violation card should specify which standard was violated in metadata');
     }
   }
@@ -750,7 +784,7 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
     warnings.push('Standard card should specify which standard (GAAP, IFRS, etc.) in metadata');
   }
 
-  // Cloze syntax validation
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -760,7 +794,7 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
 
   // Context leakage detection
   const contextLeaks = /\b(this ratio|the company above|as calculated|this stock)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 
@@ -867,6 +901,7 @@ export function validateCitation(citation: string): { valid: boolean; issues: st
 export function validateLawCard(card: LawCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -909,7 +944,7 @@ export function validateLawCard(card: LawCard): ValidationResult & { warnings: s
     warnings.push('Rule elements card should have elements array in metadata');
   }
 
-  // Cloze syntax validation
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -919,7 +954,7 @@ export function validateLawCard(card: LawCard): ValidationResult & { warnings: s
 
   // Context leakage detection
   const contextLeaks = /\b(this case|the rule above|as discussed|this statute)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 
@@ -980,6 +1015,8 @@ export function filterAndValidateLawCards(output: LawGenerateOutput): {
 export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -998,18 +1035,18 @@ export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings:
 
   // Check identification cards have image flag or description
   if (card.arts_metadata.card_subtype === 'identification_card') {
-    if (!card.front.includes('[Image:') && !card.arts_metadata.image_recommended) {
+    if (!frontText.includes('[Image:') && !card.arts_metadata.image_recommended) {
       warnings.push('Identification card may need image_recommended flag or [Image: description]');
     }
   }
 
   // Check for interpretive language that shouldn't be in factual cards
   const interpretivePatterns = /\b(seems to|might|perhaps|could represent|evokes|symbolize)\b/i;
-  if (interpretivePatterns.test(card.back)) {
+  if (interpretivePatterns.test(backText)) {
     warnings.push('Card may contain subjective interpretation—verify only facts are included');
   }
 
-  // Cloze syntax validation (should be rare in ARTS)
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -1020,7 +1057,7 @@ export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings:
 
   // Context leakage detection
   const contextLeaks = /\b(this painting|the piece above|as shown|this work)\b/i;
-  if (contextLeaks.test(card.front) && !card.front.includes('[Image:')) {
+  if (contextLeaks.test(frontText) && !frontText.includes('[Image:')) {
     errors.push('Question may not be self-contained');
   }
 
@@ -1080,6 +1117,8 @@ export function filterAndValidateArtsCards(output: ArtsGenerateOutput): {
 export function validateSkillCard(card: SkillCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
+  const backText = stripHtmlTags(card.back);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -1098,18 +1137,18 @@ export function validateSkillCard(card: SkillCard): ValidationResult & { warning
 
   // Check situation cards end with a question
   if (card.skill_metadata.card_subtype === 'situation_response') {
-    if (!card.front.includes('?')) {
+    if (!frontText.includes('?')) {
       warnings.push('Situation card should end with a question');
     }
   }
 
   // Check for vague responses in situation cards
   const vaguePatterns = /\b(it depends|sometimes|usually|often|maybe)\b/i;
-  if (vaguePatterns.test(card.back) && card.skill_metadata.card_subtype === 'situation_response') {
+  if (vaguePatterns.test(backText) && card.skill_metadata.card_subtype === 'situation_response') {
     warnings.push('Situation response should be definitive—avoid vague answers');
   }
 
-  // Cloze syntax validation (should be rare in SKILL)
+  // Cloze syntax validation (check raw HTML — {{c1::}} markers are in the raw string)
   if (card.card_type === 'cloze') {
     const clozePattern = /\{\{c\d+::.*?\}\}/;
     if (!clozePattern.test(card.front)) {
@@ -1120,7 +1159,7 @@ export function validateSkillCard(card: SkillCard): ValidationResult & { warning
 
   // Context leakage detection
   const contextLeaks = /\b(this position|the move above|as shown|this board)\b/i;
-  if (contextLeaks.test(card.front) && !card.front.includes('[Position:') && !card.front.includes('[Image:')) {
+  if (contextLeaks.test(frontText) && !frontText.includes('[Position:') && !frontText.includes('[Image:')) {
     errors.push('Question may not be self-contained');
   }
 
@@ -1191,6 +1230,7 @@ export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
 export function validateMemCard(card: MemCard): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const frontText = stripHtmlTags(card.front);
 
   // Confidence thresholds
   if (card.confidence_scores.atomicity < 0.7) {
@@ -1229,7 +1269,7 @@ export function validateMemCard(card: MemCard): ValidationResult & { warnings: s
 
   // Context leakage detection
   const contextLeaks = /\b(this technique|the method above|as described|as shown)\b/i;
-  if (contextLeaks.test(card.front)) {
+  if (contextLeaks.test(frontText)) {
     errors.push('Question may not be self-contained');
   }
 

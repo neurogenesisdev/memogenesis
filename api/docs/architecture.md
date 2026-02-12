@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-11*
+*Last updated: 2026-02-12*
 
 ---
 
@@ -99,7 +99,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
-| Domain prompts | ✅ Created | All 10 domains: LANG, GENERAL, MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| Domain prompts (v1.0.0) | ✅ Created | All 10 domains: LANG, GENERAL, MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| Domain prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains |
 | TTS/Image hints | ✅ Added | `audio_recommended`, `image_recommended` optional fields in all domain metadata |
 | Card validators | ✅ Created | `src/services/cardValidator.ts` — Validators for all 10 domains |
 | `/cards/generate` endpoint | ✅ Created | Multi-domain dispatch via `getDomainConfig()` |
@@ -140,7 +141,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
-| Unit tests | ✅ Created | 240 total tests (66 validator, 27 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
+| Unit tests | ✅ Created | 292 total tests (104 validator, 28 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
 
 ### Phase 5: Postponed
 

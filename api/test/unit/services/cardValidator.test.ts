@@ -6,6 +6,13 @@ import {
   filterAndValidateGeneralCards,
   validateMedCard,
   filterAndValidateMedCards,
+  validateStemMCard,
+  validateStemCSCard,
+  validateFinCard,
+  validateLawCard,
+  validateArtsCard,
+  validateSkillCard,
+  validateMemCard,
   isCJKDominant,
   checkAnswerLength,
 } from '../../../src/services/cardValidator';
@@ -16,6 +23,13 @@ import type {
   GeneralGenerateOutput,
   MedCard,
   MedGenerateOutput,
+  StemMCard,
+  StemCSCard,
+  FinCard,
+  LawCard,
+  ArtsCard,
+  SkillCard,
+  MemCard,
 } from '../../../src/lib/validation/cards';
 
 // --- Helpers ---
@@ -168,6 +182,94 @@ describe('validateLANGCard', () => {
     expect(result.valid).toBe(false);
     expect(result.errors.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('passes a valid v1.2.0 HTML vocabulary card', () => {
+    const card = makeValidCard({
+      front: '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div><div class="fc-reading">たべる</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div></div>',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+    expect(result.warnings).toHaveLength(0);
+  });
+
+  it('does not detect ruby furigana as inline reading', () => {
+    const card = makeValidCard({
+      front: '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div></div>',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('does not detect <rt> content as inline reading', () => {
+    // Confirms that /[(\uff08]...[)\uff09]/ regex ignores <rt> tags
+    const card = makeValidCard({
+      front: '<ruby>飲<rt>の</rt></ruby>む',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('still detects parenthesized readings in HTML cards', () => {
+    const card = makeValidCard({
+      front: '<div class="fc-front"><div class="fc-word">食べる(たべる)</div></div>',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Inline reading detected in front field — use lang_metadata.reading instead');
+  });
+
+  it('warns when fc- classes present but fc-front missing', () => {
+    const card = makeValidCard({
+      front: '<div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div>',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toContain('Card uses fc-* classes but missing fc-front wrapper');
+  });
+
+  it('validates both plain text and HTML cards as valid', () => {
+    // Plain text (backward compatibility)
+    const plainCard = makeValidCard({ front: '食べる', back: 'to eat' });
+    const plainResult = validateLANGCard(plainCard);
+    expect(plainResult.valid).toBe(true);
+
+    // HTML (v1.2.0)
+    const htmlCard = makeValidCard({
+      front: '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">to eat</div></div></div>',
+    });
+    const htmlResult = validateLANGCard(htmlCard);
+    expect(htmlResult.valid).toBe(true);
+  });
+
+  it('rejects cloze card with ruby inside cloze deletion', () => {
+    const card = makeValidClozeCard({
+      front: '図書館{{c1::<ruby>で<rt>で</rt></ruby>}}勉強します。',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Ruby furigana detected inside cloze deletion — Anki cannot render HTML inside {{c1::}}');
+  });
+
+  it('passes cloze card with ruby outside cloze deletion', () => {
+    const card = makeValidClozeCard({
+      front: '<div class="fc-front"><div class="fc-cloze"><ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby>{{c1::で}}<ruby>勉<rt>べん</rt></ruby><ruby>強<rt>きょう</rt></ruby>します。</div></div>',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('passes cloze card with ruby before and after cloze', () => {
+    const card = makeValidClozeCard({
+      front: '<ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby><ruby>で<rt>で</rt></ruby>{{c1::勉強}}します。',
+    });
+    const result = validateLANGCard(card);
+    expect(result.valid).toBe(true);
+  });
 });
 
 describe('filterAndValidateCards', () => {
@@ -221,6 +323,21 @@ describe('filterAndValidateCards', () => {
     expect(result.valid).toHaveLength(0);
     expect(result.rejected).toHaveLength(0);
     expect(result.unsuitable).toHaveLength(1);
+  });
+
+  it('collects warnings from validated cards', () => {
+    const output: LANGGenerateOutput = {
+      cards: [
+        makeValidCard({
+          front: '<div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div>',
+        }),
+      ],
+      unsuitable_content: [],
+    };
+
+    const result = filterAndValidateCards(output);
+    expect(result.valid).toHaveLength(1);
+    expect(result.warnings).toContain('Card uses fc-* classes but missing fc-front wrapper');
   });
 });
 
@@ -713,6 +830,398 @@ describe('validateMedCard — CJK answer length', () => {
     const result = validateMedCard(card);
     expect(result.valid).toBe(true);
     expect(result.warnings.some((w) => w.includes('soft limit is 30'))).toBe(true);
+  });
+});
+
+// --- Domain helpers for STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM ---
+
+function makeValidStemMCard(overrides: Partial<StemMCard> = {}): StemMCard {
+  return {
+    front: 'What is the quadratic formula?',
+    back: '\\( x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} \\)',
+    card_type: 'basic',
+    tags: ['field::algebra', 'type::formula'],
+    notes: 'Used to solve ax² + bx + c = 0',
+    source_quote: 'The quadratic formula is x = (-b ± √(b²-4ac)) / 2a.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    stem_m_metadata: {
+      card_subtype: 'formula_card',
+      field: 'algebra',
+      difficulty_level: 'precalculus',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidStemCSCard(overrides: Partial<StemCSCard> = {}): StemCSCard {
+  return {
+    front: 'What is the time complexity of binary search?',
+    back: 'O(log n)',
+    card_type: 'basic',
+    tags: ['field::algorithms', 'type::complexity'],
+    notes: 'Requires sorted array',
+    source_quote: 'Binary search runs in O(log n) time.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    stem_cs_metadata: {
+      card_subtype: 'complexity_card',
+      field: 'algorithms',
+      difficulty_level: 'beginner',
+      runnable: false,
+      time_complexity: 'O(log n)',
+      space_complexity: 'O(1)',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidFinCard(overrides: Partial<FinCard> = {}): FinCard {
+  return {
+    front: 'What is the current ratio formula?',
+    back: 'Current Ratio = Current Assets / Current Liabilities',
+    card_type: 'basic',
+    tags: ['field::accounting', 'type::ratio'],
+    notes: 'Measures short-term liquidity',
+    source_quote: 'The current ratio is calculated as current assets divided by current liabilities.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    fin_metadata: {
+      card_subtype: 'ratio_card',
+      field: 'accounting',
+      difficulty_level: 'foundational',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidLawCard(overrides: Partial<LawCard> = {}): LawCard {
+  return {
+    front: 'What are the elements of negligence?',
+    back: 'Duty, Breach, Causation, Damages',
+    card_type: 'basic',
+    tags: ['field::torts', 'type::elements'],
+    notes: 'Mnemonic: DBCD',
+    source_quote: 'Negligence requires duty, breach, causation, and damages.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    law_metadata: {
+      card_subtype: 'rule_elements',
+      field: 'torts',
+      difficulty_level: '1L',
+      jurisdiction: 'federal',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidArtsCard(overrides: Partial<ArtsCard> = {}): ArtsCard {
+  return {
+    front: 'Who painted Starry Night?',
+    back: 'Vincent van Gogh (1889)',
+    card_type: 'basic',
+    tags: ['field::visual-arts', 'movement::post-impressionism'],
+    notes: 'Painted during his stay at Saint-Rémy asylum',
+    source_quote: 'Starry Night was painted by Vincent van Gogh in June 1889.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    arts_metadata: {
+      card_subtype: 'work_card',
+      field: 'visual_arts',
+      difficulty_level: 'survey',
+      movement: 'post_impressionism',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidSkillCard(overrides: Partial<SkillCard> = {}): SkillCard {
+  return {
+    front: 'In chess, what is the best first response to 1.e4?',
+    back: '1...e5 (King\'s Pawn) or 1...c5 (Sicilian Defense)',
+    card_type: 'basic',
+    tags: ['category::board-games', 'skill::chess-openings'],
+    notes: 'Sicilian Defense is statistically highest-scoring for Black',
+    source_quote: 'The most popular responses to 1.e4 are 1...e5 and 1...c5.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    skill_metadata: {
+      card_subtype: 'situation_response',
+      category: 'board_games',
+      specific_skill: 'chess openings',
+      difficulty_level: 'beginner',
+    },
+    ...overrides,
+  };
+}
+
+function makeValidMemCard(overrides: Partial<MemCard> = {}): MemCard {
+  return {
+    front: 'What is the Method of Loci?',
+    back: 'A memory technique that places items along a familiar route',
+    card_type: 'basic',
+    tags: ['technique::method-of-loci', 'type::definition'],
+    notes: 'Also called the Memory Palace technique',
+    source_quote: 'The method of loci involves associating items with locations along a route.',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    mem_metadata: {
+      card_subtype: 'technique_definition',
+      technique: 'method_of_loci',
+      difficulty_level: 'beginner',
+      requires_personal_imagery: true,
+    },
+    ...overrides,
+  };
+}
+
+// --- HTML validation tests for all 9 non-LANG domains ---
+
+describe('HTML validation — GENERAL domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidGeneralCard({
+      front: '<div class="fc-front"><div class="fc-word">What is photosynthesis?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Plants convert sunlight to glucose and oxygen</div></div><div class="fc-section fc-meta"><span class="fc-tag">category::biology</span></div></div>',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidGeneralCard();
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidGeneralCard({
+      front: '<div class="fc-front"><div class="fc-word">What is this process called?</div></div>',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Question may not be self-contained (contains "this", "that", etc.)');
+  });
+
+  it('strips HTML before answer length check', () => {
+    const card = makeValidGeneralCard({
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">This is a very long answer that has way too many words and exceeds the hard limit of twenty words that we set for concise answers in the system</div></div></div>',
+    });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('exceeding 20-word hard limit'))).toBe(true);
+  });
+});
+
+describe('HTML validation — MED domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidMedCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the mechanism of action of metformin?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Decreases hepatic gluconeogenesis and increases insulin sensitivity</div></div><div class="fc-section fc-meta"><span class="fc-tag">subdomain::pharmacology</span></div></div>',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidMedCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the mechanism of this patient drug?</div></div>',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Question may not be self-contained');
+  });
+
+  it('strips HTML before answer length check', () => {
+    const card = makeValidMedCard({
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">This is a very long answer that has way too many words and exceeds the hard limit of twenty words that we set for concise answers in the medical flashcard system</div></div></div>',
+    });
+    const result = validateMedCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('exceeding 20-word hard limit'))).toBe(true);
+  });
+});
+
+describe('HTML validation — STEM-M domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidStemMCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the quadratic formula?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Formula</div><div class="fc-content">\\( x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} \\)</div></div><div class="fc-section fc-meta"><span class="fc-tag">field::algebra</span></div></div>',
+    });
+    const result = validateStemMCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidStemMCard();
+    const result = validateStemMCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidStemMCard({
+      front: '<div class="fc-front"><div class="fc-word">What is this equation?</div></div>',
+    });
+    const result = validateStemMCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — STEM-CS domain', () => {
+  it('accepts HTML card with fc-* classes and <pre><code>', () => {
+    const card = makeValidStemCSCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the time complexity of binary search?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">O(log n)</div></div><div class="fc-section fc-code"><div class="fc-heading">Code</div><div class="fc-content"><pre><code class="language-python">def binary_search(arr, target):\n    lo, hi = 0, len(arr) - 1</code></pre></div></div><div class="fc-section fc-meta"><span class="fc-tag">field::algorithms</span></div></div>',
+    });
+    const result = validateStemCSCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidStemCSCard();
+    const result = validateStemCSCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidStemCSCard({
+      front: '<div class="fc-front"><div class="fc-word">What does this variable store?</div></div>',
+    });
+    const result = validateStemCSCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — FIN domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidFinCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the current ratio formula?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">Current Ratio = Current Assets / Current Liabilities</div></div><div class="fc-section fc-formula"><div class="fc-heading">Formula</div><div class="fc-content">\\( CR = \\frac{CA}{CL} \\)</div></div><div class="fc-section fc-meta"><span class="fc-tag">field::accounting</span></div></div>',
+    });
+    const result = validateFinCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidFinCard();
+    const result = validateFinCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidFinCard({
+      front: '<div class="fc-front"><div class="fc-word">What is this ratio used for?</div></div>',
+    });
+    const result = validateFinCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — LAW domain', () => {
+  it('accepts HTML card with fc-* classes and fc-source', () => {
+    const card = makeValidLawCard({
+      front: '<div class="fc-front"><div class="fc-word">What are the elements of negligence?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">Duty, Breach, Causation, Damages</div></div><div class="fc-section fc-source"><div class="fc-heading">Citation</div><div class="fc-content"><em>Palsgraf v. Long Island R.R. Co.</em>, 248 N.Y. 339 (1928)</div></div><div class="fc-section fc-meta"><span class="fc-tag">field::torts</span></div></div>',
+    });
+    const result = validateLawCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidLawCard();
+    const result = validateLawCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidLawCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the holding of this case?</div></div>',
+    });
+    const result = validateLawCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — ARTS domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidArtsCard({
+      front: '<div class="fc-front"><div class="fc-word">Who painted Starry Night?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">Vincent van Gogh (1889)</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Painted at Saint-Rémy asylum</div></div><div class="fc-section fc-meta"><span class="fc-tag">field::visual-arts</span></div></div>',
+    });
+    const result = validateArtsCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidArtsCard();
+    const result = validateArtsCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidArtsCard({
+      front: '<div class="fc-front"><div class="fc-word">Who painted this work?</div></div>',
+    });
+    const result = validateArtsCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — SKILL domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidSkillCard({
+      front: '<div class="fc-front"><div class="fc-word">In chess, what is the best first response to 1.e4?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">1...e5 (King\'s Pawn) or 1...c5 (Sicilian Defense)</div></div><div class="fc-section fc-meta"><span class="fc-tag">category::board-games</span></div></div>',
+    });
+    const result = validateSkillCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidSkillCard();
+    const result = validateSkillCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidSkillCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the best move as shown on this board?</div></div>',
+    });
+    const result = validateSkillCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
+  });
+});
+
+describe('HTML validation — MEM domain', () => {
+  it('accepts HTML card with fc-* classes', () => {
+    const card = makeValidMemCard({
+      front: '<div class="fc-front"><div class="fc-word">What is the Method of Loci?</div></div>',
+      back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">A memory technique that places items along a familiar route</div></div><div class="fc-section fc-meta"><span class="fc-tag">technique::method-of-loci</span></div></div>',
+    });
+    const result = validateMemCard(card);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+  });
+
+  it('accepts plain text card (backward compat)', () => {
+    const card = makeValidMemCard();
+    const result = validateMemCard(card);
+    expect(result.valid).toBe(true);
+  });
+
+  it('strips HTML before context leak detection', () => {
+    const card = makeValidMemCard({
+      front: '<div class="fc-front"><div class="fc-word">What does this technique improve?</div></div>',
+    });
+    const result = validateMemCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('self-contained'))).toBe(true);
   });
 });
 
