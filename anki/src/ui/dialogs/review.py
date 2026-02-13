@@ -110,6 +110,7 @@ class ReviewDialog(QDialog):
         self._result = result
         self._mw = mw_ref
         self._card_widgets: List[_CardWidget] = []
+        self._created_cards: List[GeneratedCard] = []
 
         self.setWindowTitle("Flashcard Tools - Review Cards")
         self.setMinimumWidth(self.MIN_WIDTH)
@@ -263,6 +264,7 @@ class ReviewDialog(QDialog):
             return
 
         deck_name = self._deck_combo.currentText()
+        self._created_cards = list(checked_cards)
 
         count = create_notes_in_anki(self._mw, checked_cards, deck_id)
         tooltip(
@@ -273,3 +275,7 @@ class ReviewDialog(QDialog):
             "Created %d cards in deck '%s'", count, deck_name
         )
         self.accept()
+
+    def get_created_cards(self) -> List[GeneratedCard]:
+        """Return the list of cards that were created."""
+        return list(self._created_cards)

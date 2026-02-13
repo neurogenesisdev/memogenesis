@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-11 (Phase 6 complete)*
+*Last updated: 2026-02-13 (Phase 7c complete)*
 
 ---
 
@@ -143,6 +143,20 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Packaging | ✅ Done | `tools/package.py` → `dist/flashcard-tools.ankiaddon` (27 files, 33KB) |
 | Tests | ✅ Done | 16 settings tests + 3 security tests in `tests/test_settings.py` and `tests/test_enhance.py` |
 
+### Phase 7c: CSS Stylesheet Injection (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Stylesheet module | ✅ Done | `src/styles/stylesheet.py` — `FC_STYLESHEET` constant with all `fc-*` classes, CSS custom properties, night mode |
+| Injection functions | ✅ Done | `inject_stylesheet()`, `remove_stylesheet()` — idempotent, marker-based detection |
+| Collection helpers | ✅ Done | `inject_into_notetype()`, `remove_from_notetype()`, `get_styled_notetypes()` |
+| Styles dialog | ✅ Done | `src/ui/dialogs/styles.py` — note type checkboxes, preview CSS, apply/cancel |
+| Menu integration | ✅ Done | `src/hooks.py` — "Install Card Styles..." action, accessible without login |
+| Auto-prompt (generate) | ✅ Done | After card creation, prompts to add styles to used note types |
+| Auto-prompt (enhance) | ✅ Done | After enhancement, prompts to add styles to enhanced note types |
+| Config additions | ✅ Done | `styled_note_types`, `auto_prompt_styles` in config |
+| Tests | ✅ Done | 22 tests in `tests/test_styles.py` — stylesheet, inject/remove, config |
+
 ## Data Flow: Card Generation
 
 ```
@@ -238,7 +252,9 @@ All persistent state stored via Anki's config system:
     },
     "default_domain": "general",
     "auto_enhance_on_review": false,
-    "enhance_batch_size": 10
+    "enhance_batch_size": 10,
+    "styled_note_types": [],        # Note types with FC styles injected
+    "auto_prompt_styles": true       # Prompt to add styles after generate/enhance
 }
 ```
 

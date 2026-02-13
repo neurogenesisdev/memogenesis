@@ -8,7 +8,7 @@ created by the controller and passed as constructor args.
 In tests, use AddonConfig.create_test_config() to avoid Anki deps.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from .logging import logger
 
@@ -35,6 +35,8 @@ _DEFAULTS: Dict[str, Any] = {
     "default_max_cards": 10,
     "auto_enhance_on_review": False,
     "enhance_batch_size": 10,
+    "styled_note_types": [],
+    "auto_prompt_styles": True,
 }
 
 
@@ -214,6 +216,30 @@ class AddonConfig:
 
     def set_enhance_batch_size(self, value: int) -> None:
         self._set("enhance_batch_size", max(1, min(100, int(value))))
+
+    # --- Styles config ---
+
+    def get_styled_note_types(self) -> List[str]:
+        val = self._get("styled_note_types", [])
+        if isinstance(val, list):
+            return list(val)
+        return []
+
+    def set_styled_note_types(self, value: List[str]) -> None:
+        self._set("styled_note_types", list(value))
+
+    def add_styled_note_type(self, name: str) -> None:
+        current = self.get_styled_note_types()
+        if name not in current:
+            current.append(name)
+            self.set_styled_note_types(current)
+
+    def get_auto_prompt_styles(self) -> bool:
+        val = self._get("auto_prompt_styles", True)
+        return bool(val)
+
+    def set_auto_prompt_styles(self, value: bool) -> None:
+        self._set("auto_prompt_styles", bool(value))
 
     def get_defaults(self) -> Dict[str, Any]:
         """Return a copy of the built-in defaults."""

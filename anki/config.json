@@ -17,5 +17,7 @@
     "default_difficulty": "intermediate",
     "default_max_cards": 10,
     "auto_enhance_on_review": false,
-    "enhance_batch_size": 10
+    "enhance_batch_size": 10,
+    "styled_note_types": [],
+    "auto_prompt_styles": true
 }

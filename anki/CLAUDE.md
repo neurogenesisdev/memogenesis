@@ -2,13 +2,13 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: 6 — Complete (Settings & Polish) — All phases done
-- **Last Session**: 2026-02-11 — Phase 6 implemented (98 tests, all passing)
+- **Phase**: 7c — Complete (CSS Stylesheet Injection)
+- **Last Session**: 2026-02-13 — Phase 7c implemented (120 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
 <!-- Update at start of each session -->
 
 ## Next Session Tasks
-1. **Manual testing & polish** — Smoke test all features end-to-end in Anki, fix any issues found
+1. **Manual testing & polish** — Smoke test card styles in Anki, verify styled rendering in reviewer
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
@@ -115,6 +115,7 @@ flashcard-anki/
 │   │   │   ├── generate.py  # Card generation dialog
 │   │   │   ├── enhance.py   # Enhancement options dialog
 │   │   │   ├── settings.py  # Settings dialog
+│   │   │   ├── styles.py    # Card styles dialog
 │   │   │   └── usage.py     # Usage stats dialog
 │   │   ├── widgets/
 │   │   │   ├── card_preview.py   # Card preview
@@ -127,6 +128,8 @@ flashcard-anki/
 │   │   ├── processor.py     # Enhancement orchestration
 │   │   ├── media.py         # Media file handling
 │   │   └── fields.py        # Field manipulation
+│   ├── styles/
+│   │   └── stylesheet.py    # CSS stylesheet injection
 │   ├── hooks.py             # Anki hook registrations
 │   └── utils/
 │       ├── config.py        # Configuration management
@@ -135,6 +138,7 @@ flashcard-anki/
 │   ├── test_api.py
 │   ├── test_generate.py
 │   ├── test_enhance.py
+│   ├── test_styles.py
 │   └── conftest.py
 ├── tools/
 │   └── package.py           # Build script for .ankiaddon

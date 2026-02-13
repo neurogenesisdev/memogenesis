@@ -5,13 +5,17 @@ Provides setup_menu() for module-load time (disabled items)
 and enable_hooks() for after profile loads (enables items).
 """
 
-from typing import Any, Optional
+from typing import Any, List, Optional, Set
 
 from aqt import gui_hooks, mw
 from aqt.qt import QAction, QMenu
-from aqt.utils import qconnect, tooltip
+from aqt.utils import askUser, qconnect, tooltip
 
 from .api.client import FlashcardApiClient
+from .styles.stylesheet import (
+    inject_into_notetype,
+    is_stylesheet_injected,
+)
 from .utils.config import AddonConfig
 from .utils.logging import logger
 
@@ -21,6 +25,7 @@ _menu: Optional[QMenu] = None
 _login_action: Optional[QAction] = None
 _logout_action: Optional[QAction] = None
 _generate_action: Optional[QAction] = None
+_styles_action: Optional[QAction] = None
 _settings_action: Optional[QAction] = None
 
 # Controller reference captured by enable_hooks
@@ -36,7 +41,7 @@ def setup_menu() -> None:
     profile_did_open.
     """
     global _menu, _login_action, _logout_action, _generate_action
-    global _settings_action
+    global _styles_action, _settings_action
 
     _menu = QMenu("Flashcard Tools", mw)
     mw.form.menuTools.addMenu(_menu)
@@ -55,6 +60,10 @@ def setup_menu() -> None:
     _generate_action = QAction("Generate Cards...", mw)
     _generate_action.setEnabled(False)
     _menu.addAction(_generate_action)
+
+    _styles_action = QAction("Install Card Styles...", mw)
+    _styles_action.setEnabled(False)
+    _menu.addAction(_styles_action)
 
     _menu.addSeparator()
 
@@ -81,6 +90,10 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
 
     if _generate_action is not None:
         qconnect(_generate_action.triggered, _on_generate)
+
+    if _styles_action is not None:
+        _styles_action.setEnabled(True)
+        qconnect(_styles_action.triggered, _on_install_styles)
 
     if _settings_action is not None:
         _settings_action.setEnabled(True)
@@ -158,7 +171,16 @@ def _on_generate() -> None:
             parent=mw,
         )
         mw._flashcard_review_dialog = review  # type: ignore[attr-defined]
-        review.exec()
+        if review.exec():
+            created = review.get_created_cards()
+            card_types: Set[str] = {c.card_type for c in created}
+            notetype_names: List[str] = []
+            if any(ct == "cloze" for ct in card_types):
+                notetype_names.append("Cloze")
+            if any(ct != "cloze" for ct in card_types):
+                notetype_names.append("Basic")
+            if notetype_names:
+                _check_and_prompt_styles(notetype_names)
 
 
 def _on_settings() -> None:
@@ -255,6 +277,89 @@ def _on_enhance_from_browser(browser: Any) -> None:
                 msg += f" ({unchanged} unchanged)"
         tooltip(msg, parent=browser)
 
+        if enhanced > 0:
+            names = _get_notetype_names_for_notes(
+                mw.col, selected
+            )
+            if names:
+                _check_and_prompt_styles(names)
+
+
+# ------------------------------------------------------------------
+# Styles helpers
+# ------------------------------------------------------------------
+
+def _on_install_styles() -> None:
+    """Show the styles management dialog."""
+    if _config is None:
+        return
+
+    from .ui.dialogs.styles import StylesDialog
+
+    dialog = StylesDialog(
+        config=_config,
+        mw_ref=mw,
+        parent=mw,
+    )
+    mw._flashcard_styles_dialog = dialog  # type: ignore[attr-defined]
+    dialog.exec()
+
+
+def _check_and_prompt_styles(notetype_names: List[str]) -> None:
+    """Prompt user to install FC styles on note types if needed."""
+    if _config is None:
+        return
+    if not _config.get_auto_prompt_styles():
+        return
+
+    col = mw.col
+    needs_styling: List[str] = []
+
+    for name in notetype_names:
+        if name in _config.get_styled_note_types():
+            continue
+        model = col.models.by_name(name)
+        if model is None:
+            continue
+        if is_stylesheet_injected(model["css"]):
+            continue
+        needs_styling.append(name)
+
+    if not needs_styling:
+        return
+
+    names_str = ", ".join(needs_styling)
+    if askUser(
+        "Your cards use styled formatting. Add Flashcard "
+        f"Tools styles to {names_str}?\n\n"
+        "(You can customize later in Anki's card template "
+        "editor)",
+        parent=mw,
+    ):
+        for name in needs_styling:
+            inject_into_notetype(col, name)
+            _config.add_styled_note_type(name)
+        tooltip(
+            f"Styles added to {names_str}", parent=mw
+        )
+
+
+def _get_notetype_names_for_notes(
+    col: Any, note_ids: List[Any], limit: int = 10
+) -> List[str]:
+    """Get unique note type names for a list of note IDs."""
+    names: Set[str] = set()
+    for nid in note_ids:
+        try:
+            note = col.get_note(nid)
+            nt_name = note.note_type()["name"]
+            names.add(nt_name)
+            if len(names) >= limit:
+                break
+        except Exception:
+            continue
+    return list(names)
+
 
 # ------------------------------------------------------------------
 # Menu state management
@@ -286,9 +391,11 @@ def _update_menu_state() -> None:
 
 def _on_profile_close() -> None:
     """Cleanup when profile closes."""
-    global _config, _client, _generate_action, _settings_action
+    global _config, _client
+    global _generate_action, _styles_action, _settings_action
     _config = None
     _client = None
     _generate_action = None
+    _styles_action = None
     _settings_action = None
     logger.info("Profile closing, Flashcard Tools cleaned up")
