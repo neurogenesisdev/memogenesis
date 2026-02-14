@@ -28,6 +28,8 @@ export const JA_HOOK: LangHook = {
 - Add per-kanji \`<ruby>\` annotations for furigana: \`<ruby>食<rt>た</rt></ruby>べる\`
 - The \`lang_metadata.reading\` field is STILL REQUIRED (for search/programmatic access).
 - Parenthesized readings like \`食べる(たべる)\` or \`食べる（たべる）\` are FORBIDDEN — use \`<ruby>\` tags instead.
+- Furigana applies to ALL kanji in the card, including example sentences inside fc-example sections. No kanji should appear without a \`<ruby>\` annotation.
+- For jukujikun (熟字訓) compounds where the reading applies to the whole word rather than individual kanji (e.g. 今日=きょう, 大人=おとな, 昨日=きのう), use group ruby: \`<ruby>今日<rt>きょう</rt></ruby>\`. Do NOT split the reading across individual kanji.
 - Do NOT place \`<ruby>\` tags inside \`{{c1::}}\` cloze deletions — Anki cannot render HTML inside cloze markers.`,
 
   cardTypeRules: '',
@@ -51,7 +53,7 @@ Front:
 
 Back:
 \`\`\`html
-<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">毎朝パンを食べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>
+<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>
 \`\`\`
 
 ### Template: Vocabulary Production (English → Japanese)
@@ -64,7 +66,7 @@ Note: No furigana on the English front — production cards test recall without 
 
 Back:
 \`\`\`html
-<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">毎朝パンを食べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>
+<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>
 \`\`\`
 
 ### Template: Grammar Cloze
@@ -84,7 +86,7 @@ Front:
 
 Back:
 \`\`\`html
-<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">"I humbly receive" — said before eating.</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">いただきます！今日の料理はおいしそうですね。</span><span class="fc-en">Let's eat! Today's food looks delicious.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">formal</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::expression</span></div></div>
+<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">"I humbly receive" — said before eating.</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">いただきます！<ruby>今日<rt>きょう</rt></ruby>の<ruby>料<rt>りょう</rt></ruby><ruby>理<rt>り</rt></ruby>はおいしそうですね。</span><span class="fc-en">Let's eat! Today's food looks delicious.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">formal</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::expression</span></div></div>
 \`\`\``,
 
   metadataSchemaExtensions: {
@@ -105,7 +107,7 @@ Back:
             front:
               '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div><div class="fc-reading">たべる</div></div>',
             back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">毎朝パンを食べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. One of the most common verbs in daily conversation.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
+              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. One of the most common verbs in daily conversation.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
             card_type: 'basic',
             tags: ['jlpt::n5', 'pos::verb', 'topic::food', 'direction::recognition'],
             notes: 'Ichidan (る) verb. One of the most common verbs in daily conversation.',
@@ -127,7 +129,7 @@ Back:
           {
             front: '<div class="fc-front"><div class="fc-word">to eat</div></div>',
             back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">毎朝パンを食べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. One of the most common verbs in daily conversation.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
+              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. One of the most common verbs in daily conversation.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
             card_type: 'basic',
             tags: ['jlpt::n5', 'pos::verb', 'topic::food', 'direction::production'],
             notes: 'Ichidan (る) verb. One of the most common verbs in daily conversation.',
@@ -195,7 +197,7 @@ Back:
           {
             front: '<div class="fc-front"><div class="fc-word">いただきます</div></div>',
             back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">"I humbly receive" — said before eating to express gratitude for the food.</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">いただきます！今日の料理はおいしそうですね。</span><span class="fc-en">Let\'s eat! Today\'s food looks delicious.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Used at the start of every meal. The humble form of もらう (to receive).</div></div><div class="fc-section fc-meta"><span class="fc-register">formal</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::expression</span></div></div>',
+              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">"I humbly receive" — said before eating to express gratitude for the food.</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">いただきます！<ruby>今日<rt>きょう</rt></ruby>の<ruby>料<rt>りょう</rt></ruby><ruby>理<rt>り</rt></ruby>はおいしそうですね。</span><span class="fc-en">Let\'s eat! Today\'s food looks delicious.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Used at the start of every meal. The humble form of もらう (to receive).</div></div><div class="fc-section fc-meta"><span class="fc-register">formal</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::expression</span></div></div>',
             card_type: 'basic',
             tags: ['jlpt::n5', 'pos::expression', 'topic::food', 'topic::manners'],
             notes: 'Used at the start of every meal. The humble form of もらう (to receive).',
@@ -263,7 +265,7 @@ Back:
             front:
               '<div class="fc-front"><div class="fc-word"><ruby>取<rt>と</rt></ruby>る</div><div class="fc-reading">とる — to take / pick up</div></div>',
             back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to take, to pick up (a physical object)</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">テーブルからコップを取ってください。</span><span class="fc-en">Please take the cup from the table.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Godan verb. Also means \'to take a photo\' — see separate card.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
+              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to take, to pick up (a physical object)</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">テーブルからコップを<ruby>取<rt>と</rt></ruby>ってください。</span><span class="fc-en">Please take the cup from the table.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Godan verb. Also means \'to take a photo\' — see separate card.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
             card_type: 'basic',
             tags: ['jlpt::n5', 'pos::verb', 'direction::recognition'],
             notes: 'Godan verb. Also means \'to take a photo\' — see separate card.',
@@ -283,7 +285,7 @@ Back:
           {
             front: '<div class="fc-front"><div class="fc-word">to take / pick up (a physical object)</div></div>',
             back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>取<rt>と</rt></ruby>る</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">テーブルからコップを取ってください。</span><span class="fc-en">Please take the cup from the table.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
+              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>取<rt>と</rt></ruby>る</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">テーブルからコップを<ruby>取<rt>と</rt></ruby>ってください。</span><span class="fc-en">Please take the cup from the table.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>',
             card_type: 'basic',
             tags: ['jlpt::n5', 'pos::verb', 'direction::production'],
             notes: 'Godan verb. Also means \'to take a photo\' — see separate card.',
