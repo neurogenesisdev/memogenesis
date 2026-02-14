@@ -36,6 +36,27 @@ class GenerateWithAssetsResult:
     asset_warnings: List[str] = field(default_factory=list)
 
 
+def _filter_tts_by_card_type(
+    media: CardMedia,
+    card_type: str,
+    domain: str,
+    tts_language: str,
+) -> None:
+    """Discard TTS for the non-target-language side (LANG domain only).
+
+    For language cards with non-English TTS, recognition cards (JP front,
+    EN back) should only keep front TTS, and production cards (EN front,
+    JP back) should only keep back TTS. This prevents the wrong-language
+    side from being read aloud.
+    """
+    if domain != "lang" or tts_language == "en":
+        return
+    if card_type == "recognition":
+        media.tts_back_data = None
+    elif card_type == "production":
+        media.tts_front_data = None
+
+
 def generate_with_assets(
     client: FlashcardApiClient,
     content: str,
@@ -167,6 +188,13 @@ def generate_with_assets(
                 )
 
         media_list[idx] = card_media
+
+        # Filter TTS to target-language side only
+        if add_tts:
+            gen_card = gen_result.cards[idx]
+            _filter_tts_by_card_type(
+                card_media, gen_card.card_type, domain, tts_language
+            )
 
     logger.info(
         "Generation + assets complete: %d cards, %d with media",

@@ -47,16 +47,18 @@ class _TtsPlayButton(QPushButton):
     def __init__(
         self,
         audio_data: bytes,
-        label: str = "Play",
+        label: str = "Front",
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(label, parent)
         self._audio_data = audio_data
+        self._default_label = label
         self._playing = False
         self._player: Optional[Any] = None
         self._audio_output: Optional[Any] = None
         self._temp_file: Optional[Any] = None
-        self.setFixedWidth(60)
+        self.setFixedWidth(70)
+        self.setAutoDefault(False)
         self.setStyleSheet("font-size: 11px;")
         qconnect(self.clicked, self._toggle)
 
@@ -98,13 +100,13 @@ class _TtsPlayButton(QPushButton):
             except Exception:
                 pass
         self._playing = False
-        self.setText("Play")
+        self.setText(self._default_label)
 
     def _on_status_changed(self, status: Any) -> None:
         if _HAS_MEDIA_PLAYER:
             if status == QMediaPlayer.MediaStatus.EndOfMedia:
                 self._playing = False
-                self.setText("Play")
+                self.setText(self._default_label)
 
 
 class _CardWidget(QWidget):
@@ -119,6 +121,14 @@ class _CardWidget(QWidget):
     ) -> None:
         super().__init__(parent)
         self._card = card
+
+        logger.debug(
+            "Card %d media: tts_front=%s, tts_back=%s, image=%s",
+            index,
+            bool(media and media.tts_front_data),
+            bool(media and media.tts_back_data),
+            bool(media and media.image_data),
+        )
 
         layout = QVBoxLayout()
         layout.setContentsMargins(5, 5, 5, 10)
@@ -149,13 +159,12 @@ class _CardWidget(QWidget):
         front_row.addWidget(self.front_edit)
         if media and media.tts_front_data:
             if _HAS_MEDIA_PLAYER:
-                btn = _TtsPlayButton(media.tts_front_data, "Play")
+                btn = _TtsPlayButton(media.tts_front_data, "Front")
                 front_row.addWidget(btn)
             else:
-                lbl = QLabel("Audio attached")
-                lbl.setStyleSheet(
-                    "color: #666; font-size: 11px; font-style: italic;"
-                )
+                lbl = QLabel("\U0001f50a")
+                lbl.setToolTip("TTS audio attached")
+                lbl.setStyleSheet("font-size: 14px;")
                 front_row.addWidget(lbl)
         layout.addLayout(front_row)
 
@@ -168,13 +177,12 @@ class _CardWidget(QWidget):
         back_row.addWidget(self.back_edit)
         if media and media.tts_back_data:
             if _HAS_MEDIA_PLAYER:
-                btn = _TtsPlayButton(media.tts_back_data, "Play")
+                btn = _TtsPlayButton(media.tts_back_data, "Back")
                 back_row.addWidget(btn)
             else:
-                lbl = QLabel("Audio attached")
-                lbl.setStyleSheet(
-                    "color: #666; font-size: 11px; font-style: italic;"
-                )
+                lbl = QLabel("\U0001f50a")
+                lbl.setToolTip("TTS audio attached")
+                lbl.setStyleSheet("font-size: 14px;")
                 back_row.addWidget(lbl)
         layout.addLayout(back_row)
 
@@ -237,6 +245,8 @@ class ReviewDialog(QDialog):
         self._mw = mw_ref
         self._card_widgets: List[_CardWidget] = []
         self._created_cards: List[GeneratedCard] = []
+
+        logger.debug("ReviewDialog: _HAS_MEDIA_PLAYER=%s", _HAS_MEDIA_PLAYER)
 
         self.setWindowTitle("Flashcard Tools - Review Cards")
         self.setMinimumWidth(self.MIN_WIDTH)

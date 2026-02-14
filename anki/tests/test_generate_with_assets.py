@@ -401,3 +401,205 @@ class TestGenerateWithAssets:
 
             enhance_body = m.request_history[1].json()
             assert enhance_body["enhancements"]["tts_language"] == "en"
+
+    def test_tts_filtered_recognition_card(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """LANG domain, ja TTS, recognition → back TTS discarded."""
+        gen_resp = make_generate_response(cards=[{
+            "front": "食べる",
+            "back": "to eat",
+            "card_type": "recognition",
+            "tags": ["lang"],
+            "notes": "",
+        }])
+        enhance_resp = make_enhance_asset_response(cards=[{
+            "id": "gen-0",
+            "front": "食べる",
+            "back": "to eat",
+            "tags": ["lang"],
+            "notes": "",
+            "tts_front_url": "/assets/tts/front-ja",
+            "tts_back_url": "/assets/tts/back-en",
+            "image_url": None,
+            "image_attribution": None,
+            "skipped_enhancements": [],
+        }])
+
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=gen_resp)
+            m.post(f"{BASE_URL}/cards/enhance", json=enhance_resp)
+            m.get(
+                f"{BASE_URL}/assets/tts/front-ja",
+                content=b"ja-front-audio",
+            )
+            m.get(
+                f"{BASE_URL}/assets/tts/back-en",
+                content=b"en-back-audio",
+            )
+
+            result = generate_with_assets(
+                api_client_authed,
+                "Japanese vocab.",
+                "lang",
+                self._default_options(),
+                hook_key="ja",
+                add_tts=True,
+                tts_language="ja",
+            )
+
+            media = result.media[0]
+            assert media is not None
+            assert media.tts_front_data == b"ja-front-audio"
+            assert media.tts_back_data is None
+
+    def test_tts_filtered_production_card(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """LANG domain, ja TTS, production → front TTS discarded."""
+        gen_resp = make_generate_response(cards=[{
+            "front": "to eat",
+            "back": "食べる",
+            "card_type": "production",
+            "tags": ["lang"],
+            "notes": "",
+        }])
+        enhance_resp = make_enhance_asset_response(cards=[{
+            "id": "gen-0",
+            "front": "to eat",
+            "back": "食べる",
+            "tags": ["lang"],
+            "notes": "",
+            "tts_front_url": "/assets/tts/front-en",
+            "tts_back_url": "/assets/tts/back-ja",
+            "image_url": None,
+            "image_attribution": None,
+            "skipped_enhancements": [],
+        }])
+
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=gen_resp)
+            m.post(f"{BASE_URL}/cards/enhance", json=enhance_resp)
+            m.get(
+                f"{BASE_URL}/assets/tts/front-en",
+                content=b"en-front-audio",
+            )
+            m.get(
+                f"{BASE_URL}/assets/tts/back-ja",
+                content=b"ja-back-audio",
+            )
+
+            result = generate_with_assets(
+                api_client_authed,
+                "Japanese vocab.",
+                "lang",
+                self._default_options(),
+                hook_key="ja",
+                add_tts=True,
+                tts_language="ja",
+            )
+
+            media = result.media[0]
+            assert media is not None
+            assert media.tts_front_data is None
+            assert media.tts_back_data == b"ja-back-audio"
+
+    def test_tts_not_filtered_non_lang_domain(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Non-lang domain → both TTS sides preserved."""
+        gen_resp = make_generate_response(cards=[{
+            "front": "Q1?",
+            "back": "A1",
+            "card_type": "basic",
+            "tags": [],
+            "notes": "",
+        }])
+        enhance_resp = make_enhance_asset_response(cards=[{
+            "id": "gen-0",
+            "front": "Q1?",
+            "back": "A1",
+            "tags": [],
+            "notes": "",
+            "tts_front_url": "/assets/tts/front-gen",
+            "tts_back_url": "/assets/tts/back-gen",
+            "image_url": None,
+            "image_attribution": None,
+            "skipped_enhancements": [],
+        }])
+
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=gen_resp)
+            m.post(f"{BASE_URL}/cards/enhance", json=enhance_resp)
+            m.get(
+                f"{BASE_URL}/assets/tts/front-gen",
+                content=b"front-audio",
+            )
+            m.get(
+                f"{BASE_URL}/assets/tts/back-gen",
+                content=b"back-audio",
+            )
+
+            result = generate_with_assets(
+                api_client_authed,
+                "General content.",
+                "general",
+                self._default_options(),
+                add_tts=True,
+            )
+
+            media = result.media[0]
+            assert media is not None
+            assert media.tts_front_data == b"front-audio"
+            assert media.tts_back_data == b"back-audio"
+
+    def test_tts_not_filtered_english_lang(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """LANG domain with English TTS → both sides preserved."""
+        gen_resp = make_generate_response(cards=[{
+            "front": "to eat",
+            "back": "manger",
+            "card_type": "recognition",
+            "tags": ["lang"],
+            "notes": "",
+        }])
+        enhance_resp = make_enhance_asset_response(cards=[{
+            "id": "gen-0",
+            "front": "to eat",
+            "back": "manger",
+            "tags": ["lang"],
+            "notes": "",
+            "tts_front_url": "/assets/tts/front-en",
+            "tts_back_url": "/assets/tts/back-en",
+            "image_url": None,
+            "image_attribution": None,
+            "skipped_enhancements": [],
+        }])
+
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=gen_resp)
+            m.post(f"{BASE_URL}/cards/enhance", json=enhance_resp)
+            m.get(
+                f"{BASE_URL}/assets/tts/front-en",
+                content=b"en-front",
+            )
+            m.get(
+                f"{BASE_URL}/assets/tts/back-en",
+                content=b"en-back",
+            )
+
+            result = generate_with_assets(
+                api_client_authed,
+                "French vocab.",
+                "lang",
+                self._default_options(),
+                hook_key="default",
+                add_tts=True,
+                tts_language="en",
+            )
+
+            media = result.media[0]
+            assert media is not None
+            assert media.tts_front_data == b"en-front"
+            assert media.tts_back_data == b"en-back"
