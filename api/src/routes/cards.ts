@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
 import {
   GenerateRequestSchema,
-  LANGGenerateOutputSchema,
+  LANGv2GenerateOutputSchema,
   GeneralGenerateOutputSchema,
   MedGenerateOutputSchema,
   StemMGenerateOutputSchema,
@@ -28,7 +28,7 @@ import {
   UsageServiceError,
 } from '../services/usage';
 import {
-  filterAndValidateCards,
+  filterAndValidateLANGv2Cards,
   filterAndValidateGeneralCards,
   filterAndValidateMedCards,
   filterAndValidateStemMCards,
@@ -41,11 +41,10 @@ import {
 } from '../services/cardValidator';
 import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
-import {
-  buildSystemPrompt as buildLangSystemPrompt,
-  buildUserMessage as buildLangUserMessage,
-  PROMPT_VERSION as LANG_PROMPT_VERSION,
-} from '../lib/prompts/lang-v1.2.0';
+import { getHook, getHookOptionsForUI } from '../lib/prompts/hooks/hook-registry';
+import { buildMasterPrompt } from '../lib/prompts/hooks/master-base';
+import { LANG_DOMAIN_HOOK, buildLangOutputSchema, buildLangUserMessage as buildLangHookUserMessage } from '../lib/prompts/hooks/lang/lang-domain-hook';
+import type { LangHook } from '../lib/prompts/hooks/types';
 import {
   buildSystemPrompt as buildGeneralSystemPrompt,
   buildUserMessage as buildGeneralUserMessage,
@@ -200,19 +199,23 @@ interface DomainConfig {
 /**
  * Get domain-specific configuration for prompt building, parsing, and validation
  */
-function getDomainConfig(domain: CardDomain): DomainConfig {
+function getDomainConfig(domain: CardDomain, hookKey?: string): DomainConfig {
   switch (domain) {
-    case 'lang':
+    case 'lang': {
+      const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
+      const schema = buildLangOutputSchema(subHook);
       return {
-        buildSystemPrompt: buildLangSystemPrompt,
-        buildUserMessage: buildLangUserMessage,
-        promptVersion: LANG_PROMPT_VERSION,
-        zodSchema: LANGGenerateOutputSchema,
+        buildSystemPrompt: () => buildMasterPrompt(LANG_DOMAIN_HOOK, subHook, schema),
+        buildUserMessage: (content: string, options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean }) =>
+          buildLangHookUserMessage(content, subHook, options),
+        promptVersion: '2.0.0',
+        zodSchema: LANGv2GenerateOutputSchema,
         validateAndFilter: (output): FilterResult => {
-          const parsed = LANGGenerateOutputSchema.parse(output);
-          return filterAndValidateCards(parsed);
+          const parsed = LANGv2GenerateOutputSchema.parse(output);
+          return filterAndValidateLANGv2Cards(parsed, subHook);
         },
       };
+    }
     case 'general':
       return {
         buildSystemPrompt: buildGeneralSystemPrompt,
@@ -450,10 +453,25 @@ cardsRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content, domain, product_source, options } = parsed.data;
+  const { content, domain, product_source, options, hook_key } = parsed.data;
 
   // 2. Get domain configuration
-  const domainConfig = getDomainConfig(domain);
+  let domainConfig: DomainConfig;
+  try {
+    domainConfig = getDomainConfig(domain, hook_key);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Hook not found')) {
+      return c.json(
+        {
+          request_id: requestId,
+          error: `Unknown hook_key '${hook_key}' for domain '${domain}'. Available: ${getHookOptionsForUI(domain).map((h) => h.key).join(', ')}`,
+          code: 'VALIDATION_ERROR',
+        },
+        400,
+      );
+    }
+    throw error;
+  }
 
   // 3. Check usage allowance
   const supabase = createSupabaseAdminClient(c.env);

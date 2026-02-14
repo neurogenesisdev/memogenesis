@@ -65,6 +65,7 @@ export const GenerateRequestSchema = z
     domain: CardDomainSchema,
     product_source: ProductSourceSchema,
     options: GenerateOptionsSchema.default({}),
+    hook_key: z.string().optional(),
   })
   .strict();
 
@@ -138,6 +139,55 @@ export const LANGGenerateOutputSchema = z.object({
 });
 
 export type LANGGenerateOutput = z.infer<typeof LANGGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// LANGv2 domain output schemas (hook-based architecture)
+// ---------------------------------------------------------------------------
+
+/**
+ * LANGv2-specific metadata — extends LANG with target_language and proficiency_level.
+ * Used by the hook-based prompt architecture for multi-language support.
+ */
+export const LANGv2MetadataSchema = z.object({
+  reading: z.string(),
+  example_sentence: z.string(),
+  example_translation: z.string(),
+  register: z.enum(['formal', 'neutral', 'casual', 'vulgar']),
+  target_language: z.string(),
+  proficiency_level: z.string().nullable(),
+  jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).nullish(), // backwards-compatible alias
+  word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
+  audio_recommended: z.boolean().optional(),
+  image_recommended: z.boolean().optional(),
+});
+
+export type LANGv2Metadata = z.infer<typeof LANGv2MetadataSchema>;
+
+/**
+ * A single LANGv2 flashcard produced by the hook-based system.
+ */
+export const LANGv2CardSchema = z.object({
+  front: z.string().min(1),
+  back: z.string().min(1),
+  card_type: CardTypeSchema,
+  tags: z.array(z.string()),
+  notes: z.string(),
+  source_quote: z.string(),
+  confidence_scores: ConfidenceScoresSchema,
+  lang_metadata: LANGv2MetadataSchema,
+});
+
+export type LANGv2Card = z.infer<typeof LANGv2CardSchema>;
+
+/**
+ * Full Claude output for LANGv2 card generation.
+ */
+export const LANGv2GenerateOutputSchema = z.object({
+  cards: z.array(LANGv2CardSchema),
+  unsuitable_content: z.array(UnsuitableContentSchema).default([]),
+});
+
+export type LANGv2GenerateOutput = z.infer<typeof LANGv2GenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // GENERAL domain output schemas (Claude response parsing)

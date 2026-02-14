@@ -3,6 +3,8 @@ import type {
   LANGCard,
   LANGGenerateOutput,
   UnsuitableContent,
+  LANGv2Card,
+  LANGv2GenerateOutput,
   GeneralCard,
   GeneralGenerateOutput,
   GeneralUnsuitableContent,
@@ -31,6 +33,7 @@ import type {
   MemGenerateOutput,
   MemUnsuitableContent,
 } from '../lib/validation/cards';
+import type { LangHook } from '../lib/prompts/hooks/types';
 
 export interface ValidationResult {
   valid: boolean;
@@ -1314,6 +1317,128 @@ export function filterAndValidateMemCards(output: MemGenerateOutput): {
   ).length;
   if (missingFlag > 0) {
     allWarnings.push(`${missingFlag} card(s) missing requires_personal_imagery flag`);
+  }
+
+  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
+}
+
+// ---------------------------------------------------------------------------
+// LANGv2 domain validators (hook-based architecture)
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates a single LANGv2 flashcard against quality thresholds and format rules.
+ * Uses the language sub-hook for script-specific checks (annotation patterns, etc.).
+ */
+export function validateLANGv2Card(
+  card: LANGv2Card,
+  hook?: LangHook,
+): ValidationResult & { warnings: string[] } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // Confidence thresholds
+  if (card.confidence_scores.atomicity < 0.7) {
+    errors.push('Atomicity score below 0.7 threshold');
+  }
+  if (card.confidence_scores.self_contained < 0.7) {
+    errors.push('Self-containment score below 0.7 threshold');
+  }
+
+  // Required source quote
+  if (!card.source_quote || card.source_quote.length < 10) {
+    errors.push('Missing or insufficient source quote');
+  }
+
+  // Required target_language
+  if (!card.lang_metadata.target_language) {
+    errors.push('Missing target_language in lang_metadata');
+  }
+
+  // Required reading (unless phonetic script — no annotations needed)
+  if (!(hook?.isPhoneticScript === true) && !card.lang_metadata.reading) {
+    errors.push('Missing reading field');
+  }
+
+  // Required register
+  if (!card.lang_metadata.register) {
+    errors.push('Missing register marking');
+  }
+
+  // Vocab and expression cards require example sentences
+  if (card.lang_metadata.word_type !== 'grammar') {
+    if (!card.lang_metadata.example_sentence) {
+      errors.push('Vocabulary/expression card missing example sentence');
+    }
+  }
+
+  // Inline reading detection via hook's annotation pattern
+  if (hook?.annotationPattern) {
+    if (hook.annotationPattern.test(card.front)) {
+      errors.push('Inline reading detected in front field — use lang_metadata.reading instead');
+    }
+    if (hook.annotationPattern.test(card.back)) {
+      errors.push('Inline reading detected in back field — use lang_metadata.reading instead');
+    }
+  }
+
+  // Cloze syntax validation
+  if (card.card_type === 'cloze') {
+    if (!/\{\{c\d+::.*?\}\}/.test(card.front)) {
+      errors.push('Cloze card missing {{c1::...}} deletion in front field');
+    }
+
+    // Check for ruby/rt inside cloze deletions
+    const clozeContentPattern = /\{\{c\d+::([\s\S]*?)\}\}/g;
+    let clozeMatch;
+    while ((clozeMatch = clozeContentPattern.exec(card.front)) !== null) {
+      const clozeContent = clozeMatch[1]!;
+      if (/<ruby>|<rt>/i.test(clozeContent)) {
+        errors.push('Ruby furigana detected inside cloze deletion — Anki cannot render HTML inside {{c1::}}');
+        break;
+      }
+    }
+  }
+
+  // Soft warning: fc-* classes present but fc-front missing
+  if (isFcHtml(card.front) && !card.front.includes('class="fc-front"')) {
+    warnings.push('Card uses fc-* classes but missing fc-front wrapper');
+  }
+
+  // Delegate to hook-specific additional validation
+  if (hook?.additionalValidation) {
+    const hookResult = hook.additionalValidation(card);
+    errors.push(...hookResult.errors);
+    warnings.push(...hookResult.warnings);
+  }
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+/**
+ * Filters and validates all cards from a Claude LANGv2 generation output.
+ */
+export function filterAndValidateLANGv2Cards(
+  output: LANGv2GenerateOutput,
+  hook?: LangHook,
+): {
+  valid: LANGv2Card[];
+  rejected: Array<{ card: LANGv2Card; errors: string[] }>;
+  unsuitable: UnsuitableContent[];
+  warnings: string[];
+} {
+  const valid: LANGv2Card[] = [];
+  const rejected: Array<{ card: LANGv2Card; errors: string[] }> = [];
+  const allWarnings: string[] = [];
+
+  for (const card of output.cards) {
+    const result = validateLANGv2Card(card, hook);
+    if (result.valid) {
+      valid.push(card);
+    } else {
+      rejected.push({ card, errors: result.errors });
+    }
+    allWarnings.push(...result.warnings);
   }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };

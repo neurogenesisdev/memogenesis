@@ -2,8 +2,8 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 4 complete + Phase 7a/7b (structured HTML output) — all 10 generation + enhancement prompts at v1.2.0
-- **Last Session**: Session 18 (2026-02-12) — v1.2.0 fc-* HTML enhancement prompts for all 10 domains
+- **Phase**: 4 complete + Phase 7a/7b (structured HTML output) + hook-based prompt architecture for LANG domain
+- **Last Session**: Session 19 (2026-02-14) — Hook-based prompt architecture: master base + domain hooks + language sub-hooks (JA, CEFR default)
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 <!-- Update at start of each session -->
 
@@ -76,6 +76,7 @@ src/
 ├── lib/
 │   ├── supabase.ts       # Database client
 │   ├── prompts/          # Prompt templates (versioned)
+│   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
 │   └── validation/       # Zod schemas by domain
 └── types/                # index.ts (shared), database.ts (generated)
 test/

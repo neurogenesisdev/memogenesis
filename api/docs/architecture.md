@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-12*
+*Last updated: 2026-02-14*
 
 ---
 
@@ -143,7 +143,25 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
-| Unit tests | ✅ Created | 295 total tests (104 validator, 31 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| Unit tests | ✅ Created | 331 total tests (104 validator, 36 hooks, 31 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+
+### Hook-Based Prompt Architecture (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Hook type system | ✅ Created | `src/lib/prompts/hooks/types.ts` — `DomainHook`, `LangHook`, `FewShotExample`, `MismatchWarning` |
+| Language detection | ✅ Created | `src/lib/prompts/hooks/detection.ts` — Unicode-block detectors (JA, ZH, KO, Devanagari, Arabic) |
+| Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly |
+| Hook registry | ✅ Created | `src/lib/prompts/hooks/hook-registry.ts` — `getHook()`, `getHookOptionsForUI()`, `detectHookMismatch()` |
+| LANG domain hook | ✅ Created | `src/lib/prompts/hooks/lang/lang-domain-hook.ts` — language-universal rules, schema builder |
+| Japanese sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ja.ts` — furigana, JLPT, ruby annotations, 6 examples |
+| Default CEFR sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/default.ts` — romanization, IPA, CEFR A1-C2, 3 examples |
+| LANGv2 schemas | ✅ Created | `src/lib/validation/cards.ts` — `LANGv2MetadataSchema`, `LANGv2CardSchema`, `LANGv2GenerateOutputSchema` |
+| LANGv2 validator | ✅ Created | `src/services/cardValidator.ts` — `validateLANGv2Card()`, `filterAndValidateLANGv2Cards()` |
+| Route integration | ✅ Updated | `src/routes/cards.ts` — `hook_key` request field, hook-based LANG dispatch, prompt version `2.0.0` |
+| Hook tests | ✅ Created | 36 tests: registry, assembly, schema, detection, mismatch, validator |
+
+**Architecture**: Master base (universal SRS rules) + domain hook (language-universal) + sub-hook (script-specific). Assembled prompts are 19-32% smaller than the old monolithic `lang-v1.2.0.ts` thanks to deduplication.
 
 ### Phase 5: Postponed
 

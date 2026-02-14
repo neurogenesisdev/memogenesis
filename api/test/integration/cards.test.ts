@@ -102,6 +102,8 @@ function makeValidCardOutput() {
       example_sentence: '毎朝パンを食べます。',
       example_translation: 'I eat bread every morning.',
       register: 'neutral',
+      target_language: 'ja',
+      proficiency_level: 'N5',
       jlpt_level: 'N5',
       word_type: 'vocab',
     },
