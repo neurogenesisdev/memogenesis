@@ -120,6 +120,18 @@ class TestConfigSetters:
         d1["default_domain"] = "changed"
         assert d2["default_domain"] != "changed"
 
+    def test_default_lang_hook_persisted(self) -> None:
+        """Valid lang hook value is persisted."""
+        config = AddonConfig.create_test_config()
+        config.set_default_lang_hook("default")
+        assert config.get_default_lang_hook() == "default"
+
+    def test_default_lang_hook_rejects_invalid(self) -> None:
+        """Invalid lang hook value is rejected; stays 'ja'."""
+        config = AddonConfig.create_test_config()
+        config.set_default_lang_hook("nonexistent")
+        assert config.get_default_lang_hook() == "ja"
+
     def test_get_defaults_has_all_keys(self) -> None:
         """get_defaults() includes all expected config keys."""
         config = AddonConfig.create_test_config()
@@ -128,8 +140,8 @@ class TestConfigSetters:
             "api_base_url", "auth_token", "refresh_token",
             "token_expires_at", "user_email", "user_id",
             "default_enhancements", "default_domain",
-            "default_card_style", "default_difficulty",
-            "default_max_cards", "auto_enhance_on_review",
-            "enhance_batch_size",
+            "default_lang_hook", "default_card_style",
+            "default_difficulty", "default_max_cards",
+            "auto_enhance_on_review", "enhance_batch_size",
         }
         assert expected_keys.issubset(set(defaults.keys()))

@@ -11,11 +11,13 @@ from aqt.qt import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -51,12 +53,17 @@ _DIFFICULTIES = [
     ("Advanced", "advanced"),
 ]
 
+_LANG_HOOKS = [
+    ("Japanese \u2192 English", "ja"),
+    ("Other Language (CEFR)", "default"),
+]
+
 
 class SettingsDialog(QDialog):
     """Settings dialog for configuring add-on defaults."""
 
     MIN_WIDTH = 450
-    MIN_HEIGHT = 500
+    MIN_HEIGHT = 600
 
     def __init__(
         self,
@@ -79,47 +86,47 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
+        # --- Scroll area wrapping all group boxes ---
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll_content = QWidget()
+        scroll_layout = QVBoxLayout()
+        scroll_content.setLayout(scroll_layout)
+
         # --- Generation Defaults ---
         gen_group = QGroupBox("Generation Defaults")
         gen_layout = QVBoxLayout()
         gen_group.setLayout(gen_layout)
 
-        # Domain
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Default domain:"))
         self._domain_combo = QComboBox()
         for display, value in _DOMAINS:
             self._domain_combo.addItem(display, value)
-        row.addWidget(self._domain_combo)
-        gen_layout.addLayout(row)
 
-        # Card style
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Card style:"))
         self._style_combo = QComboBox()
         for display, value in _CARD_STYLES:
             self._style_combo.addItem(display, value)
-        row.addWidget(self._style_combo)
-        gen_layout.addLayout(row)
 
-        # Difficulty
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Difficulty:"))
         self._difficulty_combo = QComboBox()
         for display, value in _DIFFICULTIES:
             self._difficulty_combo.addItem(display, value)
-        row.addWidget(self._difficulty_combo)
-        gen_layout.addLayout(row)
 
-        # Max cards
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Max cards:"))
         self._max_cards_spin = QSpinBox()
         self._max_cards_spin.setRange(1, 50)
-        row.addWidget(self._max_cards_spin)
-        gen_layout.addLayout(row)
 
-        layout.addWidget(gen_group)
+        self._lang_combo = QComboBox()
+        for display, value in _LANG_HOOKS:
+            self._lang_combo.addItem(display, value)
+        self._lang_label_widget = QLabel("Language:")
+
+        gen_form = QFormLayout()
+        gen_form.addRow("Default domain:", self._domain_combo)
+        gen_form.addRow(self._lang_label_widget, self._lang_combo)
+        gen_form.addRow("Card style:", self._style_combo)
+        gen_form.addRow("Difficulty:", self._difficulty_combo)
+        gen_form.addRow("Max cards:", self._max_cards_spin)
+        gen_layout.addLayout(gen_form)
+
+        scroll_layout.addWidget(gen_group)
 
         # --- Enhancement Defaults ---
         enh_group = QGroupBox("Enhancement Defaults")
@@ -141,34 +148,35 @@ class SettingsDialog(QDialog):
         self._images_cb = QCheckBox("Add images")
         enh_layout.addWidget(self._images_cb)
 
-        # Batch size
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Enhance batch size:"))
         self._batch_spin = QSpinBox()
         self._batch_spin.setRange(1, 50)
-        row.addWidget(self._batch_spin)
-        enh_layout.addLayout(row)
 
-        layout.addWidget(enh_group)
+        enh_form = QFormLayout()
+        enh_form.addRow("Enhance batch size:", self._batch_spin)
+        enh_layout.addLayout(enh_form)
+
+        scroll_layout.addWidget(enh_group)
 
         # --- API ---
         api_group = QGroupBox("API")
         api_layout = QVBoxLayout()
         api_group.setLayout(api_layout)
 
-        row = QHBoxLayout()
-        row.addWidget(QLabel("API URL:"))
         self._api_url_edit = QLineEdit()
-        row.addWidget(self._api_url_edit)
-        api_layout.addLayout(row)
+
+        api_form = QFormLayout()
+        api_form.addRow("API URL:", self._api_url_edit)
+        api_layout.addLayout(api_form)
 
         self._auth_label = QLabel("")
         self._auth_label.setStyleSheet("color: #555;")
         api_layout.addWidget(self._auth_label)
 
-        layout.addWidget(api_group)
+        scroll_layout.addWidget(api_group)
 
-        layout.addStretch()
+        scroll_layout.addStretch()
+        scroll.setWidget(scroll_content)
+        layout.addWidget(scroll)
 
         # --- Buttons ---
         button_layout = QHBoxLayout()
@@ -187,6 +195,15 @@ class SettingsDialog(QDialog):
         qconnect(self._save_button.clicked, self._on_save)
         qconnect(self._cancel_button.clicked, self.reject)
         qconnect(self._restore_button.clicked, self._on_restore)
+        qconnect(
+            self._domain_combo.currentIndexChanged,
+            self._update_lang_visibility,
+        )
+
+    def _update_lang_visibility(self) -> None:
+        is_lang = self._domain_combo.currentData() == "lang"
+        self._lang_label_widget.setVisible(is_lang)
+        self._lang_combo.setVisible(is_lang)
 
     # ------------------------------------------------------------------
     # Load / Save
@@ -197,6 +214,10 @@ class SettingsDialog(QDialog):
         _set_combo_by_data(
             self._domain_combo, self._config.get_default_domain()
         )
+        _set_combo_by_data(
+            self._lang_combo, self._config.get_default_lang_hook()
+        )
+        self._update_lang_visibility()
         _set_combo_by_data(
             self._style_combo, self._config.get_default_card_style()
         )
@@ -240,6 +261,9 @@ class SettingsDialog(QDialog):
         self._config.set_default_domain(
             str(self._domain_combo.currentData())
         )
+        self._config.set_default_lang_hook(
+            str(self._lang_combo.currentData())
+        )
         self._config.set_default_card_style(
             str(self._style_combo.currentData())
         )
@@ -269,6 +293,11 @@ class SettingsDialog(QDialog):
             self._domain_combo,
             str(defaults.get("default_domain", "general")),
         )
+        _set_combo_by_data(
+            self._lang_combo,
+            str(defaults.get("default_lang_hook", "ja")),
+        )
+        self._update_lang_visibility()
         _set_combo_by_data(
             self._style_combo,
             str(defaults.get("default_card_style", "mixed")),

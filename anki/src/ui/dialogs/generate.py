@@ -59,6 +59,11 @@ _DIFFICULTIES = [
     ("Advanced", "advanced"),
 ]
 
+_LANG_HOOKS = [
+    ("Japanese \u2192 English", "ja"),
+    ("Other Language (CEFR)", "default"),
+]
+
 _MAX_CONTENT_CHARS = 100_000
 
 
@@ -129,6 +134,20 @@ class GenerateDialog(QDialog):
         domain_layout.addWidget(self._domain_combo)
         layout.addLayout(domain_layout)
 
+        # Language selector (visible only when domain = "lang")
+        self._lang_label = QLabel("Language:")
+        self._lang_combo = QComboBox()
+        for display, value in _LANG_HOOKS:
+            self._lang_combo.addItem(display, value)
+        self._set_combo_by_data(
+            self._lang_combo, self._config.get_default_lang_hook()
+        )
+        lang_layout = QHBoxLayout()
+        lang_layout.addWidget(self._lang_label)
+        lang_layout.addWidget(self._lang_combo)
+        layout.addLayout(lang_layout)
+        self._update_lang_visibility()
+
         # Card style selector
         style_layout = QHBoxLayout()
         style_layout.addWidget(QLabel("Card Style:"))
@@ -192,6 +211,15 @@ class GenerateDialog(QDialog):
         qconnect(
             self._content_input.textChanged, self._update_char_count
         )
+        qconnect(
+            self._domain_combo.currentIndexChanged,
+            self._update_lang_visibility,
+        )
+
+    def _update_lang_visibility(self) -> None:
+        is_lang = self._domain_combo.currentData() == "lang"
+        self._lang_label.setVisible(is_lang)
+        self._lang_combo.setVisible(is_lang)
 
     # ------------------------------------------------------------------
     # Character count
@@ -231,6 +259,9 @@ class GenerateDialog(QDialog):
         self._hide_error()
 
         domain = self._domain_combo.currentData()
+        hook_key = None
+        if domain == "lang":
+            hook_key = self._lang_combo.currentData()
         options = {
             "max_cards": self._max_cards_spin.value(),
             "card_style": self._style_combo.currentData(),
@@ -243,6 +274,7 @@ class GenerateDialog(QDialog):
             content,
             domain,
             options,
+            hook_key,
             parent=self,
         )
         self._worker.success.connect(self._handle_success)
@@ -338,6 +370,7 @@ class GenerateDialog(QDialog):
     def _set_loading(self, loading: bool) -> None:
         self._content_input.setEnabled(not loading)
         self._domain_combo.setEnabled(not loading)
+        self._lang_combo.setEnabled(not loading)
         self._style_combo.setEnabled(not loading)
         self._difficulty_combo.setEnabled(not loading)
         self._max_cards_spin.setEnabled(not loading)

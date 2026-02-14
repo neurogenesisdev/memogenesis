@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-13 (Phase 7c complete)*
+*Last updated: 2026-02-14 (Language hook selector complete)*
 
 ---
 
@@ -157,18 +157,29 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Config additions | ✅ Done | `styled_note_types`, `auto_prompt_styles` in config |
 | Tests | ✅ Done | 22 tests in `tests/test_styles.py` — stylesheet, inject/remove, config |
 
+### Language Hook Selector (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Config | ✅ Done | `default_lang_hook` in `_DEFAULTS`, getter/setter with `{"ja", "default"}` validation |
+| API | ✅ Done | `hook_key` param in `generate_cards()`, conditionally included at top level of request body |
+| Generate dialog | ✅ Done | Language combo visible when domain="lang", hook_key passed to ApiWorker |
+| Settings dialog | ✅ Done | Language combo in Generation Defaults, load/save/restore |
+| Tests | ✅ Done | 5 tests: 3 API hook_key passthrough, 2 config getter/setter |
+
 ## Data Flow: Card Generation
 
 ```
 1. User opens Tools → "Generate Cards"
    │
 2. Generation dialog opens
-   │  User pastes content, selects domain, card style, difficulty, max cards
+   │  User pastes content, selects domain (+ language if lang), card style, difficulty, max cards
    │
 3. User clicks "Generate"
    │
 4. POST /cards/generate
    │   Body: { content, content_type: "text", domain, product_source: "anki_addon",
+   │           hook_key: "ja"|"default" (lang domain only),
    │           options: { max_cards, card_style, difficulty } }
    │
 5. Response: { cards: [{front, back, card_type, tags, notes}], usage: {...} }
@@ -251,6 +262,7 @@ All persistent state stored via Anki's config system:
         "add_images": false
     },
     "default_domain": "general",
+    "default_lang_hook": "ja",          # "ja" or "default" (CEFR)
     "auto_enhance_on_review": false,
     "enhance_batch_size": 10,
     "styled_note_types": [],        # Note types with FC styles injected

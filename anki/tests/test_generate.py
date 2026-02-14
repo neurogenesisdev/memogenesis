@@ -217,6 +217,63 @@ class TestGenerateCards:
             assert sent_body["options"]["difficulty"] == "advanced"
             assert sent_body["options"]["include_context"] is True
 
+    def test_generate_cards_hook_key_sent(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """hook_key='ja' is included at top level of request body."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Japanese vocabulary.",
+                "lang",
+                self._default_options(),
+                hook_key="ja",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["hook_key"] == "ja"
+            assert sent_body["domain"] == "lang"
+
+    def test_generate_cards_hook_key_omitted_when_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """hook_key is absent from request body when None (default)."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "General content.",
+                "general",
+                self._default_options(),
+            )
+            sent_body = m.last_request.json()
+            assert "hook_key" not in sent_body
+
+    def test_generate_cards_default_hook_key(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """hook_key='default' is included for CEFR languages."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Hindi vocabulary.",
+                "lang",
+                self._default_options(),
+                hook_key="default",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["hook_key"] == "default"
+
 
 # ===================================================================
 # TestGenerateDataclasses — no HTTP

@@ -32,6 +32,7 @@ _DEFAULTS: Dict[str, Any] = {
     "default_domain": "general",
     "default_card_style": "mixed",
     "default_difficulty": "intermediate",
+    "default_lang_hook": "ja",
     "default_max_cards": 10,
     "auto_enhance_on_review": False,
     "enhance_batch_size": 10,
@@ -205,6 +206,14 @@ class AddonConfig:
         allowed = {"beginner", "intermediate", "advanced"}
         if value in allowed:
             self._set("default_difficulty", value)
+
+    def get_default_lang_hook(self) -> str:
+        return str(self._get("default_lang_hook", "ja"))
+
+    def set_default_lang_hook(self, value: str) -> None:
+        allowed = {"ja", "default"}
+        if value in allowed:
+            self._set("default_lang_hook", value)
 
     def set_default_max_cards(self, value: int) -> None:
         self._set("default_max_cards", max(1, min(50, int(value))))

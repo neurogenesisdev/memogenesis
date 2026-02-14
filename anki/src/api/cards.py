@@ -45,6 +45,7 @@ def generate_cards(
     content: str,
     domain: str,
     options: Dict[str, Any],
+    hook_key: Optional[str] = None,
 ) -> GenerateResult:
     """
     Generate flashcards from content via the backend API.
@@ -74,6 +75,8 @@ def generate_cards(
             "include_context": True,
         },
     }
+    if hook_key is not None:
+        body["hook_key"] = hook_key
 
     response: Dict[str, Any] = client.request(
         "POST",
