@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripHtmlTags, isFcHtml } from '../../../src/lib/html-utils';
+import { stripHtmlTags, isFcHtml, extractTtsContent } from '../../../src/lib/html-utils';
 
 describe('stripHtmlTags', () => {
   it('removes div tags and returns plain text', () => {
@@ -50,6 +50,38 @@ describe('stripHtmlTags', () => {
     expect(stripHtmlTags('<p>first</p><p>second</p>')).toBe('first second');
     expect(stripHtmlTags('<li>item1</li><li>item2</li>')).toBe('item1 item2');
     expect(stripHtmlTags('<h3>title</h3><p>body</p>')).toBe('title body');
+  });
+});
+
+describe('extractTtsContent', () => {
+  it('strips metadata sections (fc-tags, fc-reading) from fc-* HTML', () => {
+    const html = '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div><div class="fc-reading">たべる</div><div class="fc-tags"><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>';
+    expect(extractTtsContent(html)).toBe('食べる');
+  });
+
+  it('removes ruby annotations from fc-* HTML', () => {
+    const html = '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div></div>';
+    expect(extractTtsContent(html)).toBe('食べる');
+  });
+
+  it('preserves example sentences without metadata', () => {
+    const html = '<div class="fc-back"><div class="fc-meaning">to eat</div><div class="fc-example">I eat sushi every day.</div><div class="fc-tags"><span class="fc-tag">jlpt::n5</span></div></div>';
+    expect(extractTtsContent(html)).toBe('to eat I eat sushi every day.');
+  });
+
+  it('falls back to stripHtmlTags for non-fc HTML', () => {
+    const html = '<b>bold text</b> and <i>italic</i>';
+    expect(extractTtsContent(html)).toBe(stripHtmlTags(html));
+  });
+
+  it('removes fc-notes and fc-mnemonic sections', () => {
+    const html = '<div class="fc-back"><div class="fc-meaning">mitochondria</div><div class="fc-notes">Often tested in AP Biology exams</div><div class="fc-mnemonic">mighty mitochondria</div></div>';
+    expect(extractTtsContent(html)).toBe('mitochondria');
+  });
+
+  it('handles empty/metadata-only fc HTML gracefully', () => {
+    const html = '<div class="fc-front"><div class="fc-tags"><span class="fc-tag">topic::bio</span></div></div>';
+    expect(extractTtsContent(html)).toBe('');
   });
 });
 

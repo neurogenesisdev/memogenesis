@@ -24,6 +24,27 @@ export function stripHtmlTags(html: string): string {
 }
 
 /**
+ * Extracts semantic content from fc-* HTML for TTS and image search.
+ *
+ * For fc-* cards, strips metadata sections (fc-tags, fc-reading, fc-notes,
+ * fc-mnemonic, fc-source) before extracting text. This prevents metadata
+ * like "jlpt::n5 pos::verb" from being sent to TTS or image search.
+ *
+ * Falls back to `stripHtmlTags()` for non-fc HTML (backwards compatible).
+ */
+export function extractTtsContent(html: string): string {
+  if (!html.includes('class="fc-')) {
+    return stripHtmlTags(html);
+  }
+
+  // Remove metadata div sections (with their content) before stripping tags
+  const withoutMetadata = html
+    .replace(/<div\s+class="fc-(?:tags|reading|notes|mnemonic|source)"[^>]*>[\s\S]*?<\/div>/gi, '');
+
+  return stripHtmlTags(withoutMetadata);
+}
+
+/**
  * Checks whether a string contains fc-* CSS classes (structured flashcard HTML).
  */
 export function isFcHtml(text: string): boolean {
