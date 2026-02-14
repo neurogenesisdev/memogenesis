@@ -15,3 +15,7 @@ explicit_package_bases = true
 [[tool.mypy.overrides]]
 module = ["aqt", "aqt.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["PyQt6.QtMultimedia", "PyQt6.QtCore"]
+ignore_missing_imports = true

@@ -90,6 +90,40 @@ def make_enhance_response(
     }
 
 
+def make_enhance_asset_response(
+    cards: list = None,  # type: ignore[assignment]
+    usage: dict = None,  # type: ignore[assignment]
+) -> dict:
+    """Factory for asset-only enhance responses (TTS + images)."""
+    if cards is None:
+        cards = [
+            {
+                "id": "gen-0",
+                "front": "What is the powerhouse of the cell?",
+                "back": "The mitochondria is the powerhouse of the cell.",
+                "tags": ["biology", "cell-biology"],
+                "notes": "Key organelle for ATP production.",
+                "tts_front_url": "/assets/tts/cache-front-0",
+                "tts_back_url": "/assets/tts/cache-back-0",
+                "image_url": "https://images.unsplash.com/photo-cell",
+                "image_attribution": "Photo by Test on Unsplash",
+                "skipped_enhancements": [],
+            },
+        ]
+    if usage is None:
+        usage = {
+            "cards_enhanced": len(cards),
+            "tts_characters": 100,
+            "cost_cents": 5,
+        }
+
+    return {
+        "request_id": "req-enhance-asset-001",
+        "enhanced_cards": cards,
+        "usage": usage,
+    }
+
+
 def make_generate_response(
     cards: list = None,  # type: ignore[assignment]
     usage: dict = None,  # type: ignore[assignment]

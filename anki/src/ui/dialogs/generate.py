@@ -8,6 +8,7 @@ Uses ApiWorker to call the backend on a background thread.
 from typing import Optional
 
 from aqt.qt import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QHBoxLayout,
@@ -21,7 +22,10 @@ from aqt.qt import (
 )
 from aqt.utils import qconnect
 
-from ...api.cards import GenerateResult, generate_cards
+from ...api.generate_with_assets import (
+    GenerateWithAssetsResult,
+    generate_with_assets,
+)
 from ...api.client import (
     ApiError,
     AuthenticationError,
@@ -83,7 +87,8 @@ class GenerateDialog(QDialog):
         self._config = config
         self._client = client
         self._worker: Optional[ApiWorker] = None
-        self.result: Optional[GenerateResult] = None
+        self.result: Optional[GenerateWithAssetsResult] = None
+        self._assets_requested = False
 
         self.setWindowTitle("Flashcard Tools - Generate Cards")
         self.setMinimumWidth(self.MIN_WIDTH)
@@ -181,6 +186,17 @@ class GenerateDialog(QDialog):
         max_layout.addWidget(self._max_cards_spin)
         layout.addLayout(max_layout)
 
+        # Asset options
+        asset_layout = QHBoxLayout()
+        self._tts_cb = QCheckBox("TTS Audio")
+        self._tts_cb.setChecked(self._config.get_generate_add_tts())
+        asset_layout.addWidget(self._tts_cb)
+        self._images_cb = QCheckBox("Images")
+        self._images_cb.setChecked(self._config.get_generate_add_images())
+        asset_layout.addWidget(self._images_cb)
+        asset_layout.addStretch()
+        layout.addLayout(asset_layout)
+
         layout.addSpacing(5)
 
         # Error label (hidden by default)
@@ -268,13 +284,29 @@ class GenerateDialog(QDialog):
             "difficulty": self._difficulty_combo.currentData(),
         }
 
+        add_tts = bool(self._tts_cb.isChecked())
+        add_images = bool(self._images_cb.isChecked())
+        self._assets_requested = add_tts or add_images
+
+        # Derive TTS language from hook_key for lang domain
+        tts_language = "en"
+        if domain == "lang" and hook_key == "ja":
+            tts_language = "ja"
+
+        # Persist checkbox state
+        self._config.set_generate_add_tts(add_tts)
+        self._config.set_generate_add_images(add_images)
+
         self._worker = ApiWorker(
-            generate_cards,
+            generate_with_assets,
             self._client,
             content,
             domain,
             options,
             hook_key,
+            add_tts,
+            add_images,
+            tts_language,
             parent=self,
         )
         self._worker.success.connect(self._handle_success)
@@ -374,10 +406,15 @@ class GenerateDialog(QDialog):
         self._style_combo.setEnabled(not loading)
         self._difficulty_combo.setEnabled(not loading)
         self._max_cards_spin.setEnabled(not loading)
+        self._tts_cb.setEnabled(not loading)
+        self._images_cb.setEnabled(not loading)
         self._generate_button.setEnabled(not loading)
         self._cancel_button.setEnabled(True)
         if loading:
-            self._generate_button.setText("Generating...")
+            if self._assets_requested:
+                self._generate_button.setText("Generating & enriching...")
+            else:
+                self._generate_button.setText("Generating...")
         else:
             self._generate_button.setText("Generate")
 

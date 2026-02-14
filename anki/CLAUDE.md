@@ -2,13 +2,13 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: 7c+ — Language selector for hook system
-- **Last Session**: 2026-02-14 — Language selector implemented (125 tests, all passing)
+- **Phase**: 7c+ — TTS & image generation flow
+- **Last Session**: 2026-02-14 — Generation with assets pipeline (139 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
 <!-- Update at start of each session -->
 
 ## Next Session Tasks
-1. **Manual smoke test** — Generate with Japanese (ja) and CEFR (default) hook keys, verify settings persistence
+1. **Manual smoke test** — Generate with TTS + Images → review play buttons + thumbnails → verify `[sound:]` and `<img>` in created notes
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
@@ -108,6 +108,7 @@ flashcard-anki/
 │   │   ├── client.py        # HTTP client wrapper
 │   │   ├── auth.py          # Authentication handling
 │   │   ├── endpoints.py     # Endpoint definitions
+│   │   ├── generate_with_assets.py  # Generate + TTS/image orchestration
 │   │   └── worker.py        # QThread background worker
 │   ├── ui/
 │   │   ├── dialogs/
@@ -137,6 +138,7 @@ flashcard-anki/
 ├── tests/
 │   ├── test_api.py
 │   ├── test_generate.py
+│   ├── test_generate_with_assets.py
 │   ├── test_enhance.py
 │   ├── test_styles.py
 │   └── conftest.py

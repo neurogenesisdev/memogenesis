@@ -3,8 +3,11 @@ Card review dialog for the Flashcard Tools add-on.
 
 Shows generated cards for review/editing before creating Anki notes.
 Users can edit front/back/tags, deselect cards, and choose a deck.
+Optionally shows TTS play buttons and image thumbnails when media
+is available from the generation pipeline.
 """
 
+import tempfile
 from typing import Any, List, Optional
 
 from aqt.qt import (
@@ -14,6 +17,7 @@ from aqt.qt import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPixmap,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -23,16 +27,95 @@ from aqt.qt import (
 )
 from aqt.utils import qconnect, tooltip
 
-from ...api.cards import GeneratedCard, GenerateResult
-from ...generate.processor import create_notes_in_anki
+from ...api.cards import GeneratedCard
+from ...api.generate_with_assets import CardMedia, GenerateWithAssetsResult
+from ...generate.processor import create_notes_in_anki, create_notes_with_media
 from ...utils.logging import logger
+
+
+# Try to import multimedia support — not available on all platforms
+try:
+    from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
+    _HAS_MEDIA_PLAYER = True
+except ImportError:
+    _HAS_MEDIA_PLAYER = False
+
+
+class _TtsPlayButton(QPushButton):
+    """Small play/stop button for TTS audio preview."""
+
+    def __init__(
+        self,
+        audio_data: bytes,
+        label: str = "Play",
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(label, parent)
+        self._audio_data = audio_data
+        self._playing = False
+        self._player: Optional[Any] = None
+        self._audio_output: Optional[Any] = None
+        self._temp_file: Optional[Any] = None
+        self.setFixedWidth(60)
+        self.setStyleSheet("font-size: 11px;")
+        qconnect(self.clicked, self._toggle)
+
+    def _toggle(self) -> None:
+        if self._playing:
+            self._stop()
+        else:
+            self._play()
+
+    def _play(self) -> None:
+        if not _HAS_MEDIA_PLAYER:
+            return
+        try:
+            from PyQt6.QtCore import QUrl
+            self._temp_file = tempfile.NamedTemporaryFile(
+                suffix=".mp3", delete=False
+            )
+            self._temp_file.write(self._audio_data)
+            self._temp_file.flush()
+            path = self._temp_file.name
+
+            self._audio_output = QAudioOutput()
+            self._player = QMediaPlayer()
+            self._player.setAudioOutput(self._audio_output)
+            self._player.setSource(QUrl.fromLocalFile(path))
+            self._player.mediaStatusChanged.connect(
+                self._on_status_changed
+            )
+            self._player.play()
+            self._playing = True
+            self.setText("Stop")
+        except Exception as exc:
+            logger.warning("TTS playback failed: %s", exc)
+
+    def _stop(self) -> None:
+        if self._player is not None:
+            try:
+                self._player.stop()
+            except Exception:
+                pass
+        self._playing = False
+        self.setText("Play")
+
+    def _on_status_changed(self, status: Any) -> None:
+        if _HAS_MEDIA_PLAYER:
+            if status == QMediaPlayer.MediaStatus.EndOfMedia:
+                self._playing = False
+                self.setText("Play")
 
 
 class _CardWidget(QWidget):
     """Widget for a single card in the review list."""
 
     def __init__(
-        self, card: GeneratedCard, index: int, parent: Optional[QWidget] = None
+        self,
+        card: GeneratedCard,
+        index: int,
+        media: Optional[CardMedia] = None,
+        parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._card = card
@@ -59,17 +142,60 @@ class _CardWidget(QWidget):
         header.addStretch()
         layout.addLayout(header)
 
-        # Front
+        # Front field + optional TTS button
         layout.addWidget(QLabel("Front:"))
+        front_row = QHBoxLayout()
         self.front_edit = QLineEdit(card.front)
-        layout.addWidget(self.front_edit)
+        front_row.addWidget(self.front_edit)
+        if media and media.tts_front_data:
+            if _HAS_MEDIA_PLAYER:
+                btn = _TtsPlayButton(media.tts_front_data, "Play")
+                front_row.addWidget(btn)
+            else:
+                lbl = QLabel("Audio attached")
+                lbl.setStyleSheet(
+                    "color: #666; font-size: 11px; font-style: italic;"
+                )
+                front_row.addWidget(lbl)
+        layout.addLayout(front_row)
 
-        # Back
+        # Back field + optional TTS button
         layout.addWidget(QLabel("Back:"))
         self.back_edit = QPlainTextEdit(card.back)
         line_height = self.back_edit.fontMetrics().lineSpacing()
         self.back_edit.setFixedHeight(3 * line_height + 10)
-        layout.addWidget(self.back_edit)
+        back_row = QHBoxLayout()
+        back_row.addWidget(self.back_edit)
+        if media and media.tts_back_data:
+            if _HAS_MEDIA_PLAYER:
+                btn = _TtsPlayButton(media.tts_back_data, "Play")
+                back_row.addWidget(btn)
+            else:
+                lbl = QLabel("Audio attached")
+                lbl.setStyleSheet(
+                    "color: #666; font-size: 11px; font-style: italic;"
+                )
+                back_row.addWidget(lbl)
+        layout.addLayout(back_row)
+
+        # Image thumbnail
+        if media and media.image_data:
+            pixmap = QPixmap()
+            pixmap.loadFromData(media.image_data)
+            if not pixmap.isNull():
+                scaled = pixmap.scaledToWidth(
+                    200, Qt.TransformationMode.SmoothTransformation
+                )
+                image_label = QLabel()
+                image_label.setPixmap(scaled)
+                layout.addWidget(image_label)
+                if media.image_attribution:
+                    attr_label = QLabel(media.image_attribution)
+                    attr_label.setStyleSheet(
+                        "color: #888; font-size: 10px;"
+                    )
+                    attr_label.setWordWrap(True)
+                    layout.addWidget(attr_label)
 
         # Tags
         layout.addWidget(QLabel("Tags (comma-separated):"))
@@ -102,7 +228,7 @@ class ReviewDialog(QDialog):
 
     def __init__(
         self,
-        result: GenerateResult,
+        result: GenerateWithAssetsResult,
         mw_ref: Any,
         parent: Optional[QWidget] = None,
     ) -> None:
@@ -150,6 +276,17 @@ class ReviewDialog(QDialog):
             warning_label.setWordWrap(True)
             layout.addWidget(warning_label)
 
+        # Asset warnings
+        if self._result.asset_warnings:
+            asset_text = "\n".join(self._result.asset_warnings)
+            asset_label = QLabel(asset_text)
+            asset_label.setStyleSheet(
+                "background-color: #FFF3CD; color: #856404; "
+                "padding: 8px; border-radius: 4px;"
+            )
+            asset_label.setWordWrap(True)
+            layout.addWidget(asset_label)
+
         layout.addSpacing(5)
 
         # Select All / Deselect All
@@ -171,7 +308,11 @@ class ReviewDialog(QDialog):
         scroll_content.setLayout(self._cards_layout)
 
         for i, card in enumerate(self._result.cards):
-            widget = _CardWidget(card, i)
+            card_media = (
+                self._result.media[i]
+                if i < len(self._result.media) else None
+            )
+            widget = _CardWidget(card, i, media=card_media)
             self._card_widgets.append(widget)
             self._cards_layout.addWidget(widget)
 
@@ -255,18 +396,35 @@ class ReviewDialog(QDialog):
         if deck_id is None:
             return
 
-        checked_cards = [
-            w.to_card() for w in self._card_widgets if w.is_checked()
-        ]
+        # Build list of (card, media) tuples for checked cards
+        checked: List[tuple] = []
+        for i, w in enumerate(self._card_widgets):
+            if w.is_checked():
+                card_media = (
+                    self._result.media[i]
+                    if i < len(self._result.media) else None
+                )
+                checked.append((w.to_card(), card_media))
 
-        if not checked_cards:
+        if not checked:
             tooltip("No cards selected.", parent=self)
             return
 
+        checked_cards = [c for c, _ in checked]
+        checked_media = [m for _, m in checked]
         deck_name = self._deck_combo.currentText()
         self._created_cards = list(checked_cards)
 
-        count = create_notes_in_anki(self._mw, checked_cards, deck_id)
+        has_media = any(m is not None for m in checked_media)
+        if has_media:
+            count = create_notes_with_media(
+                self._mw, checked_cards, checked_media, deck_id
+            )
+        else:
+            count = create_notes_in_anki(
+                self._mw, checked_cards, deck_id
+            )
+
         tooltip(
             f"Created {count} cards in deck '{deck_name}'",
             parent=self.parent(),

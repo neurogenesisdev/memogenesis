@@ -34,6 +34,8 @@ _DEFAULTS: Dict[str, Any] = {
     "default_difficulty": "intermediate",
     "default_lang_hook": "ja",
     "default_max_cards": 10,
+    "generate_add_tts": False,
+    "generate_add_images": False,
     "auto_enhance_on_review": False,
     "enhance_batch_size": 10,
     "styled_note_types": [],
@@ -214,6 +216,18 @@ class AddonConfig:
         allowed = {"ja", "default"}
         if value in allowed:
             self._set("default_lang_hook", value)
+
+    def get_generate_add_tts(self) -> bool:
+        return bool(self._get("generate_add_tts", False))
+
+    def set_generate_add_tts(self, value: bool) -> None:
+        self._set("generate_add_tts", bool(value))
+
+    def get_generate_add_images(self) -> bool:
+        return bool(self._get("generate_add_images", False))
+
+    def set_generate_add_images(self, value: bool) -> None:
+        self._set("generate_add_images", bool(value))
 
     def set_default_max_cards(self, value: int) -> None:
         self._set("default_max_cards", max(1, min(50, int(value))))

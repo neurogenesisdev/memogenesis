@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-14 (Language hook selector complete)*
+*Last updated: 2026-02-14 (Generation with assets pipeline)*
 
 ---
 
@@ -167,6 +167,19 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Settings dialog | ✅ Done | Language combo in Generation Defaults, load/save/restore |
 | Tests | ✅ Done | 5 tests: 3 API hook_key passthrough, 2 config getter/setter |
 
+### Generation with Assets Pipeline (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Config | ✅ Done | `generate_add_tts`, `generate_add_images` in `_DEFAULTS` with getter/setter pairs |
+| Orchestration | ✅ Done | `src/api/generate_with_assets.py` — `generate_with_assets()` chains generate → enhance (asset-only) → download TTS/images on background thread |
+| Dataclasses | ✅ Done | `CardMedia` (per-card bytes), `GenerateWithAssetsResult` (cards + media + warnings) |
+| Generate dialog | ✅ Done | TTS/Images checkboxes, state persisted, "Generating & enriching..." button text |
+| Review dialog | ✅ Done | `_TtsPlayButton` (QMediaPlayer, try/except import), image thumbnails (QPixmap), asset warnings banner |
+| Processor | ✅ Done | `create_notes_with_media()` — content-hash filenames, TTS `[sound:]` tags, image `<img>` + escaped attribution |
+| Enhance type | ✅ Done | `enhancements` param widened to `Dict[str, Any]` for `tts_language` support |
+| Tests | ✅ Done | 10 orchestration tests + 4 config tests in `tests/test_generate_with_assets.py` and `tests/test_settings.py` |
+
 ## Data Flow: Card Generation
 
 ```
@@ -263,6 +276,8 @@ All persistent state stored via Anki's config system:
     },
     "default_domain": "general",
     "default_lang_hook": "ja",          # "ja" or "default" (CEFR)
+    "generate_add_tts": false,      # Persist TTS checkbox in generate dialog
+    "generate_add_images": false,    # Persist images checkbox in generate dialog
     "auto_enhance_on_review": false,
     "enhance_batch_size": 10,
     "styled_note_types": [],        # Note types with FC styles injected

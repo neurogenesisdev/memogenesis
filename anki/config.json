@@ -16,6 +16,8 @@
     "default_card_style": "mixed",
     "default_difficulty": "intermediate",
     "default_max_cards": 10,
+    "generate_add_tts": false,
+    "generate_add_images": false,
     "auto_enhance_on_review": false,
     "enhance_batch_size": 10,
     "styled_note_types": [],

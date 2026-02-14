@@ -47,7 +47,7 @@ class EnhanceResult:
 def enhance_cards(
     client: FlashcardApiClient,
     cards: List[Dict[str, Any]],
-    enhancements: Dict[str, bool],
+    enhancements: Dict[str, Any],
     domain: str = "general",
 ) -> EnhanceResult:
     """

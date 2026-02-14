@@ -132,6 +132,28 @@ class TestConfigSetters:
         config.set_default_lang_hook("nonexistent")
         assert config.get_default_lang_hook() == "ja"
 
+    def test_generate_add_tts_default(self) -> None:
+        """Default generate_add_tts is False."""
+        config = AddonConfig.create_test_config()
+        assert config.get_generate_add_tts() is False
+
+    def test_generate_add_tts_persisted(self) -> None:
+        """Set True, read True."""
+        config = AddonConfig.create_test_config()
+        config.set_generate_add_tts(True)
+        assert config.get_generate_add_tts() is True
+
+    def test_generate_add_images_default(self) -> None:
+        """Default generate_add_images is False."""
+        config = AddonConfig.create_test_config()
+        assert config.get_generate_add_images() is False
+
+    def test_generate_add_images_persisted(self) -> None:
+        """Set True, read True."""
+        config = AddonConfig.create_test_config()
+        config.set_generate_add_images(True)
+        assert config.get_generate_add_images() is True
+
     def test_get_defaults_has_all_keys(self) -> None:
         """get_defaults() includes all expected config keys."""
         config = AddonConfig.create_test_config()
@@ -142,6 +164,7 @@ class TestConfigSetters:
             "default_enhancements", "default_domain",
             "default_lang_hook", "default_card_style",
             "default_difficulty", "default_max_cards",
+            "generate_add_tts", "generate_add_images",
             "auto_enhance_on_review", "enhance_batch_size",
         }
         assert expected_keys.issubset(set(defaults.keys()))
