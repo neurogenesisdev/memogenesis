@@ -51,6 +51,14 @@ class StylesDialog(QDialog):
         self.setMinimumHeight(self.MIN_HEIGHT)
         self.setModal(True)
 
+        self.setStyleSheet("""
+            QCheckBox {
+                font-family: sans-serif;
+                font-size: 13px;
+                spacing: 8px;
+            }
+        """)
+
         self._setup_ui()
         self._connect_signals()
 

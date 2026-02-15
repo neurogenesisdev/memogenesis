@@ -56,6 +56,17 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
+        self.setStyleSheet("""
+            QGroupBox {
+                padding-top: 20px;
+                margin-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-position: top left;
+                padding: 0 8px;
+            }
+        """)
+
         # --- Scroll area wrapping all group boxes ---
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
