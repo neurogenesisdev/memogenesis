@@ -3,9 +3,8 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 
 ## Current Status
 - **Phase**: 7c+ — TTS & image generation flow
-- **Last Session**: 2026-02-15 — Structural refactor (143 tests, all passing)
-- **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
-<!-- Update at start of each session -->
+- **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-5 complete)
+- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
 1. **Manual smoke test** — Generate with TTS + Images → review play buttons + thumbnails → verify `[sound:]` and `<img>` in created notes
@@ -91,8 +90,8 @@ python tools/package.py         # Creates .ankiaddon file
 |----------|---------|------------------|
 | @PRD.md | Source of truth (full ecosystem, PRD 2 = this add-on) | When scope changes |
 | @docs/architecture.md | Living system state for add-on | When structure changes |
-| @docs/session-log.md | Append-only session notes | Every session |
-| @README.md | Setup, commands, getting started | When setup/commands change |
+| docs/session-log.md | Append-only session notes | Every session |
+| README.md | Setup, commands, getting started | When setup/commands change |
 
 **Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
 

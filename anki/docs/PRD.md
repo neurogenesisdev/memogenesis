@@ -1,8 +1,8 @@
 # Flashcard Tools Ecosystem — Product Requirements Document
 
-This document contains four PRDs for a suite of AI-powered flashcard tools sharing a common backend. Build in sequence: Backend → Anki Add-on → Browser Extension → Android App.
+This document contains five PRDs for a suite of AI-powered flashcard tools sharing a common backend. Build in sequence: Backend → Anki Add-on → Web App → Browser Extension → Android App (gated on demand).
 
-> **Current Status (2026-02-11)**: Backend Phases 1–4 complete; `image_search_query` feature deployed across all 11 enhancement prompts. Anki Add-on Phases 1–6 complete (MVP feature-complete). Next priorities: **Phase 7 (CSS Styling & Furigana)** for the Anki add-on/backend, then Backend Phase 5a (Export) before browser extension/Android app. Phase 5b (Billing) postponed until active users exist.
+> **Current Status (2026-02-15)**: Backend complete through Phase 5 (structured output, hook architecture). Anki Add-on complete through Phase 6 (CSS styling, generation-with-assets pipeline). Next priorities: **Manual smoke test** of full generate-with-assets flow, then **Backend Phases 6–7** (Export + Billing) as prerequisites for the **Web App** (PRD 3).
 
 ---
 
@@ -13,15 +13,14 @@ title: "Flashcard Tools Backend"
 status: active
 priority: critical
 created: 2025-01-26
-updated: 2026-02-11
+updated: 2026-02-15
 owner: Luis
 dependencies: []
-estimated_effort: 20-27 hours (Phases 1-4 done)
 ```
 
 ## Executive Summary
 
-A serverless backend providing AI flashcard generation, content enhancement, asset creation (TTS/images), and usage-based billing. Powers three client applications: an Anki add-on, browser extension, and Android app. Features a domain-aware prompt system with 10 specialized domains, each with dedicated generation and enhancement prompts.
+A serverless backend providing AI flashcard generation, content enhancement, asset creation (TTS/images), and usage-based billing. Powers three client applications: an Anki add-on, browser extension, and Android app. Features a domain-aware prompt system with 10 specialized domains and a hook-based composable architecture for the LANG domain enabling per-language sub-hooks.
 
 ## Problem Statement
 
@@ -41,22 +40,82 @@ Creating flashcards from content is manual and tedious. Enhancing existing cards
 
 ## Domain System
 
-The backend uses a domain-aware prompt architecture: every generation and enhancement request specifies a `domain` that routes to specialized prompts with domain-specific metadata, tagging conventions, card subtypes, and quality criteria.
+Every generation and enhancement request specifies a `domain` that routes to specialized prompts with domain-specific metadata, tagging conventions, card subtypes, and quality criteria.
 
 | Domain | Slug | Purpose | Key Features |
 |--------|------|---------|--------------|
-| Language | `lang` | Japanese-English language learning | Bidirectional vocab pairs, pitch accent notation, furigana/reading in metadata, register marking (formal/neutral/casual/vulgar), JLPT level tagging, grammar cloze cards, expression cards, polysemy handling |
-| General | `general` | General knowledge, trivia, interdisciplinary | Etymology, common misconceptions, source/origin notes, related concept linking, hierarchical `general::` namespaced tags |
-| Medical | `med` | Medical education (pharmacology, pathology, anatomy) | Drug cards, mechanism cards, clinical vignettes, clinical pearls, red flags, distinguishing features, source citations |
-| Mathematics | `stem-m` | STEM mathematics (formulas, theorems, proofs) | LaTeX formula rendering, variable definitions, domain restrictions, application contexts, prerequisite chains |
-| Computer Science | `stem-cs` | Programming and CS concepts | Output prediction cards, syntax recall, gotcha cards, complexity analysis, runnable code snippets, language-versioned content |
-| Finance | `fin` | Finance & business (CFA, CPA, accounting) | Formula cards, ratio cards, GAAP/IFRS distinctions, ethics scenarios, certification-level tagging (CFA L1-3, CPA, Series 7) |
-| Legal | `law` | Legal education (bar exam, case law, statutes) | Rule element decomposition, case holdings, statute cards, majority/minority rules, jurisdiction tagging, bar-tested flagging |
-| Arts | `arts` | Arts & humanities (art history, music, literature) | Identification cards, movement/period classification, artist/work metadata, cultural context, medium and location tracking |
-| Skills | `skill` | Hobbies & practical skills (chess, cooking, sports) | Situation-response cards, technique cards, equipment lists, safety notes, common mistakes, practice tips |
-| Memory | `mem` | Memory techniques (mnemonics, memory palaces, PAO) | Technique definitions, step sequences, encoding cards, competition relevance, personal imagery flagging |
+| Language | `lang` | Language learning (Japanese primary, CEFR default) | Bidirectional vocab, pitch accent, furigana, register marking, JLPT levels, grammar cloze, polysemy handling |
+| General | `general` | General knowledge, trivia, interdisciplinary | Etymology, misconceptions, source notes, related concepts, hierarchical tags |
+| Medical | `med` | Medical education | Drug/mechanism/vignette cards, clinical pearls, red flags, source citations |
+| Mathematics | `stem-m` | STEM mathematics | LaTeX formulas, variable definitions, domain restrictions, prerequisite chains |
+| Computer Science | `stem-cs` | Programming and CS concepts | Output prediction, syntax recall, gotcha cards, complexity analysis, code snippets |
+| Finance | `fin` | Finance & business | Formula/ratio cards, GAAP/IFRS distinctions, ethics scenarios, certification tagging |
+| Legal | `law` | Legal education | Rule decomposition, case holdings, statute cards, jurisdiction tagging |
+| Arts | `arts` | Arts & humanities | Identification cards, movement classification, cultural context, medium tracking |
+| Skills | `skill` | Hobbies & practical skills | Situation-response cards, technique cards, safety notes, practice tips |
+| Memory | `mem` | Memory techniques | Technique definitions, step sequences, encoding cards, personal imagery flagging |
 
-Each domain has both a generation prompt (`{domain}-v1.0.0.ts`) and an enhancement prompt (`enhance-{domain}-v1.0.0.ts`), plus a generic fallback enhancement prompt (`enhance-v1.0.0.ts`). All generation prompts share common quality gates: confidence scoring (atomicity, self-containment), unsuitable content filtering, and source quote attribution. All enhancement prompts share smart triage logic (skip enhancements when cards are already well-formed, with specific reasons).
+Each domain has a generation prompt and an enhancement prompt, plus a generic fallback enhancement prompt. All generation prompts share common quality gates: confidence scoring (atomicity, self-containment), unsuitable content filtering, and source quote attribution. All enhancement prompts share smart triage logic (skip enhancements when cards are already well-formed, with specific reasons).
+
+### Prompt Architecture
+
+**Non-LANG domains (9 domains):** Single-file prompts producing structured HTML with `fc-*` CSS classes. Dispatched via `getGenerationConfig()` / `getEnhancementConfig()` registry functions.
+
+**LANG domain:** Hook-based composable architecture. Master base (universal SRS rules) + domain hook (language-universal) + language sub-hook (script-specific). Currently two sub-hooks:
+- **Japanese (`ja`):** Furigana/ruby annotations, JLPT levels, 6 few-shot examples
+- **Default CEFR (`default`):** Romanization, IPA, CEFR A1–C2, 3 examples (Hindi, German, Spanish)
+
+### Structured HTML Output
+
+All prompts output structured HTML with semantic `fc-*` CSS classes:
+
+```html
+<!-- Front -->
+<div class="fc-front">
+  <div class="fc-word">食べる</div>
+  <div class="fc-reading"><ruby>食<rt>た</rt></ruby>べる</div>
+</div>
+
+<!-- Back -->
+<div class="fc-back">
+  <div class="fc-section fc-meaning">
+    <div class="fc-heading">Meaning</div>
+    <div class="fc-content">to eat</div>
+  </div>
+  <div class="fc-section fc-example">
+    <div class="fc-heading">Example</div>
+    <div class="fc-content">
+      <div class="fc-jp">毎朝パンを<ruby>食<rt>た</rt></ruby>べます。</div>
+      <div class="fc-en">I eat bread every morning.</div>
+    </div>
+  </div>
+  <div class="fc-section fc-notes">
+    <div class="fc-heading">Notes</div>
+    <div class="fc-content">Ichidan (る) verb. Pitch: 食べる[0] (heiban)</div>
+  </div>
+  <div class="fc-section fc-meta">
+    <span class="fc-tag">jlpt::n5</span>
+    <span class="fc-tag">pos::verb</span>
+    <span class="fc-register">neutral</span>
+  </div>
+</div>
+```
+
+Domain-specific section types:
+
+| Domain | Sections |
+|--------|----------|
+| LANG | fc-word, fc-reading (furigana), fc-meaning, fc-example, fc-notes, fc-meta |
+| MED, LAW | fc-meaning, fc-notes, fc-source, fc-meta |
+| STEM-M, FIN | fc-meaning, fc-formula, fc-notes, fc-meta |
+| STEM-CS | fc-meaning, fc-code, fc-notes, fc-meta |
+| GENERAL, ARTS, SKILL, MEM | fc-meaning, fc-notes, fc-meta |
+
+All CSS classes use the `fc-` prefix to avoid conflicts with Anki's own styles.
+
+### Furigana (LANG Domain)
+
+The LLM outputs `<ruby>` HTML for kanji with readings. Only kanji get furigana (not hiragana or katakana). Compound words are annotated per kanji: `<ruby>食<rt>た</rt></ruby>べる`. The `lang_metadata.reading` field continues to exist for accessibility/search, but furigana is also inline in the HTML.
 
 ## Technical Specifications
 
@@ -90,7 +149,7 @@ interface UsageRecord {
   id: string;                    // UUID
   user_id: string;               // FK to User
   action_type: 'generate' | 'enhance' | 'tts' | 'image';
-  product_source: 'anki_addon' | 'browser_extension' | 'android_app' | 'api';
+  product_source: 'anki_addon' | 'web_app' | 'browser_extension' | 'android_app' | 'api';
   card_count: number;
   tokens_used: number;           // Claude API tokens
   cost_cents: number;
@@ -144,6 +203,7 @@ interface TTSCacheEntry {
 | `/usage/current` | GET | Get current billing period usage | Required |
 | `/billing/portal` | GET | Stripe customer portal URL | Required |
 | `/health` | GET | Health check | None |
+| `/health/ready` | GET | Health check with Supabase connectivity | None |
 
 ### Content Size Limits
 
@@ -162,7 +222,8 @@ interface TTSCacheEntry {
   content: string;
   content_type: 'text' | 'url' | 'pdf';
   domain: 'lang' | 'general' | 'med' | 'stem-m' | 'stem-cs' | 'fin' | 'law' | 'arts' | 'skill' | 'mem';
-  product_source: 'anki_addon' | 'browser_extension' | 'android_app' | 'api';
+  product_source: 'anki_addon' | 'web_app' | 'browser_extension' | 'android_app' | 'api';
+  hook_key?: 'ja' | 'default';   // LANG domain only — selects language sub-hook
   options: {
     max_cards: number;          // Default 10, max 50
     card_style: 'basic' | 'cloze' | 'mixed';
@@ -175,20 +236,20 @@ interface TTSCacheEntry {
 {
   request_id: string;
   cards: Array<{
-    front: string;
-    back: string;
+    front: string;              // Structured HTML with fc-* classes
+    back: string;               // Structured HTML with fc-* classes
     card_type: 'basic' | 'cloze';
     tags: string[];
     notes: string;
     source_quote: string;
     confidence_scores: { atomicity: number; self_contained: number };
     // Domain-specific metadata (varies by domain):
-    lang_metadata?: { reading, example_sentence, example_translation, register, jlpt_level, word_type, audio_recommended, image_recommended };
+    lang_metadata?: { reading, example_sentence, example_translation, register, jlpt_level, word_type, audio_recommended, image_recommended, target_language, proficiency_level };
     general_metadata?: { category, difficulty_level, related_concepts, image_recommended };
     med_metadata?: { sub_domain, card_subtype, source_citation, clinical_pearl, red_flag, ... };
     // ... similar for other domains
   }>;
-  rejected?: Array<{ card: object; errors: string[] }>;     // Cards failing quality gates
+  rejected?: Array<{ card: object; errors: string[] }>;
   unsuitable_content?: Array<{ content: string; reason: string; explanation: string }>;
   usage: {
     cards_generated: number;
@@ -211,7 +272,7 @@ interface TTSCacheEntry {
     existing_tags: string[];
     existing_notes: string;
   }>;
-  product_source: 'anki_addon' | 'browser_extension' | 'android_app' | 'api';
+  product_source: 'anki_addon' | 'web_app' | 'browser_extension' | 'android_app' | 'api';
   domain: 'lang' | 'general' | 'med' | ... ;   // Default: 'general'
   enhancements: {
     add_tts: boolean;
@@ -220,7 +281,7 @@ interface TTSCacheEntry {
     add_images: boolean;
     add_context: boolean;
     add_tags: boolean;
-    fix_formatting: boolean;
+    fix_formatting: boolean;    // Includes upgrading plain-text to fc-* HTML
   }
 }
 
@@ -229,7 +290,7 @@ interface TTSCacheEntry {
   request_id: string;
   enhanced_cards: Array<{
     id: string;                  // Matches request
-    front: string;               // Possibly reformatted
+    front: string;               // Possibly reformatted with fc-* HTML
     back: string;
     tags: string[];              // Merged: existing + suggested
     notes: string;               // Appended: existing + context
@@ -249,7 +310,7 @@ interface TTSCacheEntry {
 }
 ```
 
-**POST /export/cards** *(Not yet implemented — Phase 5a)*
+**POST /export/cards** *(Phase 6 — not yet implemented)*
 ```typescript
 // Request
 {
@@ -305,6 +366,7 @@ interface TTSCacheEntry {
 | Per-user requests | 10/minute | All authenticated endpoints |
 | Per-user generation | 100/hour | `/cards/generate` only |
 | Per-user daily | 500/day | All card operations |
+| Asset rate limit | 30/minute | `/assets/*` endpoints |
 | Global DDoS | 1000/minute | All endpoints |
 
 ## Client Error Handling Contract
@@ -326,43 +388,59 @@ flashcard-backend/
 ├── docs/
 │   ├── session-log.md
 │   ├── architecture.md
+│   ├── research/
 │   └── spikes/
-│       └── apkg-workers.md
+├── scripts/
+│   └── smoke-test.ts
 ├── src/
 │   ├── index.ts
 │   ├── routes/
+│   │   ├── cards.ts
+│   │   ├── generate.ts
+│   │   ├── enhance.ts
 │   │   ├── auth.ts
-│   │   ├── cards.ts            # Generate + enhance endpoints
-│   │   ├── assets.ts           # TTS + image endpoints
+│   │   ├── assets.ts
 │   │   └── health.ts
 │   ├── middleware/
 │   │   ├── auth.ts
 │   │   ├── rateLimit.ts
 │   │   ├── contentSize.ts
 │   │   ├── requestId.ts
-│   │   └── usage.ts
+│   │   └── errorHandler.ts
 │   ├── services/
 │   │   ├── claude.ts
 │   │   ├── tts.ts
 │   │   ├── unsplash.ts
-│   │   ├── imageQueryExtractor.ts   # Fallback image query from card.front
-│   │   ├── enhancementProcessor.ts  # Claude output → API response mapping
-│   │   ├── cardValidator.ts         # Per-domain post-processing validation
+│   │   ├── imageQueryExtractor.ts
+│   │   ├── enhancementProcessor.ts
+│   │   ├── cardValidator.ts
 │   │   └── usage.ts
 │   ├── lib/
 │   │   ├── supabase.ts
+│   │   ├── htmlUtils.ts
 │   │   ├── validation/
-│   │   │   ├── cards.ts        # Generate schemas + domain taxonomy
-│   │   │   ├── enhance.ts      # Enhance schemas
+│   │   │   ├── cards.ts
+│   │   │   ├── enhance.ts
 │   │   │   ├── auth.ts
 │   │   │   └── assets.ts
 │   │   └── prompts/
-│   │       ├── lang-v1.0.0.ts          # LANG generation prompt
-│   │       ├── enhance-lang-v1.0.0.ts  # LANG enhancement prompt
-│   │       ├── general-v1.0.0.ts       # ... and so on for all 10 domains
-│   │       ├── enhance-general-v1.0.0.ts
-│   │       ├── ... (20 prompt files total: 10 generate + 10 enhance)
-│   │       └── enhance-v1.0.0.ts       # Generic fallback enhance prompt
+│   │       ├── generation/
+│   │       │   ├── index.ts
+│   │       │   ├── general-v1.2.0.ts
+│   │       │   └── ... (9 domain prompts)
+│   │       ├── enhancement/
+│   │       │   ├── index.ts
+│   │       │   ├── enhance-v1.2.0.ts
+│   │       │   └── ... (10 domain prompts + fallback)
+│   │       └── hooks/
+│   │           ├── types.ts
+│   │           ├── detection.ts
+│   │           ├── master-base.ts
+│   │           ├── hook-registry.ts
+│   │           └── lang/
+│   │               ├── lang-domain-hook.ts
+│   │               ├── ja.ts
+│   │               └── default.ts
 │   └── types/
 │       ├── index.ts
 │       └── database.ts
@@ -370,7 +448,9 @@ flashcard-backend/
 │   ├── fixtures/
 │   ├── unit/
 │   └── integration/
-├── wrangler.toml
+├── supabase/
+│   └── migrations/
+├── wrangler.jsonc
 ├── package.json
 ├── tsconfig.json
 └── vitest.config.ts
@@ -384,57 +464,54 @@ flashcard-backend/
 - Return consistent error response format with `request_id`
 - Check usage limits before processing paid operations
 - Track `product_source` in all UsageRecords
-- Use domain-specific prompts for generation and enhancement
+- Use registry functions (`getGenerationConfig`, `getEnhancementConfig`) for prompt dispatch
+- Strip HTML tags before text-based validation checks
 - Update `docs/session-log.md` at the end of each session
 
 ### ⚠️ Ask First
 - Adding new environment variables or changing database schema
 - Modifying rate limits or pricing
 - Adding new external API integrations
+- Adding new language sub-hooks to the hook system
 
 ### 🚫 Never
 - Commit API keys or secrets
 - Store raw user content longer than 30 days
 - Make Claude API calls without timeout handling
 - Return internal error details to clients
+- Edit prompt files in-place — increment version for changes
 
 ## Implementation Phases
 
 ### Phase 1: Project Setup, Auth & Observability — ✅ COMPLETE
 
-Setup: Hono project, Supabase, auth endpoints (`/auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/me`), middleware (auth, requestId, contentSize), `/health`, vitest, deploy to Cloudflare Workers, error alerting.
+Hono project, Supabase integration, auth endpoints, middleware stack (auth, requestId, contentSize, errorHandler), health routes, vitest, Cloudflare Workers deployment, smoke tests.
 
-### Phase 2: Card Generation Endpoint — ✅ COMPLETE
+### Phase 2: Card Generation — ✅ COMPLETE
 
-Claude API service with retry/timeout, prompt templates for all 10 domains with domain-specific metadata schemas, URL content extraction, `/cards/generate` endpoint, Zod validation, UsageRecord tracking with `product_source`, free tier logic (50 cards/month unified), rate limiting, confidence scoring and post-processing validation per domain.
+Claude API service with retry/timeout, domain-specific generation prompts with metadata schemas, `/cards/generate` endpoint with Zod validation, UsageRecord tracking with `product_source`, free tier logic (50 cards/month), rate limiting, per-domain post-processing validation with confidence scoring.
 
-### Phase 3: Card Enhancement Endpoint — ✅ COMPLETE
+### Phase 3: Card Enhancement — ✅ COMPLETE
 
-`/cards/enhance` endpoint with domain-aware prompt routing, smart triage (AI skips unnecessary enhancements with reasons), `skipped_enhancements` and `failed_cards` in response, selective enhancement logic, batch processing with partial failure handling.
+`/cards/enhance` endpoint with domain-aware prompt routing, smart triage (skip unnecessary enhancements with reasons), `skipped_enhancements` and `failed_cards` in response, batch processing with partial failure handling.
 
 ### Phase 4: Asset Generation — ✅ COMPLETE
 
-OpenAI TTS service with R2 caching (SHA256 key), `/assets/tts` + `/assets/tts/:cacheKey` endpoints, Unsplash image search with attribution, TTS/images integrated into `/cards/enhance` flow (parallel processing), `image_search_query` field added to all 11 enhancement prompts (LLM generates 3-8 word English stock photo queries instead of literal translations from card.front).
+OpenAI TTS with R2 caching, `/assets/tts` and `/assets/tts/:cacheKey` endpoints, Unsplash image search with attribution, TTS/images integrated into enhance flow with parallel processing, LLM-generated `image_search_query` in all enhancement prompts, non-Latin query translation via Claude Haiku.
 
-**Test coverage**: 240/240 tests passing across 13 test files.
+### Phase 5: Structured Output & Hook Architecture — ✅ COMPLETE
 
-### Phase 5a: Card Export Endpoint — POSTPONED
+All prompts produce structured HTML with `fc-*` CSS classes. Validators strip HTML before text-based checks. LANG domain decomposed into composable master base + domain hook + language sub-hooks (Japanese, CEFR default) with `hook_key` request parameter. CJK-aware answer length validation. Prompt dispatch via registry pattern.
 
-> Postponed until before browser extension/Android app. Anki add-on uses direct note insertion, so it doesn't need this endpoint.
+### Phase 6: Card Export — PREREQUISITE FOR WEB APP
 
-Returns structured JSON for client-side .apkg generation. Server-side .apkg generation is not viable in Cloudflare Workers (sql.js WASM incompatibility).
+Returns structured JSON for client-side .apkg generation. Anki add-on uses direct note insertion so doesn't need this. Server-side generation not viable in Cloudflare Workers (spike documented in `docs/spikes/`).
 
-### Phase 5b: Billing Integration — POSTPONED
+### Phase 7: Billing Integration — PREREQUISITE FOR WEB APP
 
-> Postponed until active users exist. Free tier (50 cards/month) already enforced.
+> Free tier (50 cards/month) already enforced. Full billing needed before web app launch.
 
 Stripe metered billing, `/usage/current`, `/billing/portal`, webhook handling.
-
-### Phase 7: CSS Styling & Furigana — PLANNED
-
-> New phase. Applies to both backend and Anki add-on.
-
-See [Phase 7 specification](#phase-7-css-styling--furigana) below.
 
 ## Commands
 
@@ -448,6 +525,8 @@ npm run lint                       # eslint src/
 npm run lint:fix                   # eslint src/ --fix
 npm run deploy:staging             # wrangler deploy --env staging
 npm run deploy:production          # wrangler deploy --env production
+npm run db:migrate                 # Apply Supabase migrations
+npm run db:generate                # Generate types → src/types/database.ts
 ```
 
 ## Environment Configuration
@@ -469,15 +548,14 @@ title: "Anki Flashcard Add-on"
 status: active
 priority: high
 created: 2025-01-26
-updated: 2026-02-11
+updated: 2026-02-15
 owner: Luis
 dependencies: ["Flashcard Tools Backend"]
-estimated_effort: 15-19 hours (Phases 1-6 done)
 ```
 
 ## Executive Summary
 
-A Python-based Anki add-on enabling users to generate AI-powered flashcards from pasted content and enhance existing cards with contextual notes, smart tagging, TTS audio, and images — directly within Anki's native interface. Supports all 10 backend domains for specialized card generation and enhancement.
+A Python-based Anki add-on enabling users to generate AI-powered flashcards from pasted content and enhance existing cards with contextual notes, smart tagging, TTS audio, and images — directly within Anki's native interface. Supports all 10 backend domains, language sub-hook selection for LANG, optional TTS/image generation during card creation, and CSS stylesheet injection for styled card output.
 
 ## Problem Statement
 
@@ -499,18 +577,32 @@ Anki users who want to create cards from content they're studying and enrich exi
 - **Anki Version**: 2.1.50+ (required for PyQt6)
 - **UI Framework**: PyQt6 (Anki's native)
 - **HTTP Client**: `requests` (bundled with Anki)
-- **Storage**: Anki's built-in SQLite database and config system
+- **Storage**: Anki's built-in config system
+- **Testing**: pytest + pytest-qt + requests-mock
 
 ### API Integration
 
 The add-on consumes these backend endpoints:
 - `POST /auth/login` — Authentication
 - `POST /auth/refresh` — Token renewal
-- `POST /cards/generate` — Generate cards from content (with `domain` parameter)
-- `POST /cards/enhance` — Enhance existing cards (with `domain` parameter)
+- `GET /auth/me` — Verify auth status
+- `POST /cards/generate` — Generate cards (with `domain` and `hook_key`)
+- `POST /cards/enhance` — Enhance existing cards (with `domain`)
+- `POST /assets/tts` — Individual TTS generation (via generate-with-assets flow)
 - `GET /assets/tts/:cacheKey` — Download TTS audio (authenticated)
+- `POST /assets/image` — Image search (via generate-with-assets flow)
 
 All API calls include `product_source: 'anki_addon'`.
+
+### Timeouts
+
+| Endpoint | Timeout | Rationale |
+|----------|---------|-----------|
+| Auth endpoints | 10s | Simple operations |
+| `/cards/generate` | 60s | Multi-hop: client → backend → Claude → backend → client |
+| `/cards/enhance` | 120s | Sequential card processing: 10 cards × ~5s each |
+| `/assets/tts` | 15s | Single audio file |
+| `/assets/image` | 10s | Single image search |
 
 ## Project Structure
 
@@ -519,42 +611,45 @@ flashcard-anki/
 ├── __init__.py
 ├── manifest.json
 ├── config.json
+├── config.md
 ├── src/
 │   ├── api/
-│   │   ├── client.py           # HTTP client with auth header injection
-│   │   ├── auth.py             # Login, token refresh
-│   │   ├── generate.py         # /cards/generate call + response parsing
-│   │   └── enhance.py          # /cards/enhance call + response parsing
+│   │   ├── client.py
+│   │   ├── auth.py
+│   │   ├── cards.py
+│   │   ├── endpoints.py
+│   │   ├── enhance.py
+│   │   ├── generate_with_assets.py
+│   │   └── worker.py
 │   ├── ui/
-│   │   ├── dialogs/
-│   │   │   ├── login.py        # Login dialog
-│   │   │   ├── generate.py     # Card generation dialog
-│   │   │   ├── review.py       # Review generated cards before creation
-│   │   │   ├── enhance.py      # Enhancement options dialog
-│   │   │   └── settings.py     # Settings dialog
-│   │   ├── widgets/
-│   │   │   ├── domain_selector.py  # 10-domain dropdown
-│   │   │   └── card_list.py        # Editable card list for review
-│   │   └── browser.py          # Browser context menu integration
+│   │   ├── constants.py
+│   │   └── dialogs/
+│   │       ├── helpers.py
+│   │       ├── login.py
+│   │       ├── generate.py
+│   │       ├── review.py
+│   │       ├── enhance.py
+│   │       ├── settings.py
+│   │       └── styles.py
 │   ├── generate/
-│   │   ├── processor.py        # Generation orchestration
-│   │   └── creator.py          # Anki note creation
+│   │   └── processor.py
 │   ├── enhance/
-│   │   ├── processor.py        # Enhancement application + media integration
-│   │   └── media.py            # TTS/image download and storage
-│   ├── hooks.py                # Anki hook registrations (menu items, shortcuts)
+│   │   ├── processor.py
+│   │   └── media.py
+│   ├── styles/
+│   │   └── stylesheet.py
+│   ├── hooks.py
 │   └── utils/
-│       ├── config.py           # Configuration management with validated setters
-│       └── logging.py          # Logging utilities
+│       ├── config.py
+│       └── logging.py
 ├── tests/
-│   ├── test_api.py
-│   ├── test_generate.py
-│   ├── test_enhance.py
-│   ├── test_media.py
-│   ├── test_settings.py
-│   └── conftest.py
-└── tools/
-    └── package.py              # Builds dist/flashcard-tools.ankiaddon
+├── tools/
+│   └── package.py
+├── docs/
+│   ├── architecture.md
+│   └── session-log.md
+├── pyproject.toml
+└── README.md
 ```
 
 ## Boundaries
@@ -567,194 +662,70 @@ flashcard-anki/
 - Support undo for all operations via `mw.checkpoint()`
 - Include `product_source: 'anki_addon'` in all API requests
 - Sanitize user-provided text with `html.escape()` before injecting into card HTML
+- Use shared constants from `ui/constants.py` for domain/style/difficulty options
+- Use `detach_worker()` helper when closing dialogs with running workers
 
 ### ⚠️ Ask First
-- Modifying note types (templates)
+- Modifying note types (templates) — including CSS injection
 - Batch operations on > 50 cards (hard limit enforced)
 
 ### 🚫 Never
 - Store passwords (only tokens)
 - Modify cards without user confirmation
 - Block the main thread during API calls (except media downloads for small files)
+- Add `StreamHandler` to logging (Anki captures stderr as errors)
 
 ## Implementation Phases
 
 ### Phase 1: Project Setup & Auth — ✅ COMPLETE
 
-- [x] Add-on structure following Anki conventions
-- [x] Configuration management (`src/utils/config.py`)
-- [x] Login dialog with email/password
-- [x] Token storage (encrypted in config)
-- [x] Token refresh logic
-- [x] Menu items for login/logout
-- [x] Installation via .ankiaddon file
+Add-on skeleton, config management, login dialog, token storage and refresh, menu integration with `profile_did_open` guard, `.ankiaddon` packaging.
 
 ### Phase 2: Card Generation UI — ✅ COMPLETE
 
-- [x] "Generate Cards" in Tools menu
-- [x] Generation dialog with text input, domain selector (10 domains), card style, difficulty, max cards
-- [x] Call `POST /cards/generate` with `product_source: 'anki_addon'` and `domain`
-- [x] Review dialog: editable card list with front, back, tags, notes per card
-- [x] Delete individual cards from review list
-- [x] Domain selector widget with all 10 domains
-- [x] Usage counter display
-- [x] API error handling (timeout, rate limit, usage exceeded)
+Generation dialog with text input, 10-domain selector, card style/difficulty/max cards options. Calls `/cards/generate` with ApiWorker. Review dialog with editable card list, usage counter, and per-card delete.
 
 ### Phase 3: Card Creation in Anki — ✅ COMPLETE
 
-- [x] Deck selector (existing decks + create new)
-- [x] Note type mapping (Basic → front/back, Cloze → text/extra)
-- [x] Apply tags from generated cards
-- [x] Batch creation with progress indicator
-- [x] Undo support via `mw.checkpoint("Generate Cards")`
-- [x] Results summary ("Created 8 cards in deck 'Biology'")
-- [x] Mixed card type handling (basic + cloze)
+Deck selector, note type mapping (Basic → front/back, Cloze → text/extra), tag application, batch creation with progress, undo support, results summary.
 
 ### Phase 4: Browser Integration & Enhancement — ✅ COMPLETE
 
-- [x] "Enhance with AI" in browser context menu
-- [x] Enhancement options dialog (context, tags, formatting, TTS, images)
-- [x] Domain selector for enhancement requests
-- [x] Card selection handling from browser
-- [x] Keyboard shortcut (Ctrl+Shift+E)
-- [x] Call `POST /cards/enhance` with selected cards and domain
-- [x] Apply enhancements: merge tags, append notes, handle `skipped_enhancements`
-- [x] Undo support via `mw.checkpoint("Enhance Cards")`
-- [x] Handle partial failure (`failed_cards` in response)
+Browser context menu "Enhance with AI" and Ctrl+Shift+E shortcut. Enhancement dialog with domain selector and 5 enhancement checkboxes. Calls `/cards/enhance`, applies results with change-detection, handles partial failures and skipped enhancements.
 
 ### Phase 5: TTS & Image Handling — ✅ COMPLETE
 
-- [x] Download TTS audio from `/assets/tts/:cacheKey` (authenticated)
-- [x] Download images from Unsplash URLs (direct, no auth)
-- [x] Save media via `col.media.write_data()` with deterministic filenames
-- [x] Add `[sound:filename]` to front/back fields for TTS
-- [x] Add `<img>` + attribution to back field for images
-- [x] Two-layer dedup: field HTML check + `col.media.have()` check
-- [x] All download failures return None silently (cards still get text enhancements)
+Media download (TTS authenticated, images direct), `col.media.write_data()` with deterministic filenames, two-layer dedup (field HTML + `col.media.have()`), `[sound:]` and `<img>` injection. All download failures non-fatal.
 
-**Test coverage**: 79/79 tests passing (at Phase 5 completion).
+### Phase 6: CSS Styling & Generation Assets Pipeline — ✅ COMPLETE
 
-### Phase 6: Settings & Polish — ✅ COMPLETE
+**CSS injection:** `FC_STYLESHEET` with all `fc-*` classes, CSS custom properties, night mode. Idempotent inject/remove per note type with marker-based detection. Styles dialog with note type checkboxes and CSS preview. Auto-prompt after generate/enhance.
 
-- [x] Settings dialog with 3 sections (generation defaults, enhancement defaults, API URL)
-- [x] 7 validated config setters with `get_defaults()`
-- [x] "Settings..." menu item in Tools menu (works without login)
-- [x] Security hardening: `html.escape()` for `context_notes` and `image_attribution`
-- [x] Batch size guard: truncate to 50 cards if >50 passed
-- [x] Package builder (`tools/package.py` → `dist/flashcard-tools.ankiaddon`)
+**Generation with assets:** `generate_with_assets()` orchestration pipeline: generate → enhance (asset-only) → download TTS/images. TTS/images checkboxes in generate dialog. Review dialog shows play buttons (QMediaPlayer) and image thumbnails. TTS side filtering by card type (recognition cards drop back TTS, production cards drop front TTS). Asset enrichment failure is non-fatal.
 
-**Not implemented (deferred)**:
-- Usage display widget (no `/usage/current` call)
-- "Enhance on Review" feature (config flag exists, not wired up)
+**Language hooks:** `hook_key` parameter in generation requests, language combo in generate dialog (visible only for LANG domain), language combo in settings.
 
-**Test coverage**: 98/98 tests passing, flake8 clean, mypy clean. Package builds (27 files, 33KB).
+**Settings:** Settings dialog with generation defaults, enhancement defaults, API URL and auth status. Validated config setters with shared constant validation.
 
-### Phase 7: CSS Styling & Furigana — PLANNED
+**Packaging:** `tools/package.py` → `dist/flashcard-tools.ankiaddon`.
 
-**Objectives**: Structured, visually polished card output with styled sections and Japanese furigana support.
+**Deferred:** Usage display widget, "Enhance on Review" feature.
 
-**Problem**: Currently, generated and enhanced cards output raw text with minimal formatting. Cards with multiple sections (definitions, example sentences, collocations, context notes, tags, sources) appear as undifferentiated text blocks. Japanese learners cannot see furigana above kanji.
+### Phase 7: Note Type Templates — PLANNED (Optional)
 
-**Scope**: This phase touches both the backend (prompt output formatting) and the Anki add-on (CSS injection and note type handling).
+Optionally offer to create a "Flashcard Tools" note type with pre-configured front/back templates referencing the CSS classes. This is an "ask first" operation.
 
-#### Backend Changes
+### Acceptance Criteria (CSS & Styling)
 
-**7a. Structured HTML output in prompts**
-
-Update generation and enhancement prompts to output structured HTML instead of plain text. Cards should use semantic CSS classes (not inline styles) so that styling can be controlled by the Anki note type template.
-
-Target structure for a generated vocabulary card (LANG domain example):
-```html
-<!-- Front -->
-<div class="fc-front">
-  <div class="fc-word">食べる</div>
-  <div class="fc-reading"><ruby>食<rt>た</rt></ruby>べる</div>
-</div>
-
-<!-- Back -->
-<div class="fc-back">
-  <div class="fc-section fc-meaning">
-    <div class="fc-heading">Meaning</div>
-    <div class="fc-content">to eat</div>
-  </div>
-  <div class="fc-section fc-example">
-    <div class="fc-heading">Example</div>
-    <div class="fc-content">
-      <div class="fc-jp">毎朝パンを<ruby>食<rt>た</rt></ruby>べます。</div>
-      <div class="fc-en">I eat bread every morning.</div>
-    </div>
-  </div>
-  <div class="fc-section fc-notes">
-    <div class="fc-heading">Notes</div>
-    <div class="fc-content">Ichidan (る) verb. Pitch: 食べる[0] (heiban)</div>
-  </div>
-  <div class="fc-section fc-meta">
-    <span class="fc-tag">jlpt::n5</span>
-    <span class="fc-tag">pos::verb</span>
-    <span class="fc-register">neutral</span>
-  </div>
-</div>
-```
-
-Each domain defines its own section types appropriate to its content:
-- **LANG**: word, reading (with furigana), meaning, example sentence, notes (pitch accent, register), tags
-- **MED**: term, definition, clinical pearl, red flags, source citation, tags
-- **STEM-M**: formula (LaTeX), variables table, application context, prerequisites, tags
-- **STEM-CS**: code snippet (with syntax class), expected output, complexity, common mistake, tags
-- **FIN**: formula, ratio breakdown, GAAP/IFRS comparison, certification context, tags
-- **General/other domains**: term, definition/answer, related concepts, source, tags
-
-All CSS classes use the `fc-` prefix to avoid conflicts with Anki's own styles or user note types.
-
-**7b. Furigana in LANG domain**
-
-For the LANG domain specifically, the LLM should output `<ruby>` HTML for kanji with readings:
-- Generation prompts: front field gets furigana markup on kanji
-- Enhancement prompts: when `fix_formatting` is requested, add furigana to existing kanji in front/back fields
-- The `lang_metadata.reading` field continues to exist for accessibility/search, but furigana is now also inline in the HTML
-
-Furigana rules:
-- Only add furigana to kanji, not to hiragana or katakana
-- Use standard `<ruby>kanji<rt>reading</rt></ruby>` HTML (supported natively by Anki's WebView)
-- For compound words, annotate each kanji individually: `<ruby>食<rt>た</rt></ruby>べる`
-- Do not add furigana to the English side of cards
-
-#### Anki Add-on Changes
-
-**7c. CSS stylesheet injection**
-
-The add-on should inject a default CSS stylesheet into the user's Anki collection that styles the `fc-*` classes. This stylesheet is added once and provides sensible defaults that users can customize through Anki's card template editor.
-
-Default CSS should provide:
-- Clean section separators between `fc-section` blocks
-- Subtle background/border for example sentences
-- Larger font for `fc-word` on the front
-- Smaller, muted styling for `fc-meta` tags
-- `fc-reading` shown/hidden via Anki's card template (users can toggle furigana visibility)
-- Responsive sizing that works on desktop and mobile (AnkiDroid/AnkiMobile)
-
-**7d. Note type template support**
-
-Optionally, the add-on could offer to create a "Flashcard Tools" note type with pre-configured front/back templates that reference the CSS classes. This is an "ask first" operation — the add-on should never modify existing note types without explicit user consent.
-
-#### Implementation Notes
-
-- Prompts should be updated to v1.2.0 (current: generation v1.0.0, enhancement v1.1.0)
-- Backward compatibility: cards generated before this phase will still display correctly (they just won't have CSS classes)
-- The CSS injection should be idempotent — re-running it shouldn't duplicate styles
-- Furigana generation may increase token usage slightly for LANG domain; this is acceptable per the project's quality-over-cost principle
-
-#### Acceptance Criteria
-
-- [ ] Generated LANG cards display furigana above kanji in Anki reviewer
-- [ ] Enhanced cards have structured sections with semantic CSS classes
-- [ ] Default CSS stylesheet injected into Anki collection
-- [ ] Cards are visually structured with clear section headings
-- [ ] Example sentences visually distinct from definitions
-- [ ] Tags displayed as styled badges
-- [ ] Cards render correctly on desktop Anki, AnkiDroid, and AnkiMobile
-- [ ] Existing (pre-Phase 7) cards continue to display correctly
-- [ ] Users can customize styles via Anki's template editor
+- [x] Generated LANG cards display furigana above kanji in Anki reviewer
+- [x] Enhanced cards have structured sections with semantic CSS classes
+- [x] Default CSS stylesheet injected into Anki collection (via styles dialog)
+- [x] Cards are visually structured with clear section headings
+- [x] Example sentences visually distinct from definitions
+- [x] Tags displayed as styled badges
+- [ ] Cards render correctly on desktop Anki, AnkiDroid, and AnkiMobile (needs manual verification)
+- [x] Existing (pre-styled) cards continue to display correctly
+- [x] Users can customize styles via Anki's template editor
 
 ## Commands
 
@@ -771,61 +742,303 @@ mypy src/
 python tools/package.py  # Outputs: dist/flashcard-tools.ankiaddon
 
 # Install for development (symlink to Anki addons folder)
-# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcard-tools" flashcard-anki
+# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" flashcard-anki
 # macOS:   ln -s $(pwd)/flashcard-anki ~/Library/Application\ Support/Anki2/addons21/flashcard-tools
 ```
 
 ---
 
-# PRD 3: Flashcard Browser Extension
+# PRD 3: Flashcard Tools Web App
 
 ```yaml
-title: "Flashcard Browser Extension"
+title: "Flashcard Tools Web App"
 status: draft
 priority: high
-created: 2025-01-26
-updated: 2026-02-11
+created: 2026-02-15
+updated: 2026-02-15
 owner: Luis
-dependencies: ["Flashcard Tools Backend"]
-estimated_effort: 17-22 hours (core), +5-7 hours (chat feature)
+dependencies: ["Flashcard Tools Backend (Phases 6-7)"]
+estimated_effort: 25-32 hours
 ```
 
 ## Executive Summary
 
-A cross-browser extension enabling users to capture text from any webpage and generate Anki-compatible flashcards using AI. Cards can be exported as .apkg files for import into Anki.
+A Next.js web application serving as the central hub for the Flashcard Tools ecosystem. Handles user signup, subscription billing, card generation and management, and .apkg export. Also serves as the landing off-ramp for the browser capture extension and (eventually) mobile share intents. Marketing pages are SSR for SEO; the authenticated app is client-rendered.
+
+## Problem Statement
+
+Billing requires a URL. Users need somewhere to sign up, subscribe, and manage their account. Rather than building a disconnected billing page, the web app becomes the full card generation and management experience outside of Anki — generate cards from pasted content, review/edit, organize into decks, and export as .apkg for Anki import.
+
+**Who needs this?** All Flashcard Tools users for billing and account management. Plus learners who want to generate cards from content without having Anki open.
+
+## Goals & Success Metrics
+
+| Metric | Target | Measurement |
+|--------|--------|-------------|
+| Landing → signup conversion | 5%+ | Analytics |
+| Time to first card | < 60 seconds from signup | User testing |
+| Subscription conversion | 10% of active free users | Stripe analytics |
+| Lighthouse performance | 90+ | Lighthouse CI |
+
+## Technical Specifications
+
+### Tech Stack
+- **Framework**: Next.js 16 (App Router)
+- **UI**: React 18 + Tailwind CSS + shadcn/ui
+- **Auth**: Supabase Auth (shared with backend)
+- **Payments**: Stripe Checkout + Customer Portal
+- **State**: Zustand (client-side card management)
+- **Export**: `sql.js` (WASM) + JSZip for client-side .apkg generation
+- **Hosting**: TBD (Vercel or Cloudflare Pages)
+- **Testing**: Vitest + Playwright
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────┐
+│                   Next.js App                    │
+│                                                  │
+│  Marketing Pages (SSR)    App Pages (CSR)        │
+│  ├── /                    ├── /app/generate      │
+│  ├── /pricing             ├── /app/cards         │
+│  └── /login, /signup      ├── /app/export        │
+│                           ├── /app/settings      │
+│                           └── /app/billing       │
+└─────────────┬───────────────────────┬────────────┘
+              │                       │
+              ▼                       ▼
+      Supabase Auth          Flashcard Backend API
+      (shared accounts)      (existing endpoints)
+              │
+              ▼
+         Stripe Billing
+```
+
+### Page Structure
+
+**Public pages** (SSR, SEO-optimized):
+- `/` — Landing page with product demo, value proposition
+- `/pricing` — Free tier vs paid plans, Stripe Checkout links
+- `/login`, `/signup` — Auth flows via Supabase Auth
+
+**App pages** (CSR, authenticated):
+- `/app/generate` — Card generation: paste content or receive from extension, select domain, configure options, review/edit cards
+- `/app/cards` — Card management: pending cards, deck organization, bulk operations
+- `/app/export` — Export to .apkg: deck selection, media inclusion, client-side generation + download
+- `/app/settings` — Default domain, default options, notification preferences
+- `/app/billing` — Current usage, plan details, Stripe Customer Portal link, upgrade/downgrade
+
+**Extension handoff endpoint:**
+- `/app/generate?content=...&source_url=...&source_title=...` — Pre-fills generation form from extension capture
+
+### Data Models
+
+```typescript
+// Client-side state (Zustand, persisted to localStorage)
+
+interface AppState {
+  pendingCards: Card[];
+  decks: Deck[];
+  generationDefaults: {
+    domain: CardDomain;
+    card_style: 'basic' | 'cloze' | 'mixed';
+    difficulty: 'beginner' | 'intermediate' | 'advanced';
+    max_cards: number;
+  };
+}
+
+interface Card {
+  id: string;
+  front: string;
+  back: string;
+  cardType: 'basic' | 'cloze';
+  tags: string[];
+  notes: string;
+  sourceUrl?: string;
+  sourceTitle?: string;
+  deckId: string;
+  createdAt: number;
+}
+
+interface Deck {
+  id: string;
+  name: string;
+  cardCount: number;
+  createdAt: number;
+}
+```
+
+### Billing Integration
+
+Stripe handles all payment flows. The web app is the only place users interact with billing.
+
+**Plans:**
+- **Free**: 50 cards/month, all features, no payment required
+- **Pro**: Unlimited cards, priority processing, TBD price. Stripe metered billing via usage records.
+
+**Implementation:**
+- Stripe Checkout for initial subscription (hosted by Stripe, redirect back)
+- Stripe Customer Portal for plan changes, payment updates, cancellation
+- Backend `GET /billing/portal` returns portal URL
+- Backend `GET /usage/current` provides real-time usage display
+- Stripe webhooks handled by backend — web app just reads state
+
+## Project Structure
+
+```
+flashcard-web/
+├── app/
+│   ├── layout.tsx
+│   ├── page.tsx
+│   ├── pricing/page.tsx
+│   ├── login/page.tsx
+│   ├── signup/page.tsx
+│   └── app/
+│       ├── layout.tsx
+│       ├── generate/page.tsx
+│       ├── cards/page.tsx
+│       ├── export/page.tsx
+│       ├── settings/page.tsx
+│       └── billing/page.tsx
+├── components/
+│   ├── ui/
+│   ├── cards/
+│   ├── export/
+│   └── marketing/
+├── lib/
+│   ├── api/
+│   ├── auth/
+│   ├── export/
+│   └── stores/
+├── public/
+├── next.config.ts
+├── tailwind.config.ts
+├── package.json
+└── tests/
+```
+
+## Boundaries
+
+### ✅ Always
+- Use Supabase Auth (shared accounts across ecosystem)
+- Include `product_source: 'web_app'` in all API requests
+- Handle extension handoff via URL params (no postMessage)
+- Client-side .apkg generation (no server-side SQLite)
+- Responsive down to 320px
+
+### ⚠️ Ask First
+- Adding server-side data storage beyond Supabase Auth
+- Changing Stripe plan structure or pricing
+
+### 🚫 Never
+- Store card content server-side (cards live in client state until exported)
+- Handle Stripe webhooks in the web app (backend responsibility)
+- Require the extension for any core functionality
+
+## Implementation Phases
+
+### Phase 1: Project Setup, Auth & Landing (4-5 hours)
+
+Next.js 16 project with Tailwind + shadcn/ui. Supabase Auth integration (shared with backend). Landing page, pricing page, login/signup flows. Vercel (or Cloudflare Pages) deployment.
+
+### Phase 2: Card Generation & Review (5-7 hours)
+
+Generation page: text input, domain selector, hook_key for LANG, card style/difficulty/max cards. Calls `POST /cards/generate` with loading states. Review/edit UI: editable card list, delete individual cards, deck assignment. Zustand store with localStorage persistence. Extension handoff: parse URL params into pre-filled form.
+
+### Phase 3: Card Management & Export (5-7 hours)
+
+Card list with deck organization, bulk selection, tag management. Client-side .apkg generation using `sql.js` WASM + JSZip (adapt spike code from `flashcard-backend/docs/spikes/apkg-code/`). Calls `POST /export/cards` for structured data, generates .apkg in-browser, triggers download.
+
+**Backend dependency:** Phase 6 (Export endpoint) must be implemented.
+
+### Phase 4: Billing & Account (4-5 hours)
+
+Billing page with current plan, usage display, renewal date. Stripe Checkout for upgrades, Customer Portal link for management. Account settings. Usage exceeded state with upgrade CTA.
+
+**Backend dependency:** Phase 7 (Billing) must be implemented for actual payments. Usage display works with existing free tier tracking.
+
+### Phase 5: Polish & PWA (3-4 hours)
+
+PWA manifest and service worker (offline card viewing). Responsive design pass. Dark mode. SEO optimization. Error boundaries. Lighthouse audit. Analytics integration (privacy-respecting). Onboarding flow.
+
+## Commands
+
+```bash
+npm run dev                      # Next.js dev server
+npm run build                    # Production build
+npm run start                    # Production server
+npm run test                     # Vitest
+npm run test:e2e                 # Playwright
+npm run lint                     # ESLint
+npm run typecheck                # tsc --noEmit
+```
+
+---
+
+# PRD 4: Browser Capture Extension
+
+```yaml
+title: "Browser Capture Extension"
+status: draft
+priority: high
+created: 2026-02-15
+updated: 2026-02-15
+owner: Luis
+dependencies: ["Flashcard Tools Web App"]
+estimated_effort: 8-12 hours
+```
+
+## Executive Summary
+
+A lightweight cross-browser extension that captures selected text from any webpage and hands it off to the Flashcard Tools web app. The extension is purely a capture mechanism — all card generation, management, and export happens in the web app.
+
+## Problem Statement
+
+When reading articles or study materials online, users want to capture text for flashcard generation without manually copy-pasting into the web app. The extension provides a one-click capture flow: select text → click → land in the web app with content pre-filled.
 
 ## Technical Specifications
 
 ### Tech Stack
 - **Framework**: WXT (WebExtension framework)
-- **UI**: React 18 + Tailwind CSS
-- **State**: Zustand
+- **UI**: Minimal — small popup + content script floating button
 - **Build**: Vite (via WXT)
-- **Testing**: Vitest + Playwright
+- **Testing**: Vitest
 
-### Extension Architecture
+### Architecture
 
 ```
-Content Script (Selection UI) → Background (Service Worker) → Backend API
-                                        ↓
-                                    Popup (React)
+Content Script          Background (SW)          Popup
+(floating button        (minimal state)          (status + quick
+ on text selection)                               capture button)
+       │                      │                      │
+       └──────────────────────┼──────────────────────┘
+                              │
+                    Opens web app URL with params:
+                    /app/generate?content=...&source_url=...&source_title=...
 ```
+
+The extension does **not** call the backend API directly. It captures content and opens the web app.
+
+### Data Flow
+
+1. User selects text on any webpage
+2. Floating "Create Cards" button appears near selection
+3. User clicks button (or Ctrl+Shift+F)
+4. Extension extracts: selected text, page URL, page title
+5. Extension opens web app in new tab with URL params
+6. Web app pre-fills the generation form
 
 ### Data Models
 
 ```typescript
-interface StoredState {
-  schemaVersion: number;
-  auth: { token: string; refreshToken: string; expiresAt: number } | null;
-  pendingCards: Card[];
+// browser.storage.local — minimal state
+interface ExtensionState {
+  webAppUrl: string;             // Default: "https://flashcard-tools.com"
+  captureCount: number;          // Simple analytics counter
   settings: {
-    defaultCardStyle: 'basic' | 'cloze' | 'mixed';
-    defaultDifficulty: 'beginner' | 'intermediate' | 'advanced';
-    defaultDomain: CardDomain;
-    autoCapture: boolean;
-    theme: 'light' | 'dark' | 'system';
+    showFloatingButton: boolean;
+    keyboardShortcut: boolean;
   };
-  usage: { cardsGenerated: number; freeRemaining: number; lastUpdated: number };
 }
 ```
 
@@ -839,33 +1052,42 @@ flashcard-extension/
 │   │   ├── content.ts
 │   │   └── popup/
 │   ├── components/
-│   ├── stores/
-│   ├── api/
+│   │   └── FloatingButton.tsx
 │   └── utils/
+│       ├── capture.ts
+│       └── handoff.ts
 ├── wxt.config.ts
-├── tailwind.config.js
+├── package.json
 └── tests/
 ```
 
+## Boundaries
+
+### ✅ Always
+- Open web app for all card operations (no in-extension generation)
+- URL-encode all content params (handle Unicode, HTML entities)
+- Truncate selection to 50KB before handoff
+- Respect `contenteditable` and input fields (don't show button)
+
+### 🚫 Never
+- Call the backend API directly
+- Store card data in the extension
+- Handle authentication flows (web app does this)
+- Show card generation UI in the popup
+
 ## Implementation Phases
 
-### Phase 1: Project Setup & Auth (2-3 hours)
-WXT project, popup UI, login, Zustand auth store, token in `browser.storage.local`, token refresh in background.
+### Phase 1: Project Setup & Content Capture (3-4 hours)
 
-### Phase 2: Content Selection UI (3-4 hours)
-Content script detecting text selection, floating "Create Cards" button, keyboard shortcut (Ctrl+Shift+F), selection extraction.
+WXT project with minimal popup. Content script detecting text selection. Floating button near selection. Text extraction with truncation. URL construction for web app handoff. Keyboard shortcut (Ctrl+Shift+F). Edge case handling (no selection, input fields, long text).
 
-### Phase 3: Card Generation Flow (4-5 hours)
-Capture page in popup, domain selector, generation options, call `/cards/generate` from background, card review/editing, pending card storage, usage counter.
+### Phase 2: Polish & Cross-Browser (3-4 hours)
 
-### Phase 4: Card Management & Export (4-5 hours)
-Card list view, bulk selection, tag management, client-side .apkg generation using `sql.js` (WASM) + JSZip from `POST /export/cards` data, file download.
+Popup with status display and quick-capture from clipboard. Settings (toggle floating button, configure web app URL). Cross-browser testing (Chrome, Firefox, Edge). Store submission packaging.
 
-### Phase 5: Settings & Polish (3-4 hours)
-Settings page, theme switching, default preferences, onboarding flow, cross-browser testing (Chrome, Firefox, Edge), store submission packaging.
+### Phase 3: Enhanced Capture (Optional, 2-4 hours)
 
-### Phase 6 (Optional): Chat Feature (5-7 hours)
-Conversational card refinement interface. Implement only if Phase 1-5 usage indicates demand.
+Full-page capture mode (article extraction). URL-based capture (send just the URL, let backend extract). Right-click context menu integration.
 
 ## Commands
 
@@ -873,21 +1095,20 @@ Conversational card refinement interface. Implement only if Phase 1-5 usage indi
 npm run dev              # Chrome dev mode
 npm run dev:firefox      # Firefox dev mode
 npm run test             # Vitest
-npm run test:e2e         # Playwright
 npm run build            # All browsers
 npm run zip              # Create .zip for store upload
 ```
 
 ---
 
-# PRD 4: Flashcard Android App
+# PRD 5: Flashcard Android App
 
 ```yaml
 title: "Flashcard Android App"
 status: draft
 priority: medium
 created: 2025-01-26
-updated: 2026-02-11
+updated: 2026-02-15
 owner: Luis
 dependencies: ["Flashcard Tools Backend"]
 estimated_effort: 18-22 hours
@@ -945,20 +1166,43 @@ eas build --platform android     # Build APK/AAB
 
 # Cross-Product Considerations
 
+## Hub-and-Spoke Architecture
+
+The web app is the central hub. All other clients are spokes that either operate independently (Anki add-on) or hand off to the hub (browser extension, mobile apps for billing).
+
+```
+                    ┌──────────────────┐
+                    │   Web App (Hub)  │
+                    │  Billing, Cards, │
+                    │  Export, Account │
+                    └────────┬─────────┘
+                             │
+        ┌────────────────────┼────────────────────┐
+        │                    │                    │
+        ▼                    ▼                    ▼
+┌──────────────┐   ┌─────────────────┐   ┌──────────────┐
+│ Browser Ext  │   │  Anki Add-on   │   │ Android App  │
+│ (capture →   │   │ (standalone,   │   │ (share sheet │
+│  web app)    │   │  direct API)   │   │  + generate) │
+└──────────────┘   └─────────────────┘   └──────────────┘
+```
+
+**Anki add-on** is the exception: it calls the backend directly and doesn't need the web app for card operations. Users still visit the web app for billing and account management.
+
 ## Shared Backend Endpoints
 
-| Endpoint | Anki | Extension | Android |
-|----------|------|-----------|---------|
-| `/auth/*` | ✓ | ✓ | ✓ |
-| `/cards/generate` | ✓ | ✓ | ✓ |
-| `/cards/enhance` | ✓ | | |
-| `/assets/tts`, `/assets/image` | ✓ | | |
-| `/export/cards` | | ✓ | ✓ |
-| `/usage/current`, `/billing/portal` | ✓ | ✓ | ✓ |
+| Endpoint | Anki | Web App | Extension | Android |
+|----------|------|---------|-----------|---------|
+| `/auth/*` | ✓ | ✓ | | ✓ |
+| `/cards/generate` | ✓ | ✓ | | ✓ |
+| `/cards/enhance` | ✓ | | | |
+| `/assets/tts`, `/assets/image` | ✓ | | | |
+| `/export/cards` | | ✓ | | ✓ |
+| `/usage/current`, `/billing/portal` | | ✓ | | |
 
 ## Account & Billing Unity
 
-Single account across all products. Free tier: 50 cards/month unified across ecosystem. `product_source` field enables per-product analytics.
+Single account across all products. Free tier: 50 cards/month unified across ecosystem. `product_source` field enables per-product analytics. All billing flows go through the web app.
 
 ## .apkg Generation Strategy
 
@@ -966,50 +1210,60 @@ Backend provides card data as JSON via `POST /export/cards`. Each client generat
 
 | Client | SQLite Library | Notes |
 |--------|---------------|-------|
-| Browser Extension | `sql.js` (WASM) + JSZip | WASM works in browsers |
+| Web App | `sql.js` (WASM) + JSZip | Spike code preserved in backend repo |
 | Android App | `sql.js` or native SQLite | React Native has native options |
 | Anki Add-on | Direct note insertion via Anki API | No .apkg needed |
 
-## Development Dependencies
+## Development Order
 
 ```
-Backend API → Anki Add-on → Browser Extension → Android App
+Backend (Phases 1-5) ✅
+    → Anki Add-on (Phases 1-6) ✅
+        → Backend Phase 6 (Export) + Phase 7 (Billing)
+            → Web App
+                → Browser Extension
+                    → Android App (if demand exists)
 ```
 
-Build in this order. Each validates patterns for the next.
+Backend Phases 6 (Export) and 7 (Billing) are prerequisites for the web app and must be implemented before web app development begins.
 
 ## Phase Gates
 
-**Gate 1 (After Backend Phase 2)**: Generate cards via curl for 5+ real sessions across 1 week. Prompt quality 90%+.
+**Gate 1 (After Backend Phase 2)** ✅ Passed.
 
 **Gate 2 (After Anki Add-on Phase 6)**: Enhance 50+ cards from actual decks. Are AI suggestions useful?
 
-**Gate 3 (After Browser Extension Phase 4)**: Use for daily learning for 1 week. Decide on Phase 6 (chat) scope.
+**Gate 3 (After Web App Phase 3)**: Full generate → export flow working. Is the web experience sufficient without the browser extension?
+
+**Gate 4 (After Extension Phase 2 + 1 month usage)**: Are users trying to capture from mobile? Is the web app's PWA mode sufficient or do they need native share sheet?
 
 ## Testing Strategy
 
-| Layer | Backend | Anki | Extension | Android |
-|-------|---------|------|-----------|---------|
-| Unit | Vitest | Pytest | Vitest | Jest |
-| Integration | Vitest + Supabase | Manual in Anki | WXT test utils | Detox (optional) |
-| E2E | API tests | Manual | Playwright | Manual |
+| Layer | Backend | Anki | Web App | Extension | Android |
+|-------|---------|------|---------|-----------|---------|
+| Unit | Vitest | Pytest | Vitest | Vitest | Jest |
+| Integration | Vitest + Supabase | Manual in Anki | Vitest + MSW | WXT utils | |
+| E2E | Smoke tests | Manual | Playwright | Manual | Manual |
 
 ## Estimated Total Effort
 
-| Product | Hours | Status |
-|---------|-------|--------|
-| Backend (Phases 1-4) | 20-27 | ✅ Complete |
-| Backend (Phase 5a Export) | 2-3 | Postponed |
-| Backend (Phase 5b Billing) | 4-5 | Postponed |
-| Backend (Phase 7 CSS/Furigana) | 3-5 | Planned |
-| Anki Add-on (Phases 1-6) | 15-19 | ✅ Complete |
-| Anki Add-on (Phase 7 CSS/Furigana) | 3-5 | Planned |
-| Browser Extension (core) | 17-22 | Not started |
-| Browser Extension + Chat | +5-7 | Optional |
-| Android App | 18-22 | Not started |
-| **Total (MVP)** | **~80-100** | |
+| Product | Status |
+|---------|--------|
+| Backend (Phases 1–5) | ✅ Complete |
+| Backend (Phase 6 Export) | Prerequisite for web app (2-3 hrs) |
+| Backend (Phase 7 Billing) | Prerequisite for web app (4-5 hrs) |
+| Anki Add-on (Phases 1–6) | ✅ Complete |
+| Anki Add-on (Phase 7 Note Types) | Optional |
+| Web App | Not started (25-32 hrs) |
+| Browser Extension | Not started (8-12 hrs) |
+| Android App | Not started (18-22 hrs) |
+
+## Future Considerations
+
+### iOS App
+
+An iOS companion app using the same Expo/React Native codebase as the Android app. Would provide share sheet capture from Safari and other iOS apps, generating cards and exporting to AnkiMobile. Gated on Gate 4 demand data and Android app validation. Estimated 10-15 hours of incremental effort over the Android app (shared codebase, platform-specific adjustments for share sheet and AnkiMobile integration, App Store submission).
 
 ---
 
-*Last updated: 2026-02-11*
-*Changes: Unified PRD from divergent copies. Updated API contracts to match implementation (domain parameter, image_search_query, skipped_enhancements, failed_cards, rejected/unsuitable in generate response, CONFLICT error code). Checked off completed phases. Added domain system documentation. Added Phase 7 (CSS Styling & Furigana). Corrected project structure to match actual codebase. Fixed package output name to flashcard-tools.ankiaddon.*
+*Last updated: 2026-02-15*
