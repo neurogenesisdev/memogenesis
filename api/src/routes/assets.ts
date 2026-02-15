@@ -67,13 +67,13 @@ assetsRoutes.post('/tts', async (c) => {
     );
   }
 
-  const { text, voice, language, product_source } = parsed.data;
+  const { text, voice, language, speed, product_source } = parsed.data;
 
   // Generate TTS (with caching)
   let result;
   try {
     result = await generateTTS(
-      { text, voice, language, requestId },
+      { text, voice, language, speed, requestId },
       c.env,
     );
   } catch (error) {

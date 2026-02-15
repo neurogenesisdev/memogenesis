@@ -33,6 +33,7 @@ const TEST_REQUEST = {
   text: 'Hello world',
   voice: 'alloy' as const,
   language: 'en',
+  speed: 1.0,
   requestId: '550e8400-e29b-41d4-a716-446655440000',
 };
 
@@ -80,6 +81,13 @@ describe('generateCacheKey', () => {
   it('returns different keys for different language', async () => {
     const key1 = await generateCacheKey('Hello', 'alloy', 'en');
     const key2 = await generateCacheKey('Hello', 'alloy', 'ja');
+
+    expect(key1).not.toBe(key2);
+  });
+
+  it('returns different keys for different speed', async () => {
+    const key1 = await generateCacheKey('Hello', 'alloy', 'en', 1.0);
+    const key2 = await generateCacheKey('Hello', 'alloy', 'en', 0.75);
 
     expect(key1).not.toBe(key2);
   });
@@ -179,6 +187,7 @@ describe('generateTTS', () => {
     expect(body['model']).toBe('tts-1');
     expect(body['input']).toBe('Hello world');
     expect(body['voice']).toBe('alloy');
+    expect(body['speed']).toBe(1.0);
     expect(body['response_format']).toBe('mp3');
   });
 });

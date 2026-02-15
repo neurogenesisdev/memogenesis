@@ -35,6 +35,7 @@ export const TTSRequestSchema = z
       .max(500, 'Text must be 500 characters or less'),
     voice: TTSVoiceSchema.default('alloy'),
     language: z.string().min(2).max(5).default('en'),
+    speed: z.number().min(0.5).max(2.0).default(1.0),
     product_source: ProductSourceSchema,
   })
   .strict();

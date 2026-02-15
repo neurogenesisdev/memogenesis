@@ -27,6 +27,7 @@ export const EnhancementsSchema = z
     add_tts: z.boolean().default(false),
     tts_voice: TTSVoiceSchema.default('alloy'),
     tts_language: z.string().min(2).max(10).default('en'), // BCP-47 language tag
+    tts_speed: z.number().min(0.5).max(2.0).default(1.0),
     add_images: z.boolean().default(false),
     add_context: z.boolean().default(false),
     add_tags: z.boolean().default(false),

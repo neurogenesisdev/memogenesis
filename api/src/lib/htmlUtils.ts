@@ -24,10 +24,32 @@ export function stripHtmlTags(html: string): string {
 }
 
 /**
+ * Returns true if text contains non-Latin characters (CJK, Devanagari, Arabic, etc.)
+ * or `<ruby>` tags (which indicate target-language content even if base chars are Latin-range).
+ */
+function hasTargetLanguageContent(text: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /<ruby[\s>]/i.test(text) || /[^\u0000-\u007F]/.test(stripHtmlTags(text));
+}
+
+/**
+ * Strips Anki cloze markers: `{{c1::X}}` → `X`, `{{c1::X::hint}}` → `X`.
+ */
+function stripClozeMarkers(text: string): string {
+  return text.replace(/\{\{c\d+::(.*?)(?:::.*?)?\}\}/g, '$1');
+}
+
+/**
  * Extracts TTS-relevant text from LANG domain cards using a whitelist approach.
  *
- * Returns only target-language content (fc-jp, fc-target, fc-word, fc-cloze),
- * excluding English translations, headings, metadata, and notes.
+ * Priority 1: fc-jp / fc-target spans (explicit target-language markers).
+ * Priority 1b: fc-content divs containing non-Latin / ruby text (answer words on
+ *   production card backs). Skips fc-content divs that already contain fc-jp/fc-target
+ *   spans (already captured by Priority 1).
+ * Priority 2: fc-word / fc-cloze containers — only when they contain non-Latin / ruby
+ *   text (skips English production fronts like "to eat").
+ *
+ * Cloze markers (`{{c1::X}}`) are stripped so TTS reads content naturally.
  *
  * Returns null if no whitelist elements are found (caller falls back to blacklist).
  */
@@ -39,19 +61,47 @@ function extractLangTtsContent(html: string): string | null {
   while ((match = langRegex.exec(html)) !== null) {
     langMatches.push(match[1] ?? '');
   }
-  if (langMatches.length > 0) {
-    return stripHtmlTags(langMatches.join(' ')).trim() || null;
+
+  // Priority 1b: fc-content divs with target-language text (not already captured by P1)
+  const contentMatches: string[] = [];
+  const contentRegex = /<div\s+class="fc-content"[^>]*>([\s\S]*?)<\/div>/gi;
+  let contentMatch;
+  while ((contentMatch = contentRegex.exec(html)) !== null) {
+    const inner = contentMatch[1] ?? '';
+    // Skip if this fc-content already contains fc-jp/fc-target (captured by P1)
+    if (/class="fc-(?:jp|target)"/.test(inner)) continue;
+    // Only include if content has target-language text
+    if (hasTargetLanguageContent(inner)) {
+      contentMatches.push(inner);
+    }
   }
 
-  // Priority 2: Generic containers (fc-word, fc-cloze)
+  // Combine P1 + P1b — if any results, return before checking P2
+  const combined = [...langMatches, ...contentMatches];
+  if (combined.length > 0) {
+    const text = stripClozeMarkers(stripHtmlTags(combined.join(' ')).trim());
+    return text || null;
+  }
+
+  // Priority 2: Generic containers (fc-word, fc-cloze) — only non-Latin content
   const containerMatches: string[] = [];
+  let containerFound = false;
   const containerRegex = /<div\s+class="fc-(?:word|cloze)"[^>]*>([\s\S]*?)<\/div>/gi;
   let containerMatch;
   while ((containerMatch = containerRegex.exec(html)) !== null) {
-    containerMatches.push(containerMatch[1] ?? '');
+    containerFound = true;
+    const inner = containerMatch[1] ?? '';
+    if (hasTargetLanguageContent(inner)) {
+      containerMatches.push(inner);
+    }
   }
   if (containerMatches.length > 0) {
-    return stripHtmlTags(containerMatches.join(' ')).trim() || null;
+    const text = stripClozeMarkers(stripHtmlTags(containerMatches.join(' ')).trim());
+    return text || null;
+  }
+  // Containers exist but all-Latin (e.g., English production front) → no TTS
+  if (containerFound) {
+    return '';
   }
 
   return null;

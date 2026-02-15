@@ -96,9 +96,9 @@ describe('extractTtsContent — LANG domain whitelist', () => {
     expect(extractTtsContent(html, 'lang')).toBe('毎朝パンを食べます。');
   });
 
-  it('extracts cloze content from grammar card front', () => {
+  it('extracts cloze content from grammar card front with markers stripped', () => {
     const html = '<div class="fc-front"><div class="fc-cloze"><ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby>{{c1::で}}<ruby>勉<rt>べん</rt></ruby><ruby>強<rt>きょう</rt></ruby>します。</div></div>';
-    expect(extractTtsContent(html, 'lang')).toBe('図書館{{c1::で}}勉強します。');
+    expect(extractTtsContent(html, 'lang')).toBe('図書館で勉強します。');
   });
 
   it('extracts target language text from CEFR front', () => {
@@ -130,6 +130,26 @@ describe('extractTtsContent — LANG domain whitelist', () => {
   it('extracts multiple fc-jp spans from card with several examples', () => {
     const html = '<div class="fc-back"><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">朝ごはんを食べます。</span><span class="fc-en">I eat breakfast.</span></div></div><div class="fc-section fc-example"><div class="fc-heading">Example 2</div><div class="fc-content"><span class="fc-jp">寿司を食べたい。</span><span class="fc-en">I want to eat sushi.</span></div></div></div>';
     expect(extractTtsContent(html, 'lang')).toBe('朝ごはんを食べます。 寿司を食べたい。');
+  });
+
+  it('returns null for JA production front with English word (no TTS)', () => {
+    const html = '<div class="fc-front"><div class="fc-word">to eat</div><div class="fc-reading">たべる</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('');
+  });
+
+  it('returns null for CEFR production front with English word (no TTS)', () => {
+    const html = '<div class="fc-front"><div class="fc-word">the table</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('');
+  });
+
+  it('extracts answer word + example from JA production back', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('毎朝パンを食べます。 食べる');
+  });
+
+  it('strips cloze markers with hints from TTS text', () => {
+    const html = '<div class="fc-front"><div class="fc-cloze"><ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby>{{c1::で::particle}}<ruby>勉<rt>べん</rt></ruby><ruby>強<rt>きょう</rt></ruby>します。</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('図書館で勉強します。');
   });
 });
 

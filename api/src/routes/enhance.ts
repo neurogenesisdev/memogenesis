@@ -237,7 +237,7 @@ enhanceRoutes.post('/enhance', async (c) => {
   // 5. Process TTS if requested (parallel with Promise.allSettled)
   let totalTTSCharacters = 0;
   if (enhancements.add_tts) {
-    const { tts_voice: voice, tts_language: language } = enhancements;
+    const { tts_voice: voice, tts_language: language, tts_speed: speed } = enhancements;
 
     // Build TTS tasks for all cards (front and back)
     const ttsTasks = enhancedCards.flatMap((card) => {
@@ -264,7 +264,7 @@ enhanceRoutes.post('/enhance', async (c) => {
     const ttsResults = await Promise.allSettled(
       ttsTasks.map(async ({ card, field, text }) => {
         const result = await generateTTS(
-          { text, voice, language, requestId },
+          { text, voice, language, speed, requestId },
           c.env,
         );
         return { card, field, result };

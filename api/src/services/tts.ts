@@ -9,6 +9,7 @@ export interface TTSRequest {
   text: string;
   voice: TTSVoice;
   language: string;
+  speed: number;
   requestId: string;
 }
 
@@ -37,8 +38,9 @@ export async function generateCacheKey(
   text: string,
   voice: string,
   language: string,
+  speed: number = 1.0,
 ): Promise<string> {
-  const input = `${text}|${voice}|${language}`;
+  const input = `${text}|${voice}|${language}|${speed}`;
   const encoder = new TextEncoder();
   const data = encoder.encode(input);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
@@ -60,7 +62,7 @@ export async function generateTTS(
   env: Env,
 ): Promise<TTSResult> {
   const start = Date.now();
-  const cacheKey = await generateCacheKey(request.text, request.voice, request.language);
+  const cacheKey = await generateCacheKey(request.text, request.voice, request.language, request.speed);
 
   // Check cache first
   const cached = await env.TTS_CACHE.head(cacheKey);
@@ -174,6 +176,7 @@ async function callOpenAITTS(
         model: TTS_MODEL,
         input: request.text,
         voice: request.voice,
+        speed: request.speed,
         response_format: 'mp3',
       }),
       signal: controller.signal,
