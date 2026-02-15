@@ -85,6 +85,93 @@ describe('extractTtsContent', () => {
   });
 });
 
+describe('extractTtsContent — LANG domain whitelist', () => {
+  it('extracts only kanji word from JA vocab front', () => {
+    const html = '<div class="fc-front"><div class="fc-word"><ruby>食<rt>た</rt></ruby>べる</div><div class="fc-reading">たべる</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('食べる');
+  });
+
+  it('extracts only Japanese example sentences from JA vocab back', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan verb.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span></div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('毎朝パンを食べます。');
+  });
+
+  it('extracts cloze content from grammar card front', () => {
+    const html = '<div class="fc-front"><div class="fc-cloze"><ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby>{{c1::で}}<ruby>勉<rt>べん</rt></ruby><ruby>強<rt>きょう</rt></ruby>します。</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('図書館{{c1::で}}勉強します。');
+  });
+
+  it('extracts target language text from CEFR front', () => {
+    const html = '<div class="fc-front"><div class="fc-word"><span class="fc-target">नमस्ते</span></div><div class="fc-reading">namaste</div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('नमस्ते');
+  });
+
+  it('extracts target language examples from CEFR back', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">hello, greetings</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-target">नमस्ते, आप कैसे हैं?</span><span class="fc-en">Hello, how are you?</span></div></div><div class="fc-section fc-meta"><span class="fc-tag">cefr::a1</span></div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('नमस्ते, आप कैसे हैं?');
+  });
+
+  it('excludes headings, English, metadata, and notes', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">パンを食べます。</span><span class="fc-en">I eat bread.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Common verb.</div></div><div class="fc-section fc-meta"><span class="fc-tag">jlpt::n5</span></div></div>';
+    const result = extractTtsContent(html, 'lang');
+    expect(result).toBe('パンを食べます。');
+    expect(result).not.toContain('Meaning');
+    expect(result).not.toContain('to eat');
+    expect(result).not.toContain('I eat bread');
+    expect(result).not.toContain('Common verb');
+    expect(result).not.toContain('jlpt');
+  });
+
+  it('falls back to blacklist when no whitelist elements found', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Definition</div><div class="fc-content">A common greeting</div></div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('A common greeting');
+  });
+
+  it('extracts multiple fc-jp spans from card with several examples', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">朝ごはんを食べます。</span><span class="fc-en">I eat breakfast.</span></div></div><div class="fc-section fc-example"><div class="fc-heading">Example 2</div><div class="fc-content"><span class="fc-jp">寿司を食べたい。</span><span class="fc-en">I want to eat sushi.</span></div></div></div>';
+    expect(extractTtsContent(html, 'lang')).toBe('朝ごはんを食べます。 寿司を食べたい。');
+  });
+});
+
+describe('extractTtsContent — blacklist improvements', () => {
+  it('strips fc-heading from general domain cards', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">The process by which plants convert sunlight</div></div></div>';
+    expect(extractTtsContent(html)).toBe('The process by which plants convert sunlight');
+  });
+
+  it('strips fc-section fc-meta', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Mitochondria</div></div><div class="fc-section fc-meta"><span class="fc-tag">category::biology</span><span class="fc-tag">type::definition</span></div></div>';
+    expect(extractTtsContent(html)).toBe('Mitochondria');
+  });
+
+  it('strips fc-section fc-notes (pre-existing bug fix)', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Glucose and oxygen</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Key equation: 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂</div></div></div>';
+    expect(extractTtsContent(html)).toBe('Glucose and oxygen');
+  });
+
+  it('strips fc-en spans defensively for non-LANG domains', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Primary content <span class="fc-en">English note</span></div></div></div>';
+    expect(extractTtsContent(html)).toBe('Primary content');
+  });
+});
+
+describe('extractTtsContent — backward compatibility', () => {
+  it('strips standalone fc-tags (no domain param)', () => {
+    const html = '<div class="fc-front"><div class="fc-word">食べる</div><div class="fc-tags"><span class="fc-tag">jlpt::n5</span></div></div>';
+    expect(extractTtsContent(html)).toBe('食べる');
+  });
+
+  it('strips standalone fc-reading (no domain param)', () => {
+    const html = '<div class="fc-front"><div class="fc-word">食べる</div><div class="fc-reading">たべる</div></div>';
+    expect(extractTtsContent(html)).toBe('食べる');
+  });
+
+  it('falls back to stripHtmlTags for non-fc HTML', () => {
+    const html = '<b>bold text</b> and <i>italic</i>';
+    expect(extractTtsContent(html)).toBe('bold text and italic');
+  });
+});
+
 describe('isFcHtml', () => {
   it('returns true for strings with fc- classes', () => {
     expect(isFcHtml('<div class="fc-front">')).toBe(true);

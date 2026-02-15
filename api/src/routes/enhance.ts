@@ -247,12 +247,12 @@ enhanceRoutes.post('/enhance', async (c) => {
         text: string;
       }> = [];
 
-      const frontText = extractTtsContent(card.front).slice(0, 500);
+      const frontText = extractTtsContent(card.front, domain).slice(0, 500);
       if (frontText.length > 0) {
         tasks.push({ card, field: 'front', text: frontText });
       }
 
-      const backText = extractTtsContent(card.back).slice(0, 500);
+      const backText = extractTtsContent(card.back, domain).slice(0, 500);
       if (backText.length > 0) {
         tasks.push({ card, field: 'back', text: backText });
       }
@@ -311,7 +311,7 @@ enhanceRoutes.post('/enhance', async (c) => {
       enhancedCards.map(async (card) => {
         const searchQuery = card.image_search_query
           ? card.image_search_query.slice(0, 100)
-          : await extractSearchQuery(extractTtsContent(card.front), requestId, c.env);
+          : await extractSearchQuery(extractTtsContent(card.front, domain), requestId, c.env);
         const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
         return { card, imageResult };
       }),
