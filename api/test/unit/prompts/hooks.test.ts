@@ -12,7 +12,7 @@ import {
   detectArabicScript,
   detectAllLanguages,
 } from '../../../src/lib/prompts/hooks/detection';
-import { validateLANGv2Card, filterAndValidateLANGv2Cards } from '../../../src/services/cardValidator';
+import { validateLANGv2Card, filterAndValidateLANGv2Cards, syncImageFieldsAcrossPairs } from '../../../src/services/cardValidator';
 import type { LANGv2Card, LANGv2GenerateOutput } from '../../../src/lib/validation/cards';
 import type { LangHook } from '../../../src/lib/prompts/hooks/types';
 
@@ -440,5 +440,115 @@ describe('LANGv2 Validator', () => {
     expect(result.valid).toHaveLength(1);
     expect(result.rejected).toHaveLength(1);
     expect(result.unsuitable).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Schema: image_search_query
+// ---------------------------------------------------------------------------
+
+describe('buildLangOutputSchema — image_search_query', () => {
+  function getLangMetaProps(schema: Record<string, unknown>): Record<string, unknown> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const s = schema as any;
+    return s['properties']['cards']['items']['properties']['lang_metadata']['properties'] as Record<string, unknown>;
+  }
+
+  it('JA schema includes image_search_query', () => {
+    const schema = buildLangOutputSchema(JA_HOOK);
+    const metaProps = getLangMetaProps(schema);
+    expect(metaProps).toHaveProperty('image_search_query');
+  });
+
+  it('Default schema includes image_search_query', () => {
+    const schema = buildLangOutputSchema(DEFAULT_LANG_HOOK);
+    const metaProps = getLangMetaProps(schema);
+    expect(metaProps).toHaveProperty('image_search_query');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pair sync tests
+// ---------------------------------------------------------------------------
+
+describe('syncImageFieldsAcrossPairs', () => {
+  function makeVocabCard(direction: 'recognition' | 'production', overrides: Partial<LANGv2Card> = {}): LANGv2Card {
+    return {
+      front: '<div class="fc-front"><div class="fc-word">test</div></div>',
+      back: '<div class="fc-back"><div class="fc-content">test</div></div>',
+      card_type: 'basic',
+      tags: ['pos::verb', `direction::${direction}`],
+      notes: 'Test note.',
+      source_quote: '食べる (たべる) - to eat',
+      confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+      lang_metadata: {
+        reading: 'たべる',
+        example_sentence: '毎朝パンを食べます。',
+        example_translation: 'I eat bread every morning.',
+        register: 'neutral',
+        target_language: 'ja',
+        proficiency_level: 'N5',
+        word_type: 'vocab',
+      },
+      ...overrides,
+    };
+  }
+
+  it('copies image fields from recognition to production', () => {
+    const recognition = makeVocabCard('recognition', {
+      lang_metadata: {
+        reading: 'たべる',
+        example_sentence: '毎朝パンを食べます。',
+        example_translation: 'I eat bread every morning.',
+        register: 'neutral',
+        target_language: 'ja',
+        proficiency_level: 'N5',
+        word_type: 'vocab',
+        image_recommended: true,
+        image_search_query: 'person eating food chopsticks',
+      },
+    });
+    const production = makeVocabCard('production');
+
+    syncImageFieldsAcrossPairs([recognition, production]);
+
+    expect(production.lang_metadata.image_recommended).toBe(true);
+    expect(production.lang_metadata.image_search_query).toBe('person eating food chopsticks');
+  });
+
+  it('does not modify grammar cards (no direction tags)', () => {
+    const grammar: LANGv2Card = {
+      front: '<div class="fc-front"><div class="fc-cloze">test {{c1::で}} test</div></div>',
+      back: '<div class="fc-back"><div class="fc-content">explanation</div></div>',
+      card_type: 'cloze',
+      tags: ['grammar::particle'],
+      notes: 'Test.',
+      source_quote: 'で particle - location of action',
+      confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+      lang_metadata: {
+        reading: 'で',
+        example_sentence: '図書館で勉強します。',
+        example_translation: 'I study at the library.',
+        register: 'neutral',
+        target_language: 'ja',
+        proficiency_level: 'N5',
+        word_type: 'grammar',
+      },
+    };
+
+    syncImageFieldsAcrossPairs([grammar]);
+
+    expect(grammar.lang_metadata.image_recommended).toBeUndefined();
+    expect(grammar.lang_metadata.image_search_query).toBeUndefined();
+  });
+
+  it('no-op when recognition has no image data', () => {
+    const recognition = makeVocabCard('recognition');
+    const production = makeVocabCard('production');
+
+    syncImageFieldsAcrossPairs([recognition, production]);
+
+    expect(production.lang_metadata.image_recommended).toBeUndefined();
+    expect(production.lang_metadata.image_search_query).toBeUndefined();
   });
 });

@@ -1212,6 +1212,54 @@ export function filterAndValidateMemCards(output: MemGenerateOutput): {
 }
 
 // ---------------------------------------------------------------------------
+// LANGv2 pair sync (image fields across bidirectional pairs)
+// ---------------------------------------------------------------------------
+
+/**
+ * Syncs image_search_query and image_recommended across bidirectional vocab pairs.
+ * Recognition cards often have image data that production cards lack — this copies
+ * values from recognition → production when production is missing them.
+ *
+ * Pairs are matched by source_quote + reading (same vocab item).
+ * Direction is identified via "direction::recognition" / "direction::production" tags.
+ */
+export function syncImageFieldsAcrossPairs(cards: LANGv2Card[]): void {
+  // Group vocab cards by source_quote + reading to find pairs
+  const pairMap = new Map<string, { recognition?: LANGv2Card; production?: LANGv2Card }>();
+
+  for (const card of cards) {
+    if (card.lang_metadata.word_type !== 'vocab') continue;
+
+    const key = `${card.source_quote}|${card.lang_metadata.reading}`;
+    const isRecognition = card.tags.includes('direction::recognition');
+    const isProduction = card.tags.includes('direction::production');
+
+    if (!isRecognition && !isProduction) continue;
+
+    if (!pairMap.has(key)) {
+      pairMap.set(key, {});
+    }
+    const pair = pairMap.get(key)!;
+
+    if (isRecognition) pair.recognition = card;
+    if (isProduction) pair.production = card;
+  }
+
+  // Copy image fields from recognition → production where production is missing them
+  for (const { recognition, production } of pairMap.values()) {
+    if (!recognition || !production) continue;
+
+    if (recognition.lang_metadata.image_recommended && !production.lang_metadata.image_recommended) {
+      production.lang_metadata.image_recommended = recognition.lang_metadata.image_recommended;
+    }
+
+    if (recognition.lang_metadata.image_search_query && !production.lang_metadata.image_search_query) {
+      production.lang_metadata.image_search_query = recognition.lang_metadata.image_search_query;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // LANGv2 domain validators (hook-based architecture)
 // ---------------------------------------------------------------------------
 
@@ -1329,6 +1377,9 @@ export function filterAndValidateLANGv2Cards(
     }
     allWarnings.push(...result.warnings);
   }
+
+  // Sync image fields across bidirectional pairs before returning
+  syncImageFieldsAcrossPairs(valid);
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
 }

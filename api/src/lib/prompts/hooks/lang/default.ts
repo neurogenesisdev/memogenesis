@@ -94,6 +94,7 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               audio_recommended: true,
+              image_search_query: null,
             },
           },
           {
@@ -114,13 +115,14 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               audio_recommended: true,
+              image_search_query: null,
             },
           },
         ],
         unsuitable_content: [],
       },
       explanation:
-        'Hindi vocabulary uses Devanagari script with romanization in fc-reading. fc-target class used instead of fc-jp. CEFR proficiency level instead of JLPT. No <ruby> tags.',
+        'Hindi vocabulary uses Devanagari script with romanization in fc-reading. fc-target class used instead of fc-jp. CEFR proficiency level instead of JLPT. No <ruby> tags. image_search_query is null for abstract greetings.',
     },
     {
       name: 'german_vocabulary',
@@ -146,6 +148,8 @@ Back:
               target_language: 'de',
               proficiency_level: 'A1',
               word_type: 'vocab',
+              image_recommended: true,
+              image_search_query: 'wooden table furniture room',
             },
           },
           {
@@ -165,13 +169,15 @@ Back:
               target_language: 'de',
               proficiency_level: 'A1',
               word_type: 'vocab',
+              image_recommended: true,
+              image_search_query: 'wooden table furniture room',
             },
           },
         ],
         unsuitable_content: [],
       },
       explanation:
-        'German vocabulary includes article (der) for grammatical gender. IPA in reading field. gender::masculine tag. No ruby tags — Latin script needs no annotations.',
+        'German vocabulary includes article (der) for grammatical gender. IPA in reading field. gender::masculine tag. No ruby tags — Latin script needs no annotations. Both cards share image_search_query for concrete noun.',
     },
     {
       name: 'spanish_grammar_cloze',
@@ -198,13 +204,14 @@ Back:
               proficiency_level: 'A2',
               word_type: 'grammar',
               audio_recommended: true,
+              image_search_query: null,
             },
           },
         ],
         unsuitable_content: [],
       },
       explanation:
-        'Spanish grammar cloze. One card (not bidirectional). fc-cloze wrapper. CEFR level A2.',
+        'Spanish grammar cloze. One card (not bidirectional). fc-cloze wrapper. CEFR level A2. image_search_query is null for grammar.',
     },
   ],
 

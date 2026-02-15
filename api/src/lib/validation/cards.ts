@@ -159,6 +159,7 @@ export const LANGv2MetadataSchema = z.object({
   word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
   audio_recommended: z.boolean().optional(),
   image_recommended: z.boolean().optional(),
+  image_search_query: z.string().nullish(),
 });
 
 export type LANGv2Metadata = z.infer<typeof LANGv2MetadataSchema>;

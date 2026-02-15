@@ -63,7 +63,7 @@ When a word has multiple distinct meanings:
 
   metadataRules: `## AUDIO AND IMAGE RECOMMENDATIONS
 
-Set these optional boolean fields in lang_metadata to indicate when TTS audio or images would enhance the card.
+Set these optional fields in lang_metadata to indicate when TTS audio or images would enhance the card.
 
 ### audio_recommended: true
 Set for ALL vocabulary cards (word_type: "vocab") — pronunciation is critical for language learning.
@@ -71,9 +71,15 @@ Set for expression cards — intonation and natural rhythm matter.
 Set for grammar cards with spoken examples.
 
 ### image_recommended: true
-Set for concrete nouns (food, animals, objects) — visualizable meanings.
+Set for vocabulary with concrete visual representation: food, animals, objects, actions, places.
 Set for context cards where a scene would aid memory.
-Do NOT set for abstract concepts, grammar particles, or adverbs.`,
+Do NOT set for abstract concepts, grammar particles, or adverbs.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-5 word English query for Unsplash image search. When image_recommended is false or absent, set to null.
+- GOOD: "person eating food chopsticks", "wooden table furniture room", "japanese meal table before eating"
+- BAD: "食べる" (not English), "eating" (too vague), "a person who is happily eating delicious Japanese food at a restaurant" (too long)
+Both cards in a bidirectional pair MUST share the same image_search_query value.`,
 
   taggingRules: `## TAGGING CONVENTIONS
 
@@ -117,6 +123,10 @@ export function buildLangOutputSchema(subHook: LangHook): Record<string, unknown
     },
     audio_recommended: { type: 'boolean' },
     image_recommended: { type: 'boolean' },
+    image_search_query: {
+      type: ['string', 'null'],
+      description: '3-5 word English image search query for Unsplash, or null if no visual exists',
+    },
   };
 
   // Merge sub-hook metadata extensions (e.g., jlpt_level for JA)
