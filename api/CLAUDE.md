@@ -2,13 +2,13 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 4 complete + Phase 7a/7b (structured HTML output) + hook-based prompt architecture + structural refactor
-- **Last Session**: Session 20 (2026-02-15) — Backend structural refactor: deleted 22 dead prompt files, reorganized prompts into generation/enhancement/hooks subdirs, introduced registry pattern, split 981-line cards.ts into generate.ts + enhance.ts + thin router
+- **Phase**: 5 complete (per PRD: Setup/Auth, Generation, Enhancement, Assets, Structured Output & Hooks) + structural refactor
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
-<!-- Update at start of each session -->
+- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Phase 5a/5b postponed** — Export endpoint deferred until browser extension; billing deferred until active users exist
+1. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
+2. **Phase 7 (Billing) postponed** — deferred until active users exist (free tier enforcement already in place)
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
@@ -49,8 +49,8 @@ npm run db:generate            # Generate types → src/types/database.ts
 |----------|---------|------------------|
 | @PRD.md | Source of truth for requirements | When scope changes |
 | @docs/architecture.md | Living system state | When structure changes |
-| @docs/session-log.md | Append-only session notes | Every session |
-| @README.md | Setup, commands, getting started | When setup/commands change |
+| docs/session-log.md | Append-only session notes | Every session |
+| README.md | Setup, commands, getting started | When setup/commands change |
 
 **Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
 
