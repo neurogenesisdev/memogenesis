@@ -57,7 +57,7 @@ class _TtsPlayButton(QPushButton):
         self._player: Optional[Any] = None
         self._audio_output: Optional[Any] = None
         self._temp_file: Optional[Any] = None
-        self.setFixedWidth(70)
+        self.setMinimumWidth(60)
         self.setAutoDefault(False)
         self.setStyleSheet("font-size: 11px;")
         qconnect(self.clicked, self._toggle)

@@ -13,6 +13,7 @@ from aqt.qt import (
     QLabel,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -53,9 +54,14 @@ class StylesDialog(QDialog):
 
         self.setStyleSheet("""
             QCheckBox {
-                font-family: sans-serif;
                 font-size: 13px;
                 spacing: 8px;
+                padding: 4px 0;
+                min-height: 24px;
+            }
+            QCheckBox::indicator {
+                width: 16px;
+                height: 16px;
             }
         """)
 
@@ -70,12 +76,16 @@ class StylesDialog(QDialog):
         header.setStyleSheet("font-weight: bold;")
         layout.addWidget(header)
 
-        # Note type checkboxes
+        # Note type checkboxes in a scroll area
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll_content = QWidget()
         self._checkboxes_layout = QVBoxLayout()
+        self._checkboxes_layout.addStretch()
+        scroll_content.setLayout(self._checkboxes_layout)
+        scroll.setWidget(scroll_content)
         self._populate_notetypes()
-        layout.addLayout(self._checkboxes_layout)
-
-        layout.addStretch()
+        layout.addWidget(scroll)
 
         # Buttons
         button_layout = QHBoxLayout()

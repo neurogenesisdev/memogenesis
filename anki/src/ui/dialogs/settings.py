@@ -12,7 +12,7 @@ from aqt.qt import (
     QComboBox,
     QDialog,
     QFormLayout,
-    QGroupBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -52,22 +52,28 @@ class SettingsDialog(QDialog):
         self._load_from_config()
         self._connect_signals()
 
+    @staticmethod
+    def _section_header(text: str) -> QLabel:
+        """Create a bold section header label."""
+        label = QLabel(text)
+        label.setStyleSheet(
+            "font-weight: bold; font-size: 14px; padding: 2px 0;"
+        )
+        return label
+
+    @staticmethod
+    def _separator() -> QFrame:
+        """Create a horizontal separator line."""
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
+        return line
+
     def _setup_ui(self) -> None:
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        self.setStyleSheet("""
-            QGroupBox {
-                padding-top: 20px;
-                margin-top: 10px;
-            }
-            QGroupBox::title {
-                subcontrol-position: top left;
-                padding: 0 8px;
-            }
-        """)
-
-        # --- Scroll area wrapping all group boxes ---
+        # --- Scroll area wrapping all sections ---
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_content = QWidget()
@@ -75,9 +81,7 @@ class SettingsDialog(QDialog):
         scroll_content.setLayout(scroll_layout)
 
         # --- Generation Defaults ---
-        gen_group = QGroupBox("Generation Defaults")
-        gen_layout = QVBoxLayout()
-        gen_group.setLayout(gen_layout)
+        scroll_layout.addWidget(self._section_header("Generation Defaults"))
 
         self._domain_combo = QComboBox()
         for display, value in DOMAINS:
@@ -105,55 +109,51 @@ class SettingsDialog(QDialog):
         gen_form.addRow("Card style:", self._style_combo)
         gen_form.addRow("Difficulty:", self._difficulty_combo)
         gen_form.addRow("Max cards:", self._max_cards_spin)
-        gen_layout.addLayout(gen_form)
+        scroll_layout.addLayout(gen_form)
 
-        scroll_layout.addWidget(gen_group)
+        scroll_layout.addWidget(self._separator())
 
         # --- Enhancement Defaults ---
-        enh_group = QGroupBox("Enhancement Defaults")
-        enh_layout = QVBoxLayout()
-        enh_group.setLayout(enh_layout)
+        scroll_layout.addWidget(
+            self._section_header("Enhancement Defaults")
+        )
 
         self._context_cb = QCheckBox("Add context and mnemonics")
-        enh_layout.addWidget(self._context_cb)
+        scroll_layout.addWidget(self._context_cb)
 
         self._tags_cb = QCheckBox("Smart tagging")
-        enh_layout.addWidget(self._tags_cb)
+        scroll_layout.addWidget(self._tags_cb)
 
         self._formatting_cb = QCheckBox("Fix formatting")
-        enh_layout.addWidget(self._formatting_cb)
+        scroll_layout.addWidget(self._formatting_cb)
 
         self._tts_cb = QCheckBox("Add TTS audio")
-        enh_layout.addWidget(self._tts_cb)
+        scroll_layout.addWidget(self._tts_cb)
 
         self._images_cb = QCheckBox("Add images")
-        enh_layout.addWidget(self._images_cb)
+        scroll_layout.addWidget(self._images_cb)
 
         self._batch_spin = QSpinBox()
         self._batch_spin.setRange(1, 50)
 
         enh_form = QFormLayout()
         enh_form.addRow("Enhance batch size:", self._batch_spin)
-        enh_layout.addLayout(enh_form)
+        scroll_layout.addLayout(enh_form)
 
-        scroll_layout.addWidget(enh_group)
+        scroll_layout.addWidget(self._separator())
 
         # --- API ---
-        api_group = QGroupBox("API")
-        api_layout = QVBoxLayout()
-        api_group.setLayout(api_layout)
+        scroll_layout.addWidget(self._section_header("API"))
 
         self._api_url_edit = QLineEdit()
 
         api_form = QFormLayout()
         api_form.addRow("API URL:", self._api_url_edit)
-        api_layout.addLayout(api_form)
+        scroll_layout.addLayout(api_form)
 
         self._auth_label = QLabel("")
         self._auth_label.setStyleSheet("color: #555;")
-        api_layout.addWidget(self._auth_label)
-
-        scroll_layout.addWidget(api_group)
+        scroll_layout.addWidget(self._auth_label)
 
         scroll_layout.addStretch()
         scroll.setWidget(scroll_content)
