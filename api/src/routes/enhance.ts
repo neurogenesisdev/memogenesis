@@ -1,0 +1,365 @@
+import { Hono } from 'hono';
+import type { Env, Variables } from '../types';
+import {
+  EnhanceRequestSchema,
+  EnhanceClaudeOutputSchema,
+  type EnhancedCardResponse,
+  type FailedCardOutput,
+} from '../lib/validation/enhance';
+import { generateCompletion, ClaudeError } from '../services/claude';
+import { recordUsage } from '../services/usage';
+import { processEnhancementOutput } from '../services/enhancementProcessor';
+import { createSupabaseAdminClient } from '../lib/supabase';
+import { getEnhancementConfig } from '../lib/prompts/enhancement';
+import { rateLimit } from '../middleware/rateLimit';
+import { generateTTS, TTSError } from '../services/tts';
+import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
+import { extractSearchQuery } from '../services/imageQueryExtractor';
+import { extractTtsContent } from '../lib/htmlUtils';
+
+export const enhanceRoutes = new Hono<{
+  Bindings: Env;
+  Variables: Variables;
+}>();
+
+// Rate limit: 10 requests per minute for card enhancement
+enhanceRoutes.use('/enhance', rateLimit({ maxRequests: 10, windowMs: 60_000 }));
+
+/**
+ * POST /cards/enhance
+ *
+ * Enhance existing flashcards with AI-generated context, tags, formatting fixes,
+ * TTS audio, and images.
+ */
+enhanceRoutes.post('/enhance', async (c) => {
+  const requestId = c.get('requestId');
+  const userId = c.get('userId');
+
+  // 1. Auth check
+  if (!userId) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Authentication required',
+        code: 'UNAUTHORIZED',
+      },
+      401,
+    );
+  }
+
+  // 2. Parse and validate request body
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Invalid JSON body',
+        code: 'VALIDATION_ERROR',
+      },
+      400,
+    );
+  }
+
+  const parsed = EnhanceRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Validation failed',
+        code: 'VALIDATION_ERROR',
+        details: { issues: parsed.error.issues },
+      },
+      400,
+    );
+  }
+
+  const { cards, product_source, domain, enhancements } = parsed.data;
+
+  // Get domain-specific enhancement configuration
+  const enhanceDomainConfig = getEnhancementConfig(domain);
+
+  // 3. Check if any enhancements requested
+  const hasAnyEnhancement =
+    enhancements.add_tts ||
+    enhancements.add_images ||
+    enhancements.add_context ||
+    enhancements.add_tags ||
+    enhancements.fix_formatting;
+
+  if (!hasAnyEnhancement) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'No enhancements requested. At least one enhancement option must be true.',
+        code: 'VALIDATION_ERROR',
+      },
+      400,
+    );
+  }
+
+  const supabase = createSupabaseAdminClient(c.env);
+  const hasClaudeEnhancement =
+    enhancements.add_context || enhancements.add_tags || enhancements.fix_formatting;
+
+  // 4. Process Claude enhancements if requested
+  let enhancedCards: EnhancedCardResponse[];
+  let failedCards: FailedCardOutput[] = [];
+  let totalTokens = 0;
+
+  if (hasClaudeEnhancement) {
+    // Build prompt using domain-specific configuration
+    const systemPrompt = enhanceDomainConfig.buildSystemPrompt();
+    const userMessage = enhanceDomainConfig.buildUserMessage(
+      cards.map((card) => ({
+        id: card.id,
+        front: card.front,
+        back: card.back,
+        existing_tags: card.existing_tags,
+        existing_notes: card.existing_notes,
+      })),
+      {
+        add_context: enhancements.add_context,
+        add_tags: enhancements.add_tags,
+        fix_formatting: enhancements.fix_formatting,
+      },
+    );
+
+    let claudeResponse;
+    try {
+      claudeResponse = await generateCompletion(
+        {
+          systemPrompt,
+          userContent: userMessage,
+          promptVersion: enhanceDomainConfig.promptVersion,
+          requestId,
+          maxTokens: 8192,
+        },
+        c.env,
+      );
+    } catch (error) {
+      if (error instanceof ClaudeError) {
+        const statusMap: Record<string, number> = {
+          CLAUDE_TIMEOUT: 504,
+          CLAUDE_UNAVAILABLE: 502,
+          CLAUDE_REQUEST_ERROR: 500,
+        };
+        return c.json(
+          {
+            request_id: requestId,
+            error:
+              error.code === 'CLAUDE_TIMEOUT'
+                ? 'Card enhancement timed out. Please try again.'
+                : 'Card enhancement service temporarily unavailable.',
+            code: 'INTERNAL_ERROR',
+          },
+          (statusMap[error.code] ?? 500) as 500 | 502 | 504,
+        );
+      }
+      throw error;
+    }
+
+    // Parse Claude output
+    let outputParsed;
+    try {
+      let content = claudeResponse.content.trim();
+      if (content.startsWith('```')) {
+        content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+      }
+      const rawOutput: unknown = JSON.parse(content);
+      outputParsed = EnhanceClaudeOutputSchema.safeParse(rawOutput);
+    } catch {
+      console.error(
+        JSON.stringify({
+          event: 'malformed_claude_output',
+          request_id: requestId,
+          prompt_version: enhanceDomainConfig.promptVersion,
+          domain,
+          raw_length: claudeResponse.content.length,
+        }),
+      );
+      return c.json(
+        {
+          request_id: requestId,
+          error: 'Card enhancement produced invalid output. Please try again.',
+          code: 'INTERNAL_ERROR',
+        },
+        500,
+      );
+    }
+
+    if (!outputParsed.success) {
+      console.error(
+        JSON.stringify({
+          event: 'claude_output_validation_failed',
+          request_id: requestId,
+          prompt_version: enhanceDomainConfig.promptVersion,
+          domain,
+          zod_errors: outputParsed.error.issues,
+        }),
+      );
+      return c.json(
+        {
+          request_id: requestId,
+          error: 'Card enhancement produced invalid output. Please try again.',
+          code: 'INTERNAL_ERROR',
+        },
+        500,
+      );
+    }
+
+    // Process enhancements (validate, merge)
+    const result = processEnhancementOutput(outputParsed.data, cards);
+    enhancedCards = result.enhanced;
+    failedCards = result.failed;
+    totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
+
+    // Record Claude usage
+    await recordUsage(userId, 'enhance', product_source, enhancedCards.length, totalTokens, supabase);
+  } else {
+    // No Claude enhancements — start with original card data
+    enhancedCards = cards.map((card) => ({
+      id: card.id,
+      front: card.front,
+      back: card.back,
+      tags: card.existing_tags,
+      notes: card.existing_notes,
+      skipped_enhancements: [],
+      tts_front_url: null,
+      tts_back_url: null,
+      image_url: null,
+      image_attribution: null,
+      image_search_query: null,
+    }));
+  }
+
+  // 5. Process TTS if requested (parallel with Promise.allSettled)
+  let totalTTSCharacters = 0;
+  if (enhancements.add_tts) {
+    const { tts_voice: voice, tts_language: language } = enhancements;
+
+    // Build TTS tasks for all cards (front and back)
+    const ttsTasks = enhancedCards.flatMap((card) => {
+      const tasks: Array<{
+        card: EnhancedCardResponse;
+        field: 'front' | 'back';
+        text: string;
+      }> = [];
+
+      const frontText = extractTtsContent(card.front).slice(0, 500);
+      if (frontText.length > 0) {
+        tasks.push({ card, field: 'front', text: frontText });
+      }
+
+      const backText = extractTtsContent(card.back).slice(0, 500);
+      if (backText.length > 0) {
+        tasks.push({ card, field: 'back', text: backText });
+      }
+
+      return tasks;
+    });
+
+    // Execute all TTS requests in parallel
+    const ttsResults = await Promise.allSettled(
+      ttsTasks.map(async ({ card, field, text }) => {
+        const result = await generateTTS(
+          { text, voice, language, requestId },
+          c.env,
+        );
+        return { card, field, result };
+      }),
+    );
+
+    // Process results and update cards
+    for (const settledResult of ttsResults) {
+      if (settledResult.status === 'fulfilled') {
+        const { card, field, result } = settledResult.value;
+        if (field === 'front') {
+          card.tts_front_url = result.url;
+        } else {
+          card.tts_back_url = result.url;
+        }
+        totalTTSCharacters += result.characterCount;
+
+        // Record TTS usage (characterCount = 0 for cache hit)
+        await recordUsage(userId, 'tts', product_source, 0, result.characterCount, supabase);
+      } else {
+        // Log failure but continue
+        const error = settledResult.reason;
+        if (error instanceof TTSError) {
+          console.error(JSON.stringify({
+            event: 'tts_generation_failed',
+            request_id: requestId,
+            error_code: error.code,
+          }));
+        } else {
+          console.error(JSON.stringify({
+            event: 'tts_generation_failed',
+            request_id: requestId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          }));
+        }
+      }
+    }
+  }
+
+  // 6. Process images if requested (parallel with Promise.allSettled)
+  if (enhancements.add_images) {
+    // Execute all image searches in parallel
+    const imageResults = await Promise.allSettled(
+      enhancedCards.map(async (card) => {
+        const searchQuery = card.image_search_query
+          ? card.image_search_query.slice(0, 100)
+          : await extractSearchQuery(extractTtsContent(card.front), requestId, c.env);
+        const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
+        return { card, imageResult };
+      }),
+    );
+
+    // Process results and update cards
+    for (const settledResult of imageResults) {
+      if (settledResult.status === 'fulfilled') {
+        const { card, imageResult } = settledResult.value;
+        if (imageResult) {
+          card.image_url = imageResult.url;
+          card.image_attribution = imageResult.attribution;
+
+          // Trigger download for Unsplash ToS compliance (fire-and-forget)
+          triggerDownload(imageResult.downloadLocation, c.env);
+
+          // Record image usage
+          await recordUsage(userId, 'image', product_source, 1, 0, supabase);
+        }
+      } else {
+        // Log failure but continue
+        const error = settledResult.reason;
+        if (error instanceof UnsplashError) {
+          console.error(JSON.stringify({
+            event: 'image_search_failed',
+            request_id: requestId,
+            error_code: error.code,
+          }));
+        } else {
+          console.error(JSON.stringify({
+            event: 'image_search_failed',
+            request_id: requestId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          }));
+        }
+      }
+    }
+  }
+
+  // 7. Return response
+  return c.json({
+    request_id: requestId,
+    enhanced_cards: enhancedCards,
+    failed_cards: failedCards as FailedCardOutput[],
+    usage: {
+      cards_enhanced: enhancedCards.length,
+      tts_characters: totalTTSCharacters,
+      cost_cents: 0, // Calculated by billing system
+    },
+  });
+});

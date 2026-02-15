@@ -129,8 +129,10 @@ wrangler secret put UNSPLASH_ACCESS_KEY --env production
 src/
 ├── index.ts              # Hono app entry point
 ├── routes/               # API route handlers
+│   ├── cards.ts          # Thin router (composes generate + enhance)
+│   ├── generate.ts       # POST /cards/generate handler
+│   ├── enhance.ts        # POST /cards/enhance handler
 │   ├── auth.ts           # Auth endpoints (signup, login, refresh, me)
-│   ├── cards.ts          # Card generation and enhancement
 │   ├── assets.ts         # TTS and image endpoints
 │   └── health.ts         # Health check endpoints
 ├── middleware/           # Request middleware
@@ -149,7 +151,11 @@ src/
 │   └── usage.ts          # Free tier logic (50 cards/month)
 ├── lib/
 │   ├── supabase.ts       # Database client helpers
-│   ├── prompts/          # Prompt templates (versioned)
+│   ├── htmlUtils.ts      # HTML stripping, TTS content extraction
+│   ├── prompts/
+│   │   ├── generation/   # 9 domain prompts + registry (index.ts)
+│   │   ├── enhancement/  # 10 domain prompts + fallback + registry (index.ts)
+│   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
 │   └── validation/       # Zod schemas by domain
 └── types/                # TypeScript definitions
 

@@ -2,8 +2,8 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 4 complete + Phase 7a/7b (structured HTML output) + hook-based prompt architecture for LANG domain
-- **Last Session**: Session 19 (2026-02-14) — Hook-based prompt architecture: master base + domain hooks + language sub-hooks (JA, CEFR default)
+- **Phase**: 4 complete + Phase 7a/7b (structured HTML output) + hook-based prompt architecture + structural refactor
+- **Last Session**: Session 20 (2026-02-15) — Backend structural refactor: deleted 22 dead prompt files, reorganized prompts into generation/enhancement/hooks subdirs, introduced registry pattern, split 981-line cards.ts into generate.ts + enhance.ts + thin router
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 <!-- Update at start of each session -->
 
@@ -70,17 +70,24 @@ npm run db:generate            # Generate types → src/types/database.ts
 ```
 src/
 ├── index.ts              # Hono app entry
-├── routes/               # auth, cards, assets, health
+├── routes/               # Route handlers
+│   ├── cards.ts          # Thin router composing generate + enhance
+│   ├── generate.ts       # POST /cards/generate handler
+│   ├── enhance.ts        # POST /cards/enhance handler
+│   ├── auth.ts, assets.ts, health.ts
 ├── middleware/           # auth, rateLimit, contentSize, requestId, errorHandler
 ├── services/             # claude, tts, unsplash, usage, cardValidator, enhancementProcessor, imageQueryExtractor
 ├── lib/
 │   ├── supabase.ts       # Database client
-│   ├── prompts/          # Prompt templates (versioned)
+│   ├── htmlUtils.ts      # HTML stripping, TTS content extraction
+│   ├── prompts/
+│   │   ├── generation/   # 9 domain prompts + registry (index.ts)
+│   │   ├── enhancement/  # 10 domain prompts + fallback + registry (index.ts)
 │   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
 │   └── validation/       # Zod schemas by domain
 └── types/                # index.ts (shared), database.ts (generated)
 test/
-├── fixtures/             # Test corpus (japanese-vocabulary.txt)
+├── fixtures/             # Test corpus (japanese-vocabulary.txt, general-knowledge.txt, medical-content.txt)
 ├── unit/                 # Service and lib tests
 └── integration/          # Route tests
 docs/
@@ -105,9 +112,12 @@ docs/
 - Use `.strict()` to reject unknown fields
 
 ### Prompts
-- Location: `src/lib/prompts/{action}-v{semver}.ts`
-- Export version: `export const PROMPT_VERSION = '1.0.0';`
+- Generation: `src/lib/prompts/generation/{domain}-v{semver}.ts` — registry in `generation/index.ts`
+- Enhancement: `src/lib/prompts/enhancement/enhance[-{domain}]-v{semver}.ts` — registry in `enhancement/index.ts`
+- LANG generation: uses hook system in `src/lib/prompts/hooks/` (not the generation registry)
+- Export version: `export const PROMPT_VERSION = '1.2.0';`
 - Never edit in-place — increment version for changes
+- Route handlers import from registries, not individual prompt files
 
 ### Request/Response
 ```typescript

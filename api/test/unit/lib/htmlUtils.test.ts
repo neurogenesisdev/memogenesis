@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripHtmlTags, isFcHtml, extractTtsContent } from '../../../src/lib/html-utils';
+import { stripHtmlTags, isFcHtml, extractTtsContent } from '../../../src/lib/htmlUtils';
 
 describe('stripHtmlTags', () => {
   it('removes div tags and returns plain text', () => {

@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-14*
+*Last updated: 2026-02-15*
 
 ---
 
@@ -99,11 +99,11 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
-| Domain prompts (v1.0.0) | ✅ Created | All 10 domains: LANG, GENERAL, MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
-| Domain prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains |
+| Domain prompts (v1.0.0) | 🗑️ Deleted | Superseded by v1.2.0; removed in structural refactor (Session 20) |
+| Domain prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — 9 domains in `generation/` (LANG uses hooks) |
 | TTS/Image hints | ✅ Added | `audio_recommended`, `image_recommended` optional fields in all domain metadata |
 | Card validators | ✅ Created | `src/services/cardValidator.ts` — Validators for all 10 domains |
-| `/cards/generate` endpoint | ✅ Created | Multi-domain dispatch via `getDomainConfig()` |
+| `/cards/generate` endpoint | ✅ Created | `src/routes/generate.ts` — registry dispatch via `getGenerationConfig()`, LANG uses hook system |
 | Test fixtures | ✅ Created | Japanese vocabulary, general knowledge, medical content |
 | Unit tests | ✅ Created | 50 card validator tests, 9 Claude, 11 usage, 7 rate limit |
 | URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
@@ -120,11 +120,11 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
-| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhance-v1.2.0.ts` — domain-agnostic fallback |
-| Domain-specific enhance prompts | ✅ Created | All 10 domains at v1.2.0: LANG, MED, GENERAL, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL, MEM |
+| Enhancement prompt template | ✅ Created | `src/lib/prompts/enhancement/enhance-v1.2.0.ts` — domain-agnostic fallback |
+| Domain-specific enhance prompts | ✅ Created | All 10 domains at v1.2.0 in `enhancement/` subdir |
 | Enhancement prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains + generic fallback |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
-| `/cards/enhance` endpoint | ✅ Created | Domain-specific routing via `getEnhanceDomainConfig()`, TTS/images integrated |
+| `/cards/enhance` endpoint | ✅ Created | `src/routes/enhance.ts` — registry dispatch via `getEnhancementConfig()`, TTS/images integrated |
 | `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts; used by image search before fallback extraction |
 | Unit tests | ✅ Created | 31 tests for enhancement processor |
 | Integration tests | ✅ Created | 14 tests for enhance endpoint |
@@ -143,7 +143,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
-| Unit tests | ✅ Created | 331 total tests (104 validator, 36 hooks, 31 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
+| Unit tests | ✅ Created | 305 total tests (74 validator, 36 hooks, 31 enhancement, 21 auth, 19 cards, 15 assets, etc.) |
 
 ### Hook-Based Prompt Architecture (Complete)
 
@@ -158,10 +158,22 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Default CEFR sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/default.ts` — romanization, IPA, CEFR A1-C2, 3 examples |
 | LANGv2 schemas | ✅ Created | `src/lib/validation/cards.ts` — `LANGv2MetadataSchema`, `LANGv2CardSchema`, `LANGv2GenerateOutputSchema` |
 | LANGv2 validator | ✅ Created | `src/services/cardValidator.ts` — `validateLANGv2Card()`, `filterAndValidateLANGv2Cards()` |
-| Route integration | ✅ Updated | `src/routes/cards.ts` — `hook_key` request field, hook-based LANG dispatch, prompt version `2.0.0` |
+| Route integration | ✅ Updated | `src/routes/generate.ts` — `hook_key` request field, hook-based LANG dispatch, prompt version `2.0.0` |
 | Hook tests | ✅ Created | 36 tests: registry, assembly, schema, detection, mismatch, validator |
 
 **Architecture**: Master base (universal SRS rules) + domain hook (language-universal) + sub-hook (script-specific). Assembled prompts are 19-32% smaller than the old monolithic `lang-v1.2.0.ts` thanks to deduplication.
+
+### Structural Refactor (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Dead code removal | ✅ Done | Deleted 22 v1.0.0 prompt files + dead `lang-v1.2.0.ts` (~13,000 LOC) |
+| LANG v1 validators | ✅ Done | Removed `validateLANGCard()`, `filterAndValidateCards()` + tests from cardValidator |
+| File rename | ✅ Done | `html-utils.ts` → `htmlUtils.ts` (camelCase consistency) |
+| Prompt reorganization | ✅ Done | Flat `prompts/` → `generation/`, `enhancement/`, `hooks/` subdirs |
+| Generation registry | ✅ Done | `src/lib/prompts/generation/index.ts` — `getGenerationConfig()` replaces switch statement |
+| Enhancement registry | ✅ Done | `src/lib/prompts/enhancement/index.ts` — `getEnhancementConfig()` replaces switch statement |
+| Route split | ✅ Done | `cards.ts` (981 lines) → `generate.ts` + `enhance.ts` + thin router (13 lines) |
 
 ### Phase 5: Postponed
 

@@ -1,0 +1,318 @@
+import { Hono } from 'hono';
+import type { Env, Variables } from '../types';
+import { GenerateRequestSchema, LANGv2GenerateOutputSchema } from '../lib/validation/cards';
+import { generateCompletion, ClaudeError } from '../services/claude';
+import {
+  canGenerateCards,
+  getUserUsageStatus,
+  recordUsage,
+  UsageServiceError,
+} from '../services/usage';
+import { filterAndValidateLANGv2Cards } from '../services/cardValidator';
+import { createSupabaseAdminClient } from '../lib/supabase';
+import { getHook, getHookOptionsForUI } from '../lib/prompts/hooks/hook-registry';
+import { buildMasterPrompt } from '../lib/prompts/hooks/master-base';
+import {
+  LANG_DOMAIN_HOOK,
+  buildLangOutputSchema,
+  buildLangUserMessage as buildLangHookUserMessage,
+} from '../lib/prompts/hooks/lang/lang-domain-hook';
+import type { LangHook } from '../lib/prompts/hooks/types';
+import {
+  getGenerationConfig,
+  type FilterResult,
+} from '../lib/prompts/generation';
+import { rateLimit } from '../middleware/rateLimit';
+
+/**
+ * Domain configuration type for type-safe dispatch
+ */
+interface DomainConfig {
+  buildSystemPrompt: () => string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  buildUserMessage: (content: string, options: any) => string;
+  promptVersion: string;
+  zodSchema: { safeParse: (data: unknown) => { success: boolean; data?: unknown; error?: { issues: unknown[] } } };
+  validateAndFilter: (output: unknown) => FilterResult;
+}
+
+/**
+ * Build domain config for LANG (hook system) — special case
+ */
+function getLangDomainConfig(hookKey?: string): DomainConfig {
+  const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
+  const schema = buildLangOutputSchema(subHook);
+  return {
+    buildSystemPrompt: () => buildMasterPrompt(LANG_DOMAIN_HOOK, subHook, schema),
+    buildUserMessage: (
+      content: string,
+      options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean },
+    ) => buildLangHookUserMessage(content, subHook, options),
+    promptVersion: '2.0.0',
+    zodSchema: LANGv2GenerateOutputSchema,
+    validateAndFilter: (output): FilterResult => {
+      const parsed = LANGv2GenerateOutputSchema.parse(output);
+      return filterAndValidateLANGv2Cards(parsed, subHook);
+    },
+  };
+}
+
+export const generateRoutes = new Hono<{
+  Bindings: Env;
+  Variables: Variables;
+}>();
+
+// Rate limit: 10 requests per minute for card generation
+generateRoutes.use('/generate', rateLimit({ maxRequests: 10, windowMs: 60_000 }));
+
+/**
+ * POST /cards/generate
+ *
+ * Generate flashcards from content using Claude.
+ * Supports all 10 domains.
+ */
+generateRoutes.post('/generate', async (c) => {
+  const requestId = c.get('requestId');
+  const userId = c.get('userId');
+
+  if (!userId) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Authentication required',
+        code: 'UNAUTHORIZED',
+      },
+      401,
+    );
+  }
+
+  // 1. Validate request body
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Invalid JSON body',
+        code: 'VALIDATION_ERROR',
+      },
+      400,
+    );
+  }
+
+  const parsed = GenerateRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Validation failed',
+        code: 'VALIDATION_ERROR',
+        details: { issues: parsed.error.issues },
+      },
+      400,
+    );
+  }
+
+  const { content, domain, product_source, options, hook_key } = parsed.data;
+
+  // 2. Get domain configuration
+  let domainConfig: DomainConfig;
+  if (domain === 'lang') {
+    try {
+      domainConfig = getLangDomainConfig(hook_key);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Hook not found')) {
+        return c.json(
+          {
+            request_id: requestId,
+            error: `Unknown hook_key '${hook_key}' for domain '${domain}'. Available: ${getHookOptionsForUI(domain).map((h) => h.key).join(', ')}`,
+            code: 'VALIDATION_ERROR',
+          },
+          400,
+        );
+      }
+      throw error;
+    }
+  } else {
+    const config = getGenerationConfig(domain);
+    if (!config) {
+      return c.json(
+        {
+          request_id: requestId,
+          error: `Unsupported domain: ${domain}`,
+          code: 'VALIDATION_ERROR',
+        },
+        400,
+      );
+    }
+    domainConfig = config as DomainConfig;
+  }
+
+  // 3. Check usage allowance
+  const supabase = createSupabaseAdminClient(c.env);
+  const freeTierEnabled = c.env.FREE_TIER_ENABLED === 'true';
+
+  if (freeTierEnabled) {
+    let usageCheck;
+    try {
+      usageCheck = await canGenerateCards(userId, options.max_cards, supabase);
+    } catch (error) {
+      if (error instanceof UsageServiceError) {
+        return c.json(
+          {
+            request_id: requestId,
+            error: 'Usage service temporarily unavailable. Please try again.',
+            code: 'INTERNAL_ERROR',
+          },
+          503,
+        );
+      }
+      throw error;
+    }
+
+    if (!usageCheck.allowed) {
+      return c.json(
+        {
+          request_id: requestId,
+          error: usageCheck.reason,
+          code: 'USAGE_EXCEEDED',
+          details: { free_remaining: usageCheck.freeRemaining ?? 0 },
+        },
+        402,
+      );
+    }
+  }
+
+  // 4. Build prompt using domain configuration
+  const systemPrompt = domainConfig.buildSystemPrompt();
+  const userMessage = domainConfig.buildUserMessage(content, options);
+
+  // 5. Call Claude
+  let claudeResponse;
+  try {
+    claudeResponse = await generateCompletion(
+      {
+        systemPrompt,
+        userContent: userMessage,
+        promptVersion: domainConfig.promptVersion,
+        requestId,
+        maxTokens: 8192,
+      },
+      c.env,
+    );
+  } catch (error) {
+    if (error instanceof ClaudeError) {
+      const statusMap: Record<string, number> = {
+        CLAUDE_TIMEOUT: 504,
+        CLAUDE_UNAVAILABLE: 502,
+        CLAUDE_REQUEST_ERROR: 500,
+      };
+      return c.json(
+        {
+          request_id: requestId,
+          error:
+            error.code === 'CLAUDE_TIMEOUT'
+              ? 'Card generation timed out. Please try again.'
+              : 'Card generation service temporarily unavailable.',
+          code: 'INTERNAL_ERROR',
+        },
+        (statusMap[error.code] ?? 500) as 500 | 502 | 504,
+      );
+    }
+    throw error;
+  }
+
+  // 6. Parse Claude output
+  let rawOutput: unknown;
+  try {
+    // Strip markdown code fences if present
+    let responseContent = claudeResponse.content.trim();
+    if (responseContent.startsWith('```')) {
+      responseContent = responseContent.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+    }
+    rawOutput = JSON.parse(responseContent);
+  } catch {
+    console.error(
+      JSON.stringify({
+        event: 'malformed_claude_output',
+        request_id: requestId,
+        prompt_version: domainConfig.promptVersion,
+        domain,
+        raw_length: claudeResponse.content.length,
+      }),
+    );
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Card generation produced invalid output. Please try again.',
+        code: 'INTERNAL_ERROR',
+      },
+      500,
+    );
+  }
+
+  // 7. Validate with domain-specific Zod schema
+  const zodResult = domainConfig.zodSchema.safeParse(rawOutput);
+  if (!zodResult.success) {
+    console.error(
+      JSON.stringify({
+        event: 'claude_output_validation_failed',
+        request_id: requestId,
+        prompt_version: domainConfig.promptVersion,
+        domain,
+        zod_errors: zodResult.error?.issues,
+      }),
+    );
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Card generation produced invalid output. Please try again.',
+        code: 'INTERNAL_ERROR',
+      },
+      500,
+    );
+  }
+
+  // 8. Post-process validation using domain-specific validator
+  const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
+    domainConfig.validateAndFilter(zodResult.data);
+
+  // 9. Record usage (only count valid cards, non-fatal)
+  const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
+  await recordUsage(
+    userId,
+    'generate',
+    product_source,
+    (valid as unknown[]).length,
+    totalTokens,
+    supabase,
+  );
+
+  // 10. Get updated usage status (best-effort — don't discard generated cards on failure)
+  let freeRemaining: number | null = null;
+  if (freeTierEnabled) {
+    try {
+      const usageStatus = await getUserUsageStatus(userId, supabase);
+      freeRemaining = usageStatus.freeCardsRemaining;
+    } catch {
+      // DB read failed — return cards with free_remaining: null rather than 503
+      freeRemaining = null;
+    }
+  }
+
+  // 11. Return response
+  return c.json({
+    request_id: requestId,
+    cards: valid,
+    ...(rejected.length > 0 ? { rejected } : {}),
+    ...(unsuitable.length > 0 ? { unsuitable_content: unsuitable } : {}),
+    usage: {
+      cards_generated: (valid as unknown[]).length,
+      cards_rejected: rejected.length,
+      free_remaining: freeRemaining,
+      tokens_used: totalTokens,
+    },
+    warnings: validationWarnings,
+  });
+});

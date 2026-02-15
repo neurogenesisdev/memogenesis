@@ -1,10 +1,8 @@
-import { isFcHtml, stripHtmlTags } from '../lib/html-utils';
+import { isFcHtml, stripHtmlTags } from '../lib/htmlUtils';
 import type {
-  LANGCard,
-  LANGGenerateOutput,
-  UnsuitableContent,
   LANGv2Card,
   LANGv2GenerateOutput,
+  UnsuitableContent,
   GeneralCard,
   GeneralGenerateOutput,
   GeneralUnsuitableContent,
@@ -69,115 +67,6 @@ export function checkAnswerLength(text: string): string | null {
     return `Answer is ${wordCount} words, exceeding 20-word hard limit`;
   }
   return null;
-}
-
-/**
- * Validates a single LANG flashcard against quality thresholds and format rules.
- *
- * Checks:
- * - Confidence score thresholds (atomicity >= 0.7, self_contained >= 0.7)
- * - Required source_quote field
- * - Required reading and register in lang_metadata
- * - Example sentence required for vocab/expression cards
- * - No inline furigana in front/back fields
- * - Cloze syntax for cloze cards
- * - No ruby tags inside cloze deletions
- * - Soft warning for partial fc-* HTML (fc- present but fc-front missing)
- */
-export function validateLANGCard(card: LANGCard): ValidationResult & { warnings: string[] } {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  // Confidence thresholds
-  if (card.confidence_scores.atomicity < 0.7) {
-    errors.push('Atomicity score below 0.7 threshold');
-  }
-  if (card.confidence_scores.self_contained < 0.7) {
-    errors.push('Self-containment score below 0.7 threshold');
-  }
-
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
-    errors.push('Missing or insufficient source quote');
-  }
-
-  // Required metadata fields
-  if (!card.lang_metadata.reading) {
-    errors.push('Missing reading field');
-  }
-  if (!card.lang_metadata.register) {
-    errors.push('Missing register marking');
-  }
-
-  // Vocab and expression cards require example sentences
-  if (card.lang_metadata.word_type !== 'grammar') {
-    if (!card.lang_metadata.example_sentence) {
-      errors.push('Vocabulary/expression card missing example sentence');
-    }
-  }
-
-  // Inline reading detection: parenthesized kana in front/back
-  // Matches patterns like (たべる) or （たべる） containing hiragana/katakana
-  // Note: <rt>たべる</rt> does NOT match (starts with <, not ( or （)
-  const inlineReadingPattern = /[(\uff08][ぁ-んァ-ヴー]+[)\uff09]/;
-  if (inlineReadingPattern.test(card.front)) {
-    errors.push('Inline reading detected in front field — use lang_metadata.reading instead');
-  }
-  if (inlineReadingPattern.test(card.back)) {
-    errors.push('Inline reading detected in back field — use lang_metadata.reading instead');
-  }
-
-  // Cloze syntax validation
-  if (card.card_type === 'cloze') {
-    if (!/\{\{c\d+::.*?\}\}/.test(card.front)) {
-      errors.push('Cloze card missing {{c1::...}} deletion in front field');
-    }
-
-    // Check for ruby/rt inside cloze deletions — Anki processes cloze before HTML
-    const clozeContentPattern = /\{\{c\d+::([\s\S]*?)\}\}/g;
-    let clozeMatch;
-    while ((clozeMatch = clozeContentPattern.exec(card.front)) !== null) {
-      const clozeContent = clozeMatch[1]!;
-      if (/<ruby>|<rt>/i.test(clozeContent)) {
-        errors.push('Ruby furigana detected inside cloze deletion — Anki cannot render HTML inside {{c1::}}');
-        break;
-      }
-    }
-  }
-
-  // Soft warning: fc-* classes present but fc-front missing
-  if (isFcHtml(card.front) && !card.front.includes('class="fc-front"')) {
-    warnings.push('Card uses fc-* classes but missing fc-front wrapper');
-  }
-
-  return { valid: errors.length === 0, errors, warnings };
-}
-
-/**
- * Filters and validates all cards from a Claude LANG generation output.
- * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
- */
-export function filterAndValidateCards(output: LANGGenerateOutput): {
-  valid: LANGCard[];
-  rejected: Array<{ card: LANGCard; errors: string[] }>;
-  unsuitable: UnsuitableContent[];
-  warnings: string[];
-} {
-  const valid: LANGCard[] = [];
-  const rejected: Array<{ card: LANGCard; errors: string[] }> = [];
-  const allWarnings: string[] = [];
-
-  for (const card of output.cards) {
-    const result = validateLANGCard(card);
-    if (result.valid) {
-      valid.push(card);
-    } else {
-      rejected.push({ card, errors: result.errors });
-    }
-    allWarnings.push(...result.warnings);
-  }
-
-  return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
 }
 
 // ---------------------------------------------------------------------------
