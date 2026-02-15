@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-14 (Generation with assets pipeline)*
+*Last updated: 2026-02-15 (Structural refactor — shared constants & dialog helpers)*
 
 ---
 
@@ -172,13 +172,23 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Config | ✅ Done | `generate_add_tts`, `generate_add_images` in `_DEFAULTS` with getter/setter pairs |
-| Orchestration | ✅ Done | `src/api/generate_with_assets.py` — `generate_with_assets()` chains generate → enhance (asset-only) → download TTS/images on background thread |
+| Orchestration | ✅ Done | `src/api/generate_with_assets.py` — `generate_with_assets()` chains generate → enhance (asset-only) → download → filter TTS by card type |
 | Dataclasses | ✅ Done | `CardMedia` (per-card bytes), `GenerateWithAssetsResult` (cards + media + warnings) |
 | Generate dialog | ✅ Done | TTS/Images checkboxes, state persisted, "Generating & enriching..." button text |
-| Review dialog | ✅ Done | `_TtsPlayButton` (QMediaPlayer, try/except import), image thumbnails (QPixmap), asset warnings banner |
+| Review dialog | ✅ Done | `_TtsPlayButton` (QMediaPlayer, try/except import, Front/Back labels), image thumbnails (QPixmap), asset warnings banner, diagnostic logging |
 | Processor | ✅ Done | `create_notes_with_media()` — content-hash filenames, TTS `[sound:]` tags, image `<img>` + escaped attribution |
 | Enhance type | ✅ Done | `enhancements` param widened to `Dict[str, Any]` for `tts_language` support |
-| Tests | ✅ Done | 10 orchestration tests + 4 config tests in `tests/test_generate_with_assets.py` and `tests/test_settings.py` |
+| TTS side filter | ✅ Done | `_filter_tts_by_card_type()` — discards non-target-language TTS for lang domain (recognition: drop back, production: drop front) |
+| Tests | ✅ Done | 14 orchestration tests + 4 config tests in `tests/test_generate_with_assets.py` and `tests/test_settings.py` |
+
+### Structural Refactor (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Shared constants | ✅ Done | `src/ui/constants.py` — DOMAINS, CARD_STYLES, DIFFICULTIES, LANG_HOOKS + validation sets |
+| Dialog helpers | ✅ Done | `src/ui/dialogs/helpers.py` — `set_combo_by_data()`, `detach_worker()`, `format_api_error()` |
+| Config validation | ✅ Done | `src/utils/config.py` — setters use `DOMAIN_VALUES` etc. from shared constants |
+| Documentation | ✅ Done | CLAUDE.md project structure updated to match reality |
 
 ## Data Flow: Card Generation
 

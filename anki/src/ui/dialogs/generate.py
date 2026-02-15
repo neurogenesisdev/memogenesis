@@ -35,38 +35,8 @@ from ...api.client import (
 from ...api.worker import ApiWorker
 from ...utils.config import AddonConfig
 from ...utils.logging import logger
-
-
-# Domain options: (display name, API value)
-_DOMAINS = [
-    ("Language Learning", "lang"),
-    ("General Knowledge", "general"),
-    ("Medical / Health", "med"),
-    ("Mathematics", "stem-m"),
-    ("Programming / CS", "stem-cs"),
-    ("Finance / Business", "fin"),
-    ("Legal", "law"),
-    ("Arts / Humanities", "arts"),
-    ("Skills / Hobbies", "skill"),
-    ("Memory Techniques", "mem"),
-]
-
-_CARD_STYLES = [
-    ("Basic", "basic"),
-    ("Cloze", "cloze"),
-    ("Mixed", "mixed"),
-]
-
-_DIFFICULTIES = [
-    ("Beginner", "beginner"),
-    ("Intermediate", "intermediate"),
-    ("Advanced", "advanced"),
-]
-
-_LANG_HOOKS = [
-    ("Japanese \u2192 English", "ja"),
-    ("Other Language (CEFR)", "default"),
-]
+from ..constants import CARD_STYLES, DIFFICULTIES, DOMAINS, LANG_HOOKS
+from .helpers import detach_worker, format_api_error, set_combo_by_data
 
 _MAX_CONTENT_CHARS = 100_000
 
@@ -131,9 +101,9 @@ class GenerateDialog(QDialog):
         domain_layout = QHBoxLayout()
         domain_layout.addWidget(QLabel("Domain:"))
         self._domain_combo = QComboBox()
-        for display, value in _DOMAINS:
+        for display, value in DOMAINS:
             self._domain_combo.addItem(display, value)
-        self._set_combo_by_data(
+        set_combo_by_data(
             self._domain_combo, self._config.get_default_domain()
         )
         domain_layout.addWidget(self._domain_combo)
@@ -142,9 +112,9 @@ class GenerateDialog(QDialog):
         # Language selector (visible only when domain = "lang")
         self._lang_label = QLabel("Language:")
         self._lang_combo = QComboBox()
-        for display, value in _LANG_HOOKS:
+        for display, value in LANG_HOOKS:
             self._lang_combo.addItem(display, value)
-        self._set_combo_by_data(
+        set_combo_by_data(
             self._lang_combo, self._config.get_default_lang_hook()
         )
         lang_layout = QHBoxLayout()
@@ -157,9 +127,9 @@ class GenerateDialog(QDialog):
         style_layout = QHBoxLayout()
         style_layout.addWidget(QLabel("Card Style:"))
         self._style_combo = QComboBox()
-        for display, value in _CARD_STYLES:
+        for display, value in CARD_STYLES:
             self._style_combo.addItem(display, value)
-        self._set_combo_by_data(
+        set_combo_by_data(
             self._style_combo, self._config.get_default_card_style()
         )
         style_layout.addWidget(self._style_combo)
@@ -169,9 +139,9 @@ class GenerateDialog(QDialog):
         diff_layout = QHBoxLayout()
         diff_layout.addWidget(QLabel("Difficulty:"))
         self._difficulty_combo = QComboBox()
-        for display, value in _DIFFICULTIES:
+        for display, value in DIFFICULTIES:
             self._difficulty_combo.addItem(display, value)
-        self._set_combo_by_data(
+        set_combo_by_data(
             self._difficulty_combo, self._config.get_default_difficulty()
         )
         diff_layout.addWidget(self._difficulty_combo)
@@ -328,41 +298,10 @@ class GenerateDialog(QDialog):
 
         self._set_loading(False)
         exc: Exception = error  # type: ignore[assignment]
-
-        if isinstance(exc, AuthenticationError):
-            self._show_error(
-                "Authentication failed. Please log in again."
-            )
-        elif isinstance(exc, NetworkError):
-            msg = str(exc)
-            if "timed out" in msg:
-                self._show_error(
-                    "Request timed out. The server may be busy.\n"
-                    "Please try again with less content or fewer cards."
-                )
-            else:
-                self._show_error(
-                    "Could not connect to server.\n"
-                    "Please check your internet connection."
-                )
-        elif isinstance(exc, ApiError):
-            request_id = getattr(exc, "request_id", "")
-            status = getattr(exc, "status_code", 0)
-            if status == 402:
-                self._show_error(
-                    "Free tier limit reached. "
-                    "Please upgrade to continue generating cards."
-                )
-            elif status >= 500:
-                self._show_error(
-                    "Server error. Please try again later."
-                    + (f"\n(Reference: {request_id})"
-                       if request_id else "")
-                )
-            else:
-                self._show_error(f"Error: {exc}")
-        else:
-            self._show_error(f"An unexpected error occurred: {exc}")
+        message = format_api_error(exc, "generating cards")
+        self._show_error(message)
+        if not isinstance(exc, (ApiError, NetworkError,
+                                AuthenticationError)):
             logger.error("Generate error: %s", exc)
 
     # ------------------------------------------------------------------
@@ -371,29 +310,15 @@ class GenerateDialog(QDialog):
 
     def reject(self) -> None:
         """Override reject to disconnect worker signals before closing."""
-        self._detach_worker()
+        detach_worker(self, self._worker)
+        self._worker = None
         super().reject()
 
     def accept(self) -> None:
         """Override accept to detach worker before closing."""
-        self._detach_worker()
-        super().accept()
-
-    def _detach_worker(self) -> None:
-        """Detach a running worker to prevent crash on destruction."""
-        if self._worker is None:
-            return
-        try:
-            self._worker.success.disconnect()
-            self._worker.error.disconnect()
-        except (TypeError, RuntimeError):
-            pass
-        if self._worker.isRunning():
-            # Re-parent to mw so the thread outlives this dialog,
-            # then auto-delete once the thread finishes.
-            self._worker.finished.connect(self._worker.deleteLater)
-            self._worker.setParent(self.parent())
+        detach_worker(self, self._worker)
         self._worker = None
+        super().accept()
 
     # ------------------------------------------------------------------
     # UI helpers
@@ -424,10 +349,3 @@ class GenerateDialog(QDialog):
 
     def _hide_error(self) -> None:
         self._error_label.hide()
-
-    @staticmethod
-    def _set_combo_by_data(combo: QComboBox, value: str) -> None:
-        """Set combo box selection by data value."""
-        idx = combo.findData(value)
-        if idx >= 0:
-            combo.setCurrentIndex(idx)

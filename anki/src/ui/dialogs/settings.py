@@ -25,38 +25,8 @@ from aqt.qt import (
 from aqt.utils import qconnect
 
 from ...utils.config import AddonConfig
-
-
-# Shared option lists — must match generate.py and enhance.py
-_DOMAINS = [
-    ("Language Learning", "lang"),
-    ("General Knowledge", "general"),
-    ("Medical / Health", "med"),
-    ("Mathematics", "stem-m"),
-    ("Programming / CS", "stem-cs"),
-    ("Finance / Business", "fin"),
-    ("Legal", "law"),
-    ("Arts / Humanities", "arts"),
-    ("Skills / Hobbies", "skill"),
-    ("Memory Techniques", "mem"),
-]
-
-_CARD_STYLES = [
-    ("Basic", "basic"),
-    ("Cloze", "cloze"),
-    ("Mixed", "mixed"),
-]
-
-_DIFFICULTIES = [
-    ("Beginner", "beginner"),
-    ("Intermediate", "intermediate"),
-    ("Advanced", "advanced"),
-]
-
-_LANG_HOOKS = [
-    ("Japanese \u2192 English", "ja"),
-    ("Other Language (CEFR)", "default"),
-]
+from ..constants import CARD_STYLES, DIFFICULTIES, DOMAINS, LANG_HOOKS
+from .helpers import set_combo_by_data
 
 
 class SettingsDialog(QDialog):
@@ -99,22 +69,22 @@ class SettingsDialog(QDialog):
         gen_group.setLayout(gen_layout)
 
         self._domain_combo = QComboBox()
-        for display, value in _DOMAINS:
+        for display, value in DOMAINS:
             self._domain_combo.addItem(display, value)
 
         self._style_combo = QComboBox()
-        for display, value in _CARD_STYLES:
+        for display, value in CARD_STYLES:
             self._style_combo.addItem(display, value)
 
         self._difficulty_combo = QComboBox()
-        for display, value in _DIFFICULTIES:
+        for display, value in DIFFICULTIES:
             self._difficulty_combo.addItem(display, value)
 
         self._max_cards_spin = QSpinBox()
         self._max_cards_spin.setRange(1, 50)
 
         self._lang_combo = QComboBox()
-        for display, value in _LANG_HOOKS:
+        for display, value in LANG_HOOKS:
             self._lang_combo.addItem(display, value)
         self._lang_label_widget = QLabel("Language:")
 
@@ -211,17 +181,17 @@ class SettingsDialog(QDialog):
 
     def _load_from_config(self) -> None:
         """Populate all widgets from current config values."""
-        _set_combo_by_data(
+        set_combo_by_data(
             self._domain_combo, self._config.get_default_domain()
         )
-        _set_combo_by_data(
+        set_combo_by_data(
             self._lang_combo, self._config.get_default_lang_hook()
         )
         self._update_lang_visibility()
-        _set_combo_by_data(
+        set_combo_by_data(
             self._style_combo, self._config.get_default_card_style()
         )
-        _set_combo_by_data(
+        set_combo_by_data(
             self._difficulty_combo, self._config.get_default_difficulty()
         )
         self._max_cards_spin.setValue(
@@ -289,20 +259,20 @@ class SettingsDialog(QDialog):
         """Reset all widgets to built-in defaults."""
         defaults = self._config.get_defaults()
 
-        _set_combo_by_data(
+        set_combo_by_data(
             self._domain_combo,
             str(defaults.get("default_domain", "general")),
         )
-        _set_combo_by_data(
+        set_combo_by_data(
             self._lang_combo,
             str(defaults.get("default_lang_hook", "ja")),
         )
         self._update_lang_visibility()
-        _set_combo_by_data(
+        set_combo_by_data(
             self._style_combo,
             str(defaults.get("default_card_style", "mixed")),
         )
-        _set_combo_by_data(
+        set_combo_by_data(
             self._difficulty_combo,
             str(defaults.get("default_difficulty", "intermediate")),
         )
@@ -349,10 +319,3 @@ class SettingsDialog(QDialog):
             "add_tts": bool(self._tts_cb.isChecked()),
             "add_images": bool(self._images_cb.isChecked()),
         }
-
-
-def _set_combo_by_data(combo: QComboBox, value: str) -> None:
-    """Set combo box selection by data value."""
-    idx = combo.findData(value)
-    if idx >= 0:
-        combo.setCurrentIndex(idx)

@@ -3,7 +3,7 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 
 ## Current Status
 - **Phase**: 7c+ — TTS & image generation flow
-- **Last Session**: 2026-02-14 — Generation with assets pipeline (139 tests, all passing)
+- **Last Session**: 2026-02-15 — Structural refactor (143 tests, all passing)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-4 complete)
 <!-- Update at start of each session -->
 
@@ -100,35 +100,32 @@ python tools/package.py         # Creates .ankiaddon file
 ```
 flashcard-anki/
 ├── __init__.py              # Anki add-on entry point
-├── manifest.json            # Anki add-on metadata
 ├── config.json              # Default configuration
 ├── config.md                # Configuration documentation
 ├── src/
 │   ├── api/
 │   │   ├── client.py        # HTTP client wrapper
 │   │   ├── auth.py          # Authentication handling
+│   │   ├── cards.py         # Card generation API
 │   │   ├── endpoints.py     # Endpoint definitions
+│   │   ├── enhance.py       # Card enhancement API
 │   │   ├── generate_with_assets.py  # Generate + TTS/image orchestration
 │   │   └── worker.py        # QThread background worker
 │   ├── ui/
-│   │   ├── dialogs/
-│   │   │   ├── login.py     # Login dialog
-│   │   │   ├── generate.py  # Card generation dialog
-│   │   │   ├── enhance.py   # Enhancement options dialog
-│   │   │   ├── settings.py  # Settings dialog
-│   │   │   ├── styles.py    # Card styles dialog
-│   │   │   └── usage.py     # Usage stats dialog
-│   │   ├── widgets/
-│   │   │   ├── card_preview.py   # Card preview
-│   │   │   └── progress.py       # Progress indicators
-│   │   └── browser.py       # Browser integration
+│   │   ├── constants.py     # Shared option lists (domains, styles, etc.)
+│   │   └── dialogs/
+│   │       ├── helpers.py   # Shared dialog utilities
+│   │       ├── login.py     # Login dialog
+│   │       ├── generate.py  # Card generation dialog
+│   │       ├── review.py    # Card review/edit dialog
+│   │       ├── enhance.py   # Enhancement options dialog
+│   │       ├── settings.py  # Settings dialog
+│   │       └── styles.py    # Card styles dialog
 │   ├── generate/
-│   │   ├── processor.py     # Generation orchestration
-│   │   └── creator.py       # Anki note creation
+│   │   └── processor.py     # Generation orchestration & note creation
 │   ├── enhance/
 │   │   ├── processor.py     # Enhancement orchestration
-│   │   ├── media.py         # Media file handling
-│   │   └── fields.py        # Field manipulation
+│   │   └── media.py         # Media file handling (TTS/images)
 │   ├── styles/
 │   │   └── stylesheet.py    # CSS stylesheet injection
 │   ├── hooks.py             # Anki hook registrations
@@ -136,12 +133,15 @@ flashcard-anki/
 │       ├── config.py        # Configuration management
 │       └── logging.py       # Logging utilities
 ├── tests/
+│   ├── conftest.py
+│   ├── helpers.py           # Test factories
 │   ├── test_api.py
+│   ├── test_enhance.py
 │   ├── test_generate.py
 │   ├── test_generate_with_assets.py
-│   ├── test_enhance.py
-│   ├── test_styles.py
-│   └── conftest.py
+│   ├── test_media.py
+│   ├── test_settings.py
+│   └── test_styles.py
 ├── tools/
 │   └── package.py           # Build script for .ankiaddon
 ├── docs/

@@ -10,6 +10,12 @@ In tests, use AddonConfig.create_test_config() to avoid Anki deps.
 
 from typing import Any, Dict, List, Optional
 
+from ..ui.constants import (
+    CARD_STYLE_VALUES,
+    DIFFICULTY_VALUES,
+    DOMAIN_VALUES,
+    LANG_HOOK_VALUES,
+)
 from .logging import logger
 
 
@@ -192,29 +198,22 @@ class AddonConfig:
         self._set("api_base_url", value.strip().rstrip("/"))
 
     def set_default_domain(self, value: str) -> None:
-        allowed = {
-            "lang", "general", "med", "stem-m", "stem-cs",
-            "fin", "law", "arts", "skill", "mem",
-        }
-        if value in allowed:
+        if value in DOMAIN_VALUES:
             self._set("default_domain", value)
 
     def set_default_card_style(self, value: str) -> None:
-        allowed = {"basic", "cloze", "mixed"}
-        if value in allowed:
+        if value in CARD_STYLE_VALUES:
             self._set("default_card_style", value)
 
     def set_default_difficulty(self, value: str) -> None:
-        allowed = {"beginner", "intermediate", "advanced"}
-        if value in allowed:
+        if value in DIFFICULTY_VALUES:
             self._set("default_difficulty", value)
 
     def get_default_lang_hook(self) -> str:
         return str(self._get("default_lang_hook", "ja"))
 
     def set_default_lang_hook(self, value: str) -> None:
-        allowed = {"ja", "default"}
-        if value in allowed:
+        if value in LANG_HOOK_VALUES:
             self._set("default_lang_hook", value)
 
     def get_generate_add_tts(self) -> bool:

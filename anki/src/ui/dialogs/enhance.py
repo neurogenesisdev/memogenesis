@@ -31,21 +31,8 @@ from ...api.worker import ApiWorker
 from ...enhance.processor import build_cards_payload
 from ...utils.config import AddonConfig
 from ...utils.logging import logger
-
-
-# Domain options: (display name, API value)
-_DOMAINS = [
-    ("Language Learning", "lang"),
-    ("General Knowledge", "general"),
-    ("Medical / Health", "med"),
-    ("Mathematics", "stem-m"),
-    ("Programming / CS", "stem-cs"),
-    ("Finance / Business", "fin"),
-    ("Legal", "law"),
-    ("Arts / Humanities", "arts"),
-    ("Skills / Hobbies", "skill"),
-    ("Memory Techniques", "mem"),
-]
+from ..constants import DOMAINS
+from .helpers import detach_worker, format_api_error, set_combo_by_data
 
 
 class EnhanceDialog(QDialog):
@@ -103,9 +90,9 @@ class EnhanceDialog(QDialog):
         domain_layout = QHBoxLayout()
         domain_layout.addWidget(QLabel("Domain:"))
         self._domain_combo = QComboBox()
-        for display, value in _DOMAINS:
+        for display, value in DOMAINS:
             self._domain_combo.addItem(display, value)
-        self._set_combo_by_data(
+        set_combo_by_data(
             self._domain_combo, self._config.get_default_domain()
         )
         domain_layout.addWidget(self._domain_combo)
@@ -262,41 +249,10 @@ class EnhanceDialog(QDialog):
 
         self._set_loading(False)
         exc: Exception = error  # type: ignore[assignment]
-
-        if isinstance(exc, AuthenticationError):
-            self._show_error(
-                "Authentication failed. Please log in again."
-            )
-        elif isinstance(exc, NetworkError):
-            msg = str(exc)
-            if "timed out" in msg:
-                self._show_error(
-                    "Request timed out. The server may be busy.\n"
-                    "Try enhancing fewer cards at a time."
-                )
-            else:
-                self._show_error(
-                    "Could not connect to server.\n"
-                    "Please check your internet connection."
-                )
-        elif isinstance(exc, ApiError):
-            request_id = getattr(exc, "request_id", "")
-            status = getattr(exc, "status_code", 0)
-            if status == 402:
-                self._show_error(
-                    "Free tier limit reached. "
-                    "Please upgrade to continue enhancing cards."
-                )
-            elif status >= 500:
-                self._show_error(
-                    "Server error. Please try again later."
-                    + (f"\n(Reference: {request_id})"
-                       if request_id else "")
-                )
-            else:
-                self._show_error(f"Error: {exc}")
-        else:
-            self._show_error(f"An unexpected error occurred: {exc}")
+        message = format_api_error(exc, "enhancing cards")
+        self._show_error(message)
+        if not isinstance(exc, (ApiError, NetworkError,
+                                AuthenticationError)):
             logger.error("Enhance error: %s", exc)
 
     # ------------------------------------------------------------------
@@ -305,27 +261,15 @@ class EnhanceDialog(QDialog):
 
     def reject(self) -> None:
         """Override reject to disconnect worker signals before closing."""
-        self._detach_worker()
+        detach_worker(self, self._worker)
+        self._worker = None
         super().reject()
 
     def accept(self) -> None:
         """Override accept to detach worker before closing."""
-        self._detach_worker()
-        super().accept()
-
-    def _detach_worker(self) -> None:
-        """Detach a running worker to prevent crash on destruction."""
-        if self._worker is None:
-            return
-        try:
-            self._worker.success.disconnect()
-            self._worker.error.disconnect()
-        except (TypeError, RuntimeError):
-            pass
-        if self._worker.isRunning():
-            self._worker.finished.connect(self._worker.deleteLater)
-            self._worker.setParent(self.parent())
+        detach_worker(self, self._worker)
         self._worker = None
+        super().accept()
 
     # ------------------------------------------------------------------
     # UI helpers
@@ -348,10 +292,3 @@ class EnhanceDialog(QDialog):
 
     def _hide_error(self) -> None:
         self._error_label.hide()
-
-    @staticmethod
-    def _set_combo_by_data(combo: QComboBox, value: str) -> None:
-        """Set combo box selection by data value."""
-        idx = combo.findData(value)
-        if idx >= 0:
-            combo.setCurrentIndex(idx)
