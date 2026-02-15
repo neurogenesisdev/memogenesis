@@ -54,11 +54,16 @@ function stripClozeMarkers(text: string): string {
  * Returns null if no whitelist elements are found (caller falls back to blacklist).
  */
 function extractLangTtsContent(html: string): string | null {
+  // Pre-process: strip notes/mnemonic/source sections — never TTS'd
+  const cleaned = html
+    .replace(/<div\s+class="fc-section fc-(?:notes|mnemonic|source)"[^>]*>(?:[\s\S]*?<\/div>){2}\s*<\/div>/gi, '')
+    .replace(/<div\s+class="fc-(?:notes|mnemonic|source)"[^>]*>[\s\S]*?<\/div>/gi, '');
+
   // Priority 1: Language-specific spans (fc-jp, fc-target)
   const langMatches: string[] = [];
   const langRegex = /<(?:div|span)\s+class="fc-(?:jp|target)"[^>]*>([\s\S]*?)<\/(?:div|span)>/gi;
   let match;
-  while ((match = langRegex.exec(html)) !== null) {
+  while ((match = langRegex.exec(cleaned)) !== null) {
     langMatches.push(match[1] ?? '');
   }
 
@@ -66,7 +71,7 @@ function extractLangTtsContent(html: string): string | null {
   const contentMatches: string[] = [];
   const contentRegex = /<div\s+class="fc-content"[^>]*>([\s\S]*?)<\/div>/gi;
   let contentMatch;
-  while ((contentMatch = contentRegex.exec(html)) !== null) {
+  while ((contentMatch = contentRegex.exec(cleaned)) !== null) {
     const inner = contentMatch[1] ?? '';
     // Skip if this fc-content already contains fc-jp/fc-target (captured by P1)
     if (/class="fc-(?:jp|target)"/.test(inner)) continue;
@@ -88,7 +93,7 @@ function extractLangTtsContent(html: string): string | null {
   let containerFound = false;
   const containerRegex = /<div\s+class="fc-(?:word|cloze)"[^>]*>([\s\S]*?)<\/div>/gi;
   let containerMatch;
-  while ((containerMatch = containerRegex.exec(html)) !== null) {
+  while ((containerMatch = containerRegex.exec(cleaned)) !== null) {
     containerFound = true;
     const inner = containerMatch[1] ?? '';
     if (hasTargetLanguageContent(inner)) {

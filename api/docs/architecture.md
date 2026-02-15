@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-15 (Session 22)*
+*Last updated: 2026-02-15 (Session 23)*
 
 ---
 
@@ -139,12 +139,13 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Image query extractor | ✅ Created | `src/services/imageQueryExtractor.ts` — non-Latin translation |
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
-| Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language params |
+| Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language/tts_speed params |
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
-| LANG TTS whitelist | ✅ Created | `htmlUtils.ts` — `extractLangTtsContent()` whitelists fc-jp/fc-target/fc-word/fc-cloze for TTS |
-| Unit tests | ✅ Created | 325 total tests (74 validator, 41 hooks, 31 enhancement, 21 auth, 19 cards, 30 htmlUtils, 15 assets, etc.) |
+| LANG TTS whitelist | ✅ Created | `htmlUtils.ts` — `extractLangTtsContent()` whitelists fc-jp/fc-target for TTS; fc-word/fc-cloze only when non-Latin; strips cloze markers |
+| TTS speed control | ✅ Added | `speed` param (0.5–2.0) in TTS service, cache key, enhance/assets schemas |
+| Unit tests | ✅ Created | 332 total tests (74 validator, 41 hooks, 31 enhancement, 21 auth, 19 cards, 35 htmlUtils, 15 assets, 14 tts, etc.) |
 
 ### Hook-Based Prompt Architecture (Complete)
 

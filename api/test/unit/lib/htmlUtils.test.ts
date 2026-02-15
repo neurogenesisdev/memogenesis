@@ -151,6 +151,21 @@ describe('extractTtsContent — LANG domain whitelist', () => {
     const html = '<div class="fc-front"><div class="fc-cloze"><ruby>図<rt>と</rt></ruby><ruby>書<rt>しょ</rt></ruby><ruby>館<rt>かん</rt></ruby>{{c1::で::particle}}<ruby>勉<rt>べん</rt></ruby><ruby>強<rt>きょう</rt></ruby>します。</div></div>';
     expect(extractTtsContent(html, 'lang')).toBe('図書館で勉強します。');
   });
+
+  it('excludes Japanese notes content from TTS', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">一段動詞。Ichidan verb.</div></div></div>';
+    const result = extractTtsContent(html, 'lang');
+    expect(result).toBe('食べる');
+    expect(result).not.toContain('一段');
+    expect(result).not.toContain('Ichidan');
+  });
+
+  it('excludes English notes content from TTS on back with fc-jp examples', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">パンを食べます。</span><span class="fc-en">I eat bread.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Common verb used in daily conversation.</div></div></div>';
+    const result = extractTtsContent(html, 'lang');
+    expect(result).toBe('パンを食べます。');
+    expect(result).not.toContain('Common verb');
+  });
 });
 
 describe('extractTtsContent — blacklist improvements', () => {
