@@ -152,19 +152,31 @@ describe('extractTtsContent — LANG domain whitelist', () => {
     expect(extractTtsContent(html, 'lang')).toBe('図書館で勉強します。');
   });
 
-  it('excludes Japanese notes content from TTS', () => {
-    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">一段動詞。Ichidan verb.</div></div></div>';
+  it('exact few-shot: production card back — extracts answer + example, excludes notes with ruby', () => {
+    // Exact HTML from ja.ts line 139 (production card back for 食べる)
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. Conjugation: <ruby>食<rt>た</rt></ruby>べます (polite), <ruby>食<rt>た</rt></ruby>べない (negative).</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>';
     const result = extractTtsContent(html, 'lang');
-    expect(result).toBe('食べる');
-    expect(result).not.toContain('一段');
+    // Must include answer word and example sentence
+    expect(result).toContain('食べる');
+    expect(result).toContain('毎朝パンを食べます。');
+    // Must NOT include notes content
     expect(result).not.toContain('Ichidan');
+    expect(result).not.toContain('Conjugation');
+    expect(result).not.toContain('polite');
+    expect(result).not.toContain('negative');
+    // Must NOT include metadata
+    expect(result).not.toContain('jlpt');
+    expect(result).not.toContain('neutral');
   });
 
-  it('excludes English notes content from TTS on back with fc-jp examples', () => {
-    const html = '<div class="fc-back"><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">パンを食べます。</span><span class="fc-en">I eat bread.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Common verb used in daily conversation.</div></div></div>';
+  it('exact few-shot: recognition card back — extracts only example, excludes notes and English meaning', () => {
+    // Exact HTML from ja.ts line 116 (recognition card back for 食べる)
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan (る) verb. Conjugation: <ruby>食<rt>た</rt></ruby>べます (polite), <ruby>食<rt>た</rt></ruby>べない (negative).</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">jlpt::n5</span><span class="fc-tag">pos::verb</span></div></div>';
     const result = extractTtsContent(html, 'lang');
-    expect(result).toBe('パンを食べます。');
-    expect(result).not.toContain('Common verb');
+    expect(result).toBe('毎朝パンを食べます。');
+    expect(result).not.toContain('to eat');
+    expect(result).not.toContain('Ichidan');
+    expect(result).not.toContain('Conjugation');
   });
 });
 
