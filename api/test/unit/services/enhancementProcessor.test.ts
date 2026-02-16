@@ -214,6 +214,8 @@ describe('mergeEnhancements', () => {
 
     expect(result.tts_front_url).toBeNull();
     expect(result.tts_back_url).toBeNull();
+    expect(result.tts_answer_url).toBeNull();
+    expect(result.tts_example_url).toBeNull();
     expect(result.image_url).toBeNull();
     expect(result.image_attribution).toBeNull();
   });

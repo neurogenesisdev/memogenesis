@@ -102,6 +102,8 @@ export function mergeEnhancements(
     skipped_enhancements: claudeOutput.skipped_enhancements,
     tts_front_url: null,
     tts_back_url: null,
+    tts_answer_url: null,
+    tts_example_url: null,
     image_url: null,
     image_attribution: null,
     image_search_query: claudeOutput.image_search_query,

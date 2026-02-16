@@ -169,6 +169,8 @@ interface EnhanceResponseBody {
     skipped_enhancements: Array<{ type: string; reason: string }>;
     tts_front_url: string | null;
     tts_back_url: string | null;
+    tts_answer_url: string | null;
+    tts_example_url: string | null;
     image_url: string | null;
     image_attribution: string | null;
     image_search_query: string | null;
@@ -487,9 +489,11 @@ describe('POST /cards/enhance', () => {
       expect(enhancedCard?.back).toBe('A1');
       expect(enhancedCard?.tags).toEqual(['original']);
       expect(enhancedCard?.notes).toBe('Original notes.');
-      // Phase 4: TTS URLs are populated
+      // Phase 4: TTS URLs are populated (per-section: front + answer, no back)
       expect(enhancedCard?.tts_front_url).toMatch(/^\/assets\/tts\/[a-f0-9]{64}$/);
-      expect(enhancedCard?.tts_back_url).toMatch(/^\/assets\/tts\/[a-f0-9]{64}$/);
+      expect(enhancedCard?.tts_back_url).toBeNull();
+      expect(enhancedCard?.tts_answer_url).toMatch(/^\/assets\/tts\/[a-f0-9]{64}$/);
+      expect(enhancedCard?.tts_example_url).toBeNull();
       // Phase 4: Image URL is populated
       expect(enhancedCard?.image_url).toBe('https://images.unsplash.com/photo-1');
       expect(enhancedCard?.image_attribution).toBe('Photo by Test Photographer on Unsplash');

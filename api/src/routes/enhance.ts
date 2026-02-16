@@ -15,7 +15,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
-import { extractTtsContent } from '../lib/htmlUtils';
+import { extractTtsContent, extractBackTtsSections } from '../lib/htmlUtils';
 
 export const enhanceRoutes = new Hono<{
   Bindings: Env;
@@ -228,6 +228,8 @@ enhanceRoutes.post('/enhance', async (c) => {
       skipped_enhancements: [],
       tts_front_url: null,
       tts_back_url: null,
+      tts_answer_url: null,
+      tts_example_url: null,
       image_url: null,
       image_attribution: null,
       image_search_query: null,
@@ -242,11 +244,11 @@ enhanceRoutes.post('/enhance', async (c) => {
     const speed = domain === 'lang' ? 0.85 : enhancements.tts_speed;
     const { tts_language: language } = enhancements;
 
-    // Build TTS tasks for all cards (front and back)
+    // Build TTS tasks for all cards (front + per-section back)
     const ttsTasks = enhancedCards.flatMap((card) => {
       const tasks: Array<{
         card: EnhancedCardResponse;
-        field: 'front' | 'back';
+        field: 'front' | 'answer' | 'example';
         text: string;
       }> = [];
 
@@ -255,9 +257,12 @@ enhanceRoutes.post('/enhance', async (c) => {
         tasks.push({ card, field: 'front', text: frontText });
       }
 
-      const backText = extractTtsContent(card.back, domain).slice(0, 500);
-      if (backText.length > 0) {
-        tasks.push({ card, field: 'back', text: backText });
+      const { answer: answerText, example: exampleText } = extractBackTtsSections(card.back, domain);
+      if (answerText.length > 0) {
+        tasks.push({ card, field: 'answer', text: answerText.slice(0, 500) });
+      }
+      if (exampleText.length > 0) {
+        tasks.push({ card, field: 'example', text: exampleText.slice(0, 500) });
       }
 
       return tasks;
@@ -280,8 +285,10 @@ enhanceRoutes.post('/enhance', async (c) => {
         const { card, field, result } = settledResult.value;
         if (field === 'front') {
           card.tts_front_url = result.url;
-        } else {
-          card.tts_back_url = result.url;
+        } else if (field === 'answer') {
+          card.tts_answer_url = result.url;
+        } else if (field === 'example') {
+          card.tts_example_url = result.url;
         }
         totalTTSCharacters += result.characterCount;
 

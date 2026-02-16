@@ -86,6 +86,11 @@ src/
 │   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
 │   └── validation/       # Zod schemas by domain
 └── types/                # index.ts (shared), database.ts (generated)
+scripts/
+├── smoke-test.ts         # 14 live smoke tests against Supabase
+└── test-domains.ts       # Domain testing utility
+supabase/
+└── migrations/           # SQL migration files
 test/
 ├── fixtures/             # Test corpus (japanese-vocabulary.txt, general-knowledge.txt, medical-content.txt)
 ├── unit/                 # Service and lib tests
@@ -118,6 +123,29 @@ docs/
 - Export version: `export const PROMPT_VERSION = '1.2.0';`
 - Never edit in-place — increment version for changes
 - Route handlers import from registries, not individual prompt files
+
+### Prompt HTML Output
+All generation and enhancement prompts must output structured HTML with `fc-*` CSS classes. This is the rendering contract consumed by all client applications.
+
+- **Required wrapper**: `fc-front` / `fc-back` on outermost divs
+- **Section pattern**: `<div class="fc-section fc-{type}"><div class="fc-heading">...</div><div class="fc-content">...</div></div>`
+- **Valid section types**: `fc-meaning`, `fc-example`, `fc-notes`, `fc-meta`, `fc-formula`, `fc-code`, `fc-source`
+- **Tags**: `<span class="fc-tag">namespace::value</span>` inside `fc-meta`
+- **Domain-specific sections**: See PRD "Domain-specific section types" table
+- **NEVER** use inline styles — all styling via CSS classes
+- **NEVER** invent new `fc-*` classes without updating the add-on's `FC_STYLESHEET`
+
+### Furigana (LANG Domain Prompts)
+- Format: `<ruby>kanji<rt>reading</rt></ruby>`
+- Annotate each kanji individually: `<ruby>食<rt>た</rt></ruby>べる` not `<ruby>食べる<rt>たべる</rt></ruby>`
+- Only kanji get furigana — never hiragana, katakana, romaji, or English text
+- `lang_metadata.reading` still exists for search/accessibility — furigana is additionally inline in HTML
+- Furigana in both front (fc-reading) and back (fc-example fc-jp) fields
+
+### Enhancement Prompt Formatting
+- When `fix_formatting` is requested, upgrade plain-text cards to `fc-*` HTML structure
+- Preserve existing `fc-*` markup — don't re-wrap already-structured content
+- Detection: check for `fc-front` or `fc-back` class to determine if card is already structured
 
 ### Request/Response
 ```typescript

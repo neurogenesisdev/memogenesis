@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-15 (Session 23)*
+*Last updated: 2026-02-16 (Session 26 — per-section TTS extraction)*
 
 ---
 
@@ -146,11 +146,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Image query extractor | ✅ Created | `src/services/imageQueryExtractor.ts` — non-Latin translation |
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
-| Enhance integration | ✅ Updated | Parallel TTS/image processing, tts_voice/tts_language/tts_speed params |
+| Enhance integration | ✅ Updated | Per-section TTS (front/answer/example), `tts_back_url` always null; tts_voice/tts_language/tts_speed params |
 | CJK answer length support | ✅ Added | `cardValidator.ts` — `isCJKDominant()`, `checkAnswerLength()` for GENERAL and MED validators |
 | Usage service error handling | ✅ Added | `UsageServiceError` with typed error codes; Supabase query errors now throw instead of silently failing |
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
 | LANG TTS whitelist | ✅ Created | `htmlUtils.ts` — `extractLangTtsContent()` whitelists fc-jp/fc-target for TTS; fc-word/fc-cloze only when non-Latin; strips cloze markers |
+| Per-section TTS extraction | ✅ Created | `htmlUtils.ts` — `extractBackTtsSections()` splits back into answer (fc-meaning) + example (fc-example); LANG whitelist, non-LANG blacklist; div-depth parsing via `extractSectionHtml()` |
 | TTS speed control | ✅ Added | `speed` param (0.5–2.0) in TTS service, cache key, enhance/assets schemas |
 | Unit tests | ✅ Created | Run `npm test` for current count |
 

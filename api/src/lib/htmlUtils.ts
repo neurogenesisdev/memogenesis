@@ -155,6 +155,164 @@ export function extractTtsContent(html: string, domain?: string): string {
 }
 
 /**
+ * Extracts the full inner HTML of an fc-section div by class, using div-depth
+ * counting to handle arbitrarily nested divs (e.g. fc-vocab inside fc-content).
+ *
+ * Returns null if the section is not found.
+ */
+function extractSectionHtml(html: string, sectionClass: string): string | null {
+  const openPattern = new RegExp(
+    `<div\\s+class="fc-section\\s+fc-${sectionClass}"[^>]*>`,
+    'i',
+  );
+  const openMatch = openPattern.exec(html);
+  if (!openMatch) return null;
+
+  const startInner = openMatch.index + openMatch[0].length;
+  let depth = 1;
+  let i = startInner;
+
+  while (i < html.length && depth > 0) {
+    if (html[i] === '<') {
+      // Check for </div>
+      if (html.substring(i, i + 6).toLowerCase() === '</div>') {
+        depth--;
+        if (depth === 0) break;
+        i += 6;
+        continue;
+      }
+      // Check for <div (opening)
+      if (html.substring(i, i + 4).toLowerCase() === '<div') {
+        depth++;
+      }
+    }
+    i++;
+  }
+
+  if (depth !== 0) return null;
+  return html.substring(startInner, i);
+}
+
+/**
+ * Extracts TTS text from the back field of a card, split into answer and example sections.
+ *
+ * For LANG domain:
+ * - answer: fc-meaning section content, only if it contains target-language text
+ * - example: fc-example section(s), fc-jp/fc-target spans only
+ *
+ * For non-LANG domain (with structured sections):
+ * - answer: fc-meaning section content (blacklist stripped)
+ * - example: fc-example section content (blacklist stripped)
+ *
+ * For unstructured HTML (no fc-section wrappers):
+ * - answer: full back via extractTtsContent(), example: ''
+ *
+ * Exclusions: fc-notes, fc-mnemonic, fc-source, fc-meta, fc-heading, fc-en (LANG only)
+ * All values: strip <rt> content, cloze markers, HTML tags, collapse whitespace. Cap at 500 chars.
+ */
+export function extractBackTtsSections(
+  html: string,
+  domain?: string,
+): { answer: string; example: string } {
+  // No fc-* content → treat as unstructured
+  if (!html.includes('class="fc-')) {
+    return { answer: stripHtmlTags(html).slice(0, 500), example: '' };
+  }
+
+  const meaningHtml = extractSectionHtml(html, 'meaning');
+
+  // Collect all fc-example sections (there can be multiple)
+  let exampleHtml = '';
+  const examplePattern = /class="fc-section\s+fc-example"/gi;
+  let exMatch;
+  while ((exMatch = examplePattern.exec(html)) !== null) {
+    // Back up to capture the <div that precedes the class attribute
+    const searchStart = html.lastIndexOf('<div', exMatch.index);
+    if (searchStart === -1) continue;
+    const singleExample = extractSectionHtml(
+      html.substring(searchStart),
+      'example',
+    );
+    if (singleExample) {
+      exampleHtml += (exampleHtml ? ' ' : '') + singleExample;
+    }
+  }
+
+  if (domain === 'lang') {
+    return _extractLangBackSections(meaningHtml, exampleHtml);
+  }
+
+  return _extractGenericBackSections(meaningHtml, exampleHtml, html);
+}
+
+function _extractLangBackSections(
+  meaningHtml: string | null,
+  exampleHtml: string,
+): { answer: string; example: string } {
+  // Answer: from fc-meaning, only include if target-language content
+  let answer = '';
+  if (meaningHtml) {
+    // Remove fc-heading, fc-en spans
+    const cleaned = meaningHtml
+      .replace(/<div\s+class="fc-heading"[^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<span\s+class="fc-en"[^>]*>[\s\S]*?<\/span>/gi, '');
+    if (hasTargetLanguageContent(cleaned)) {
+      answer = stripClozeMarkers(stripHtmlTags(cleaned)).slice(0, 500);
+    }
+  }
+
+  // Example: from fc-example, extract only fc-jp/fc-target spans
+  let example = '';
+  if (exampleHtml) {
+    const langMatches: string[] = [];
+    const langRegex = /<(?:div|span)\s+class="fc-(?:jp|target)"[^>]*>([\s\S]*?)<\/(?:div|span)>/gi;
+    let m;
+    while ((m = langRegex.exec(exampleHtml)) !== null) {
+      langMatches.push(m[1] ?? '');
+    }
+    if (langMatches.length > 0) {
+      example = stripClozeMarkers(stripHtmlTags(langMatches.join(' '))).slice(0, 500);
+    }
+  }
+
+  return { answer, example };
+}
+
+function _extractGenericBackSections(
+  meaningHtml: string | null,
+  exampleHtml: string,
+  fullHtml: string,
+): { answer: string; example: string } {
+  // No fc-section wrappers at all → fall back to extractTtsContent
+  if (!meaningHtml && !exampleHtml) {
+    return { answer: extractTtsContent(fullHtml), example: '' };
+  }
+
+  let answer = '';
+  if (meaningHtml) {
+    // Blacklist strip: headings, meta, notes, mnemonic, source, en
+    const cleaned = meaningHtml
+      .replace(/<div\s+class="fc-heading"[^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<div\s+class="fc-section fc-(?:notes|mnemonic|source)"[^>]*>(?:[\s\S]*?<\/div>){2}\s*<\/div>/gi, '')
+      .replace(/<div\s+class="fc-section fc-meta"[^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<span\s+class="fc-en"[^>]*>[\s\S]*?<\/span>/gi, '');
+    answer = stripClozeMarkers(stripHtmlTags(cleaned)).slice(0, 500);
+  }
+
+  let example = '';
+  if (exampleHtml) {
+    const cleaned = exampleHtml
+      .replace(/<div\s+class="fc-heading"[^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<div\s+class="fc-section fc-(?:notes|mnemonic|source)"[^>]*>(?:[\s\S]*?<\/div>){2}\s*<\/div>/gi, '')
+      .replace(/<div\s+class="fc-section fc-meta"[^>]*>[\s\S]*?<\/div>/gi, '')
+      .replace(/<span\s+class="fc-en"[^>]*>[\s\S]*?<\/span>/gi, '');
+    example = stripClozeMarkers(stripHtmlTags(cleaned)).slice(0, 500);
+  }
+
+  return { answer, example };
+}
+
+/**
  * Checks whether a string contains fc-* CSS classes (structured flashcard HTML).
  */
 export function isFcHtml(text: string): boolean {

@@ -105,6 +105,8 @@ export const EnhancedCardResponseSchema = z.object({
   skipped_enhancements: z.array(SkippedEnhancementSchema),
   tts_front_url: z.string().nullable(),
   tts_back_url: z.string().nullable(),
+  tts_answer_url: z.string().nullable(),
+  tts_example_url: z.string().nullable(),
   image_url: z.string().nullable(),
   image_attribution: z.string().nullable(),
   image_search_query: z.string().nullable(),

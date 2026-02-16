@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripHtmlTags, isFcHtml, extractTtsContent } from '../../../src/lib/htmlUtils';
+import { stripHtmlTags, isFcHtml, extractTtsContent, extractBackTtsSections } from '../../../src/lib/htmlUtils';
 
 describe('stripHtmlTags', () => {
   it('removes div tags and returns plain text', () => {
@@ -216,6 +216,107 @@ describe('extractTtsContent — backward compatibility', () => {
   it('falls back to stripHtmlTags for non-fc HTML', () => {
     const html = '<b>bold text</b> and <i>italic</i>';
     expect(extractTtsContent(html)).toBe('bold text and italic');
+  });
+});
+
+describe('extractBackTtsSections', () => {
+  it('JA recognition back: English meaning skipped, JP example extracted', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">to eat</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('');
+    expect(result.example).toBe('毎朝パンを食べます。');
+  });
+
+  it('JA production back: JP answer word + JP example', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp"><ruby>毎<rt>まい</rt></ruby><ruby>朝<rt>あさ</rt></ruby>パンを<ruby>食<rt>た</rt></ruby>べます。</span><span class="fc-en">I eat bread every morning.</span></div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('食べる');
+    expect(result.example).toBe('毎朝パンを食べます。');
+  });
+
+  it('CEFR back: English meaning skipped, target-lang example extracted', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">hello, greetings</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-target">नमस्ते, आप कैसे हैं?</span><span class="fc-en">Hello, how are you?</span></div></div><div class="fc-section fc-meta"><span class="fc-tag">cefr::a1</span></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('');
+    expect(result.example).toBe('नमस्ते, आप कैसे हैं?');
+  });
+
+  it('non-LANG general back with sections: answer and example extracted', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Mitochondria</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content">Produces ATP through cellular respiration.</div></div></div>';
+    const result = extractBackTtsSections(html);
+    expect(result.answer).toBe('Mitochondria');
+    expect(result.example).toBe('Produces ATP through cellular respiration.');
+  });
+
+  it('non-LANG back without sections (unstructured): full back as answer', () => {
+    const html = '<div class="fc-back"><div class="fc-meaning">Mitochondria is the powerhouse</div></div>';
+    const result = extractBackTtsSections(html);
+    expect(result.answer).toBe('Mitochondria is the powerhouse');
+    expect(result.example).toBe('');
+  });
+
+  it('notes section content NEVER in answer or example (LANG)', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">パンを食べます。</span><span class="fc-en">I eat bread.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Ichidan verb. Conjugation: <ruby>食<rt>た</rt></ruby>べます (polite).</div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).not.toContain('Ichidan');
+    expect(result.answer).not.toContain('Conjugation');
+    expect(result.example).not.toContain('Ichidan');
+    expect(result.example).not.toContain('Conjugation');
+  });
+
+  it('notes section content NEVER in answer or example (non-LANG)', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Glucose</div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Key equation: 6CO₂</div></div></div>';
+    const result = extractBackTtsSections(html);
+    expect(result.answer).toBe('Glucose');
+    expect(result.example).toBe('');
+  });
+
+  it('empty sections return empty strings', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"></div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('');
+    expect(result.example).toBe('');
+  });
+
+  it('cloze markers stripped from answer', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">{{c1::食べる}}</div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).not.toContain('{{');
+    expect(result.answer).not.toContain('}}');
+  });
+
+  it('ruby annotations stripped from TTS text', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><ruby>食<rt>た</rt></ruby>べる</div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('食べる');
+    expect(result.answer).not.toContain('た');
+  });
+
+  it('adversarial nesting: fc-content with nested divs (depth 3+)', () => {
+    const html = '<div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><div class="fc-vocab"><ruby>食<rt>た</rt></ruby>べる</div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.answer).toBe('食べる');
+  });
+
+  it('multiple fc-example sections combined', () => {
+    const html = '<div class="fc-back"><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-jp">朝ごはんを食べます。</span><span class="fc-en">I eat breakfast.</span></div></div><div class="fc-section fc-example"><div class="fc-heading">Example 2</div><div class="fc-content"><span class="fc-jp">寿司を食べたい。</span><span class="fc-en">I want to eat sushi.</span></div></div></div>';
+    const result = extractBackTtsSections(html, 'lang');
+    expect(result.example).toContain('朝ごはんを食べます。');
+    expect(result.example).toContain('寿司を食べたい。');
+  });
+
+  it('non-fc HTML returns full text as answer', () => {
+    const html = '<b>bold text</b> and <i>italic</i>';
+    const result = extractBackTtsSections(html);
+    expect(result.answer).toBe('bold text and italic');
+    expect(result.example).toBe('');
+  });
+
+  it('caps answer and example at 500 chars', () => {
+    const longText = 'A'.repeat(600);
+    const html = `<div class="fc-section fc-meaning"><div class="fc-content">${longText}</div></div>`;
+    const result = extractBackTtsSections(html);
+    expect(result.answer.length).toBeLessThanOrEqual(500);
   });
 });
 
