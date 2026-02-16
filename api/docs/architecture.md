@@ -26,7 +26,7 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                     Cloudflare Workers (Hono)                            │
 │  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │ Middleware: requestId → contentSize → auth → rateLimit → usage   │   │
+│  │ Global: logger → cors → requestId → contentSize → errorHandler    │   │
 │  └─────────────────────────────────────────────────────────────────┘   │
 │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐   │
 │  │  auth  │ │ cards  │ │ assets │ │ export │ │billing │ │ health │   │
@@ -52,6 +52,13 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
                      └──────────────┘
 ```
 
+### Middleware Detail
+
+- **Global middleware** (applied to all routes in `src/index.ts`): `logger → cors → requestId → contentSize → errorHandler`
+- **`auth`** is route-specific — applied per route group (e.g., `/cards/*`, `/assets/*`)
+- **`rateLimit`** is per-handler — called inside individual route handlers
+- **`usage`** is a service call (`src/services/usage.ts`), not middleware
+
 ## Implemented Components
 
 ### Phase 1: Project Setup & Auth (Complete)
@@ -68,7 +75,7 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 | Auth validation | ✅ Created | Zod schemas (signup, login, refresh) |
 | Supabase client | ✅ Created | Client + admin helpers + token validation |
 | Auth middleware | ✅ Created | JWT validation, sets userId/userEmail on context |
-| Tests | ✅ Created | 25 unit/integration tests + 14 smoke tests |
+| Tests | ✅ Created | Unit/integration tests + 14 smoke tests |
 | Supabase project | ✅ Configured | Email provider enabled, smoke tests passing |
 | Smoke tests | ✅ Created | `scripts/smoke-test.ts` — 14 tests against live Supabase |
 | Deployment | ✅ Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
@@ -105,7 +112,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Card validators | ✅ Created | `src/services/cardValidator.ts` — Validators for all 10 domains |
 | `/cards/generate` endpoint | ✅ Created | `src/routes/generate.ts` — registry dispatch via `getGenerationConfig()`, LANG uses hook system |
 | Test fixtures | ✅ Created | Japanese vocabulary, general knowledge, medical content |
-| Unit tests | ✅ Created | 50 card validator tests, 9 Claude, 11 usage, 7 rate limit |
+| Unit tests | ✅ Created | Card validator, Claude, usage, rate limit tests |
 | URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
 
 **Domain Metadata Fields**:
@@ -126,8 +133,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
 | `/cards/enhance` endpoint | ✅ Created | `src/routes/enhance.ts` — registry dispatch via `getEnhancementConfig()`, TTS/images integrated |
 | `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts; used by image search before fallback extraction |
-| Unit tests | ✅ Created | 31 tests for enhancement processor |
-| Integration tests | ✅ Created | 14 tests for enhance endpoint |
+| Unit tests | ✅ Created | Enhancement processor tests |
+| Integration tests | ✅ Created | Enhance endpoint tests |
 
 ### Phase 4: Asset Generation (Complete)
 
@@ -145,7 +152,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | HTML-aware validators | ✅ Updated | `cardValidator.ts` — `stripHtmlTags()` before text checks (answer length, context leaks) |
 | LANG TTS whitelist | ✅ Created | `htmlUtils.ts` — `extractLangTtsContent()` whitelists fc-jp/fc-target for TTS; fc-word/fc-cloze only when non-Latin; strips cloze markers |
 | TTS speed control | ✅ Added | `speed` param (0.5–2.0) in TTS service, cache key, enhance/assets schemas |
-| Unit tests | ✅ Created | 332 total tests (74 validator, 41 hooks, 31 enhancement, 21 auth, 19 cards, 35 htmlUtils, 15 assets, 14 tts, etc.) |
+| Unit tests | ✅ Created | Run `npm test` for current count |
 
 ### Hook-Based Prompt Architecture (Complete)
 
@@ -161,7 +168,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | LANGv2 schemas | ✅ Created | `src/lib/validation/cards.ts` — `LANGv2MetadataSchema` (includes `image_search_query`), `LANGv2CardSchema`, `LANGv2GenerateOutputSchema` |
 | LANGv2 validator | ✅ Created | `src/services/cardValidator.ts` — `validateLANGv2Card()`, `filterAndValidateLANGv2Cards()`, `syncImageFieldsAcrossPairs()` |
 | Route integration | ✅ Updated | `src/routes/generate.ts` — `hook_key` request field, hook-based LANG dispatch, prompt version `2.0.0` |
-| Hook tests | ✅ Created | 41 tests: registry, assembly, schema, detection, mismatch, validator, pair sync |
+| Hook tests | ✅ Created | Registry, assembly, schema, detection, mismatch, validator, pair sync tests |
 
 **Architecture**: Master base (universal SRS rules) + domain hook (language-universal) + sub-hook (script-specific). Assembled prompts are 19-32% smaller than the old monolithic `lang-v1.2.0.ts` thanks to deduplication.
 
@@ -177,9 +184,9 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhancement registry | ✅ Done | `src/lib/prompts/enhancement/index.ts` — `getEnhancementConfig()` replaces switch statement |
 | Route split | ✅ Done | `cards.ts` (981 lines) → `generate.ts` + `enhance.ts` + thin router (13 lines) |
 
-### Phase 5: Postponed
+### Phases 6 & 7: Postponed
 
-Phase 5a (Export) postponed until before browser extension/Android app — the Anki add-on uses AnkiConnect, not `.apkg` export. Phase 5b (Billing) postponed until after active users exist — free tier enforcement is already in place.
+Phase 6 (Export) postponed until before browser extension/Android app — the Anki add-on uses AnkiConnect, not `.apkg` export. Phase 7 (Billing) postponed until after active users exist — free tier enforcement is already in place.
 
 ## Database Schema
 
@@ -188,12 +195,12 @@ Phase 5a (Export) postponed until before browser extension/Android app — the A
 ```sql
 -- Extends Supabase auth.users
 CREATE TABLE public.users (
-  id UUID PRIMARY KEY REFERENCES auth.users(id),
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   stripe_customer_id TEXT,
-  free_cards_used INTEGER DEFAULT 0,
-  free_cards_reset_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  free_cards_used INTEGER NOT NULL DEFAULT 0,
+  free_cards_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
 
@@ -202,15 +209,15 @@ CREATE TABLE public.users (
 ```sql
 CREATE TABLE public.usage_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES public.users(id) NOT NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   action_type TEXT NOT NULL CHECK (action_type IN ('generate', 'enhance', 'tts', 'image')),
   product_source TEXT NOT NULL CHECK (product_source IN ('anki_addon', 'browser_extension', 'android_app', 'api')),
-  card_count INTEGER DEFAULT 0,
-  tokens_used INTEGER DEFAULT 0,
-  cost_cents INTEGER DEFAULT 0,
+  card_count INTEGER NOT NULL DEFAULT 0,
+  tokens_used INTEGER NOT NULL DEFAULT 0,
+  cost_cents INTEGER NOT NULL DEFAULT 0,
   stripe_usage_record_id TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
 
@@ -219,16 +226,17 @@ CREATE TABLE public.usage_records (
 ```sql
 CREATE TABLE public.generation_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES public.users(id) NOT NULL,
-  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf', 'transcript')),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf')),
+  domain TEXT NOT NULL,
   content_size_bytes INTEGER NOT NULL,
-  source_content TEXT,
-  cards_generated INTEGER DEFAULT 0,
+  source_content_hash TEXT NOT NULL,
+  cards_generated INTEGER NOT NULL DEFAULT 0,
   prompt_version TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
   error_message TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
 
@@ -247,9 +255,9 @@ CREATE TABLE public.generation_requests (
 | `/assets/tts` | POST | Yes | 4 | ✅ |
 | `/assets/tts/:cacheKey` | GET | Yes | 4 | ✅ |
 | `/assets/image` | POST | Yes | 4 | ✅ |
-| `/export/cards` | POST | Yes | 5a | ⏳ |
-| `/usage/current` | GET | Yes | 5b | ⏳ |
-| `/billing/portal` | GET | Yes | 5b | ⏳ |
+| `/export/cards` | POST | Yes | 6 | ⏳ |
+| `/usage/current` | GET | Yes | 7 | ⏳ |
+| `/billing/portal` | GET | Yes | 7 | ⏳ |
 
 ## Environment Variables
 
@@ -261,8 +269,8 @@ CREATE TABLE public.generation_requests (
 | ANTHROPIC_API_KEY | Yes | 2 | Anthropic API key |
 | OPENAI_API_KEY | Yes | 4 | OpenAI API key (TTS) |
 | UNSPLASH_ACCESS_KEY | Yes | 4 | Unsplash API key |
-| STRIPE_SECRET_KEY | Yes | 5b | Stripe secret key |
-| STRIPE_WEBHOOK_SECRET | Yes | 5b | Stripe webhook signing secret |
+| STRIPE_SECRET_KEY | Yes | 7 | Stripe secret key |
+| STRIPE_WEBHOOK_SECRET | Yes | 7 | Stripe webhook signing secret |
 
 ## Security Considerations
 

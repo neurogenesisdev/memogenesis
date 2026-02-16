@@ -87,38 +87,6 @@ export const ConfidenceScoresSchema = z.object({
 export type ConfidenceScores = z.infer<typeof ConfidenceScoresSchema>;
 
 /**
- * LANG-specific metadata for Japanese-English cards.
- */
-export const LANGMetadataSchema = z.object({
-  reading: z.string(), // furigana / pronunciation
-  example_sentence: z.string(),
-  example_translation: z.string(),
-  register: z.enum(['formal', 'neutral', 'casual', 'vulgar']),
-  jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).nullish(),
-  word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
-  audio_recommended: z.boolean().optional(), // TTS hint: pronunciation important
-  image_recommended: z.boolean().optional(), // Image hint: concrete/visual concept
-});
-
-export type LANGMetadata = z.infer<typeof LANGMetadataSchema>;
-
-/**
- * A single LANG flashcard produced by Claude.
- */
-export const LANGCardSchema = z.object({
-  front: z.string().min(1),
-  back: z.string().min(1),
-  card_type: CardTypeSchema,
-  tags: z.array(z.string()),
-  notes: z.string(),
-  source_quote: z.string(),
-  confidence_scores: ConfidenceScoresSchema,
-  lang_metadata: LANGMetadataSchema,
-});
-
-export type LANGCard = z.infer<typeof LANGCardSchema>;
-
-/**
  * Content that Claude determined is unsuitable for flashcards.
  */
 export const UnsuitableContentSchema = z.object({
@@ -128,17 +96,6 @@ export const UnsuitableContentSchema = z.object({
 });
 
 export type UnsuitableContent = z.infer<typeof UnsuitableContentSchema>;
-
-/**
- * Full Claude output for LANG card generation.
- * This is the shape Claude returns (parsed from JSON).
- */
-export const LANGGenerateOutputSchema = z.object({
-  cards: z.array(LANGCardSchema),
-  unsuitable_content: z.array(UnsuitableContentSchema).default([]),
-});
-
-export type LANGGenerateOutput = z.infer<typeof LANGGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
 // LANGv2 domain output schemas (hook-based architecture)

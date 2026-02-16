@@ -10,13 +10,10 @@ export interface Env {
   RATE_LIMIT_ENABLED: string; // "true" | "false"
   FREE_TIER_ENABLED: string; // "true" | "false"
 
-  // KV namespace for rate limiting (Phase 2)
-  // RATE_LIMIT: KVNamespace;
-
   // R2 bucket for TTS cache (Phase 4)
   TTS_CACHE: R2Bucket;
 
-  // Claude API (Phase 2)
+  // Claude API
   ANTHROPIC_API_KEY: string;
 
   // OpenAI TTS (Phase 4)
@@ -25,7 +22,7 @@ export interface Env {
   // Unsplash (Phase 4)
   UNSPLASH_ACCESS_KEY: string;
 
-  // Stripe (Phase 5b)
+  // Stripe (Phase 7)
   // STRIPE_SECRET_KEY: string;
   // STRIPE_WEBHOOK_SECRET: string;
 }
@@ -72,35 +69,3 @@ export type CardType = 'basic' | 'cloze';
 export type CardStyle = 'basic' | 'cloze' | 'mixed';
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 
-// Content types for generation
-export type ContentType = 'text' | 'url' | 'pdf' | 'transcript';
-
-// Generation request status
-export type GenerationStatus = 'pending' | 'processing' | 'completed' | 'failed';
-
-// Generated card structure
-export interface GeneratedCard {
-  front: string;
-  back: string;
-  card_type: CardType;
-  tags: string[];
-  notes: string;
-}
-
-// Enhancement options
-export interface EnhancementOptions {
-  add_tts: boolean;
-  add_images: boolean;
-  add_context: boolean;
-  add_tags: boolean;
-  fix_formatting: boolean;
-}
-
-// Usage information returned in responses
-export interface UsageInfo {
-  cards_generated?: number;
-  cards_enhanced?: number;
-  tts_characters?: number;
-  free_remaining: number | null; // null if on paid plan
-  cost_cents: number;
-}
