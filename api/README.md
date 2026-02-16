@@ -23,7 +23,7 @@ npm run deploy:staging
 
 | Document | Purpose |
 |----------|---------|
-| [PRD.md](./PRD.md) | Product requirements (source of truth) |
+| [PRD.md](../PRD.md) | Product requirements (source of truth, at repo root) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant context |
 | [docs/architecture.md](./docs/architecture.md) | System architecture |
 | [docs/session-log.md](./docs/session-log.md) | Development history |

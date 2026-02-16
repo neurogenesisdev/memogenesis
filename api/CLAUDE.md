@@ -26,7 +26,7 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 | PDF extracted | 100KB | Truncate + warn |
 
 ## Session Workflow
-1. **Start**: Read @PRD.md → identify current phase and acceptance criteria
+1. **Start**: Read @../../PRD.md (PRD 1) → identify current phase and acceptance criteria
 2. **During**: Follow conventions below → implement against PRD requirements
 3. **End**: Run Session Completion checklist below
 
@@ -47,12 +47,12 @@ npm run db:generate            # Generate types → src/types/database.ts
 ## Documentation
 | Document | Purpose | Update Frequency |
 |----------|---------|------------------|
-| @PRD.md | Source of truth for requirements | When scope changes |
+| @../../PRD.md | Source of truth for requirements (PRD 1) | When scope changes |
 | @docs/architecture.md | Living system state | When structure changes |
 | docs/session-log.md | Append-only session notes | Every session |
 | README.md | Setup, commands, getting started | When setup/commands change |
 
-**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
+**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins. PRD lives at repo root: `../../PRD.md`
 
 ## Tech Stack
 - Runtime: Cloudflare Workers
