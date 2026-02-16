@@ -53,7 +53,7 @@ The add-on consumes the Flashcard Tools Backend (see PRD.md for full contracts).
 | `INTERNAL_ERROR` | 500 | Show "Something went wrong" with `request_id` for support |
 
 ## Session Workflow
-1. **Start**: Read @PRD.md (PRD 2) → identify current phase and acceptance criteria
+1. **Start**: Read @../../PRD.md (PRD 2) → identify current phase and acceptance criteria
 2. **During**: Follow conventions below → implement against PRD requirements
 3. **End**: Run Session Completion checklist below
 
@@ -88,12 +88,12 @@ python tools/package.py         # Creates .ankiaddon file
 ## Documentation
 | Document | Purpose | Update Frequency |
 |----------|---------|------------------|
-| @PRD.md | Source of truth (full ecosystem, PRD 2 = this add-on) | When scope changes |
+| @../../PRD.md | Source of truth (full ecosystem, PRD 2 = this add-on) | When scope changes |
 | @docs/architecture.md | Living system state for add-on | When structure changes |
 | docs/session-log.md | Append-only session notes | Every session |
 | README.md | Setup, commands, getting started | When setup/commands change |
 
-**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
+**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins. PRD lives at repo root: `../../PRD.md`
 
 ## Project Structure
 ```
@@ -146,7 +146,6 @@ flashcard-anki/
 ├── docs/
 │   ├── architecture.md
 │   └── session-log.md
-├── PRD.md
 ├── CLAUDE.md
 └── README.md
 ```

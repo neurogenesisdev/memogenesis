@@ -76,7 +76,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Token refresh | ✅ Done | Transparent 401 → `try_refresh()` → retry; converts `expires_in` → epoch |
 | Menu integration | ✅ Done | `src/hooks.py` — disabled until `profile_did_open` |
 | Entry point | ✅ Done | `__init__.py` — duplicate-profile guard, controller on `mw._flashcard` |
-| Tests | ✅ Done | 20 tests: 8 client, 8 auth, 4 config |
+| Tests | ✅ Done | Run `pytest tests/test_api.py -v` for current count |
 | Packaging | ✅ Done | `tools/package.py` → `flashcard-tools.ankiaddon` |
 
 ### Phase 2: Card Generation UI (Complete)
@@ -90,7 +90,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | API communication | ✅ Done | `POST /cards/generate` with ApiWorker, error handling (401, 402, 429, 500, timeout, network) |
 | Usage counter | ✅ Done | Free remaining display in review dialog header |
 | Menu wiring | ✅ Done | `src/hooks.py` — "Generate Cards..." action, auth guard, GenerateDialog→ReviewDialog flow |
-| Tests | ✅ Done | 11 tests: 8 API + 3 dataclass in `tests/test_generate.py` |
+| Tests | ✅ Done | Run `pytest tests/test_generate.py -v` for current count |
 
 ### Phase 3: Card Creation in Anki (Complete)
 
@@ -115,7 +115,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Keyboard shortcut | ✅ Done | `src/hooks.py` — `browser_menus_did_init` hook, Ctrl+Shift+E in Edit menu |
 | Field updates | ✅ Done | Front/back replacement, tag merge (deduplicated, sorted), context notes appended in `<i>` |
 | Undo support | ✅ Done | `mw.checkpoint("Enhance Cards")` before modifications |
-| Tests | ✅ Done | 26 tests: 13 API, 4 dataclass, 9 field helpers in `tests/test_enhance.py` |
+| Tests | ✅ Done | Run `pytest tests/test_enhance.py -v` for current count |
 
 ### Phase 5: TTS & Image Handling (Complete)
 
@@ -129,7 +129,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Media conflict handling | ✅ Done | `col.media.have()` check — skips download if file exists |
 | Dedup in fields | ✅ Done | `[sound:filename]` / `<img src="filename">` presence check before download |
 | Error resilience | ✅ Done | All download failures return None, logged as warnings, card still gets text enhancements |
-| Tests | ✅ Done | 22 tests in `tests/test_media.py` |
+| Tests | ✅ Done | Run `pytest tests/test_media.py -v` for current count |
 
 ### Phase 6: Settings & Polish (Complete)
 
@@ -141,7 +141,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Security hardening | ✅ Done | `html.escape()` for context notes and image attribution in processor |
 | Batch size guard | ✅ Done | `MAX_BATCH_SIZE = 50` in processor, truncates with warning |
 | Packaging | ✅ Done | `tools/package.py` → `dist/flashcard-tools.ankiaddon` (27 files, 33KB) |
-| Tests | ✅ Done | 16 settings tests + 3 security tests in `tests/test_settings.py` and `tests/test_enhance.py` |
+| Tests | ✅ Done | Run `pytest tests/test_settings.py tests/test_enhance.py -v` for current count |
 
 ### Phase 7c: CSS Stylesheet Injection (Complete)
 
@@ -155,7 +155,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Auto-prompt (generate) | ✅ Done | After card creation, prompts to add styles to used note types |
 | Auto-prompt (enhance) | ✅ Done | After enhancement, prompts to add styles to enhanced note types |
 | Config additions | ✅ Done | `styled_note_types`, `auto_prompt_styles` in config |
-| Tests | ✅ Done | 22 tests in `tests/test_styles.py` — stylesheet, inject/remove, config |
+| Tests | ✅ Done | Run `pytest tests/test_styles.py -v` for current count |
 
 ### Language Hook Selector (Complete)
 
@@ -165,7 +165,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | API | ✅ Done | `hook_key` param in `generate_cards()`, conditionally included at top level of request body |
 | Generate dialog | ✅ Done | Language combo visible when domain="lang", hook_key passed to ApiWorker |
 | Settings dialog | ✅ Done | Language combo in Generation Defaults, load/save/restore |
-| Tests | ✅ Done | 5 tests: 3 API hook_key passthrough, 2 config getter/setter |
+| Tests | ✅ Done | Run `pytest tests/ -v` for current count |
 
 ### Generation with Assets Pipeline (Complete)
 
@@ -179,7 +179,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Processor | ✅ Done | `create_notes_with_media()` — content-hash filenames, TTS `[sound:]` tags, image `<img>` + escaped attribution |
 | Enhance type | ✅ Done | `enhancements` param widened to `Dict[str, Any]` for `tts_language` support |
 | TTS side filter | ✅ Done | `_filter_tts_by_card_type()` — discards non-target-language TTS for lang domain (recognition: drop back, production: drop front) |
-| Tests | ✅ Done | 14 orchestration tests + 4 config tests in `tests/test_generate_with_assets.py` and `tests/test_settings.py` |
+| Tests | ✅ Done | Run `pytest tests/test_generate_with_assets.py tests/test_settings.py -v` for current count |
 
 ### Structural Refactor (Complete)
 

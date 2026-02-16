@@ -53,7 +53,7 @@ pip install pytest pytest-qt requests-mock flake8 mypy
 
 | Document | Purpose |
 |----------|---------|
-| [PRD.md](./PRD.md) | Product requirements (full ecosystem) |
+| [PRD.md](../PRD.md) | Product requirements (full ecosystem, at repo root) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant context |
 | [docs/architecture.md](./docs/architecture.md) | Add-on architecture |
 | [docs/session-log.md](./docs/session-log.md) | Development history |
