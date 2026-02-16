@@ -4,7 +4,7 @@ Tests for card enhancement API, dataclasses, and processor helpers.
 Uses requests-mock to intercept HTTP calls. No Anki runtime needed.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
@@ -762,3 +762,276 @@ class TestSecurityHardening:
         note_ids = list(range(1, MAX_BATCH_SIZE + 20))
         result = build_cards_payload(mock_mw, note_ids)
         assert len(result) == MAX_BATCH_SIZE
+
+
+# ===================================================================
+# TestApplyTtsToField — _apply_tts_to_field()
+# ===================================================================
+
+
+class TestApplyTtsToField:
+    """Tests for _apply_tts_to_field() TTS download and injection."""
+
+    @patch("src.enhance.processor.save_media_file")
+    @patch("src.enhance.processor.generate_filename")
+    @patch("src.enhance.processor.download_tts")
+    def test_success(
+        self,
+        mock_dl: MagicMock,
+        mock_fn: MagicMock,
+        mock_save: MagicMock,
+    ) -> None:
+        """Successful TTS download appends [sound:] to field."""
+        from src.enhance.processor import _apply_tts_to_field
+
+        mock_fn.return_value = "flashcard-tools-1001-front.mp3"
+        mock_dl.return_value = b"mp3-bytes"
+        mock_save.return_value = "flashcard-tools-1001-front.mp3"
+
+        mock_note = MagicMock()
+        mock_note.__getitem__ = MagicMock(
+            return_value="existing content"
+        )
+        mock_note.__setitem__ = MagicMock()
+        mock_client = MagicMock()
+        mock_col = MagicMock()
+
+        result = _apply_tts_to_field(
+            mock_note, "Front",
+            "/assets/tts/cache-123", "1001", "front",
+            mock_client, mock_col,
+        )
+
+        assert result is True
+        mock_note.__setitem__.assert_called_once()
+        written = mock_note.__setitem__.call_args[0][1]
+        assert "[sound:flashcard-tools-1001-front.mp3]" in written
+
+    def test_none_url_returns_false(self) -> None:
+        """None TTS URL returns False without downloading."""
+        from src.enhance.processor import _apply_tts_to_field
+
+        mock_note = MagicMock()
+        result = _apply_tts_to_field(
+            mock_note, "Front",
+            None, "1001", "front",
+            MagicMock(), MagicMock(),
+        )
+        assert result is False
+
+    @patch("src.enhance.processor.generate_filename")
+    def test_already_present_skips(
+        self, mock_fn: MagicMock,
+    ) -> None:
+        """Sound tag already in field returns False."""
+        from src.enhance.processor import _apply_tts_to_field
+
+        mock_fn.return_value = "flashcard-tools-1001-front.mp3"
+        mock_note = MagicMock()
+        mock_note.__getitem__ = MagicMock(
+            return_value=(
+                "content [sound:flashcard-tools-1001-front.mp3]"
+            )
+        )
+
+        result = _apply_tts_to_field(
+            mock_note, "Front",
+            "/assets/tts/cache-123", "1001", "front",
+            MagicMock(), MagicMock(),
+        )
+        assert result is False
+
+    @patch("src.enhance.processor.generate_filename")
+    @patch("src.enhance.processor.download_tts")
+    def test_download_failure_returns_false(
+        self,
+        mock_dl: MagicMock,
+        mock_fn: MagicMock,
+    ) -> None:
+        """Failed TTS download returns False."""
+        from src.enhance.processor import _apply_tts_to_field
+
+        mock_fn.return_value = "flashcard-tools-1001-front.mp3"
+        mock_dl.return_value = None
+
+        mock_note = MagicMock()
+        mock_note.__getitem__ = MagicMock(return_value="content")
+        mock_note.__setitem__ = MagicMock()
+
+        result = _apply_tts_to_field(
+            mock_note, "Front",
+            "/assets/tts/cache-123", "1001", "front",
+            MagicMock(), MagicMock(),
+        )
+        assert result is False
+        mock_note.__setitem__.assert_not_called()
+
+
+# ===================================================================
+# TestApplyEnhancements — core flow
+# ===================================================================
+
+
+class TestApplyEnhancements:
+    """Tests for apply_enhancements() core text/tag logic."""
+
+    @patch("src.enhance.processor._apply_image_to_field",
+           return_value=False)
+    def test_front_back_updated(
+        self, _mock_img: MagicMock,
+    ) -> None:
+        """Enhanced front/back values are written to note fields."""
+        from src.enhance.processor import apply_enhancements
+
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = MagicMock(
+            side_effect=lambda k: {
+                "Front": "Old Q?",
+                "Back": "Old A.",
+            }[k]
+        )
+        mock_note.__setitem__ = MagicMock()
+        mock_note.tags = []
+        mock_mw.col.get_note.return_value = mock_note
+
+        card = EnhancedCard(
+            id="1001", front="New Q?", back="New A.",
+            tags=[], notes="", tts_front_url=None,
+            tts_back_url=None, image_url=None,
+            image_attribution=None, skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        enhanced, skipped, failed = apply_enhancements(
+            mock_mw, result, [1001],
+        )
+        assert enhanced == 1
+        assert skipped == 0
+        assert failed == []
+        mock_note.__setitem__.assert_any_call("Front", "New Q?")
+        mock_note.__setitem__.assert_any_call("Back", "New A.")
+        mock_mw.col.update_note.assert_called_once()
+
+    @patch("src.enhance.processor._apply_image_to_field",
+           return_value=False)
+    def test_tags_merged_deduplicated(
+        self, _mock_img: MagicMock,
+    ) -> None:
+        """Tags from card are merged with existing, deduplicated."""
+        from src.enhance.processor import apply_enhancements
+
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = MagicMock(
+            side_effect=lambda k: {
+                "Front": "Q?",
+                "Back": "A.",
+            }[k]
+        )
+        mock_note.__setitem__ = MagicMock()
+        mock_note.tags = ["a"]
+        mock_mw.col.get_note.return_value = mock_note
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="A.",
+            tags=["a", "b"], notes="",
+            tts_front_url=None, tts_back_url=None,
+            image_url=None, image_attribution=None,
+            skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        enhanced, skipped, failed = apply_enhancements(
+            mock_mw, result, [1001],
+        )
+        assert enhanced == 1
+        assert mock_note.tags == ["a", "b"]
+
+    @patch("src.enhance.processor._apply_image_to_field",
+           return_value=False)
+    def test_context_notes_appended(
+        self, _mock_img: MagicMock,
+    ) -> None:
+        """Context notes are HTML-escaped and appended to back."""
+        from src.enhance.processor import apply_enhancements
+
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = MagicMock(
+            side_effect=lambda k: {
+                "Front": "Q?",
+                "Back": "Original back.",
+            }[k]
+        )
+        mock_note.__setitem__ = MagicMock()
+        mock_note.tags = []
+        mock_mw.col.get_note.return_value = mock_note
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="Original back.",
+            tags=[], notes="helpful context",
+            tts_front_url=None, tts_back_url=None,
+            image_url=None, image_attribution=None,
+            skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        apply_enhancements(mock_mw, result, [1001])
+
+        back_calls = [
+            c for c in mock_note.__setitem__.call_args_list
+            if c[0][0] == "Back"
+        ]
+        assert len(back_calls) > 0
+        written = back_calls[-1][0][1]
+        assert "<br><br><i>helpful context</i>" in written
+
+    @patch("src.enhance.processor._apply_image_to_field",
+           return_value=False)
+    def test_note_load_failure_skipped(
+        self, _mock_img: MagicMock,
+    ) -> None:
+        """Exception loading note increments skipped count."""
+        from src.enhance.processor import apply_enhancements
+
+        mock_mw = MagicMock()
+        mock_mw.col.get_note.side_effect = Exception("not found")
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="A.",
+            tags=[], notes="", tts_front_url=None,
+            tts_back_url=None, image_url=None,
+            image_attribution=None, skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        enhanced, skipped, failed = apply_enhancements(
+            mock_mw, result, [1001],
+        )
+        assert enhanced == 0
+        assert skipped == 1
+        assert failed == []

@@ -32,12 +32,6 @@ def mock_config_with_auth() -> AddonConfig:
 
 
 @pytest.fixture
-def api_client(mock_config: AddonConfig) -> FlashcardApiClient:
-    """API client with default config (no auth)."""
-    return FlashcardApiClient(mock_config)
-
-
-@pytest.fixture
 def api_client_authed(
     mock_config_with_auth: AddonConfig,
 ) -> FlashcardApiClient:

@@ -209,6 +209,91 @@ class TestApiClient:
                     body={"content": "test"},
                 )
 
+    def test_429_retry_exhaustion(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """3 consecutive 429s exhaust retries and raise ApiError."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                [
+                    {
+                        "json": make_error_response(
+                            code="RATE_LIMITED",
+                            retry_after=0,
+                        ),
+                        "status_code": 429,
+                    },
+                    {
+                        "json": make_error_response(
+                            code="RATE_LIMITED",
+                            retry_after=0,
+                        ),
+                        "status_code": 429,
+                    },
+                    {
+                        "json": make_error_response(
+                            code="RATE_LIMITED",
+                            retry_after=0,
+                        ),
+                        "status_code": 429,
+                    },
+                ],
+            )
+            with pytest.raises(ApiError) as exc_info:
+                api_client_authed.request(
+                    "POST",
+                    "/cards/generate",
+                    body={"content": "test"},
+                )
+            assert exc_info.value.status_code == 429
+
+    def test_401_refresh_retry_still_fails(
+        self, mock_config_with_auth: AddonConfig,
+    ) -> None:
+        """401 after successful refresh still raises AuthenticationError."""
+        client = FlashcardApiClient(mock_config_with_auth)
+        with rm.Mocker() as m:
+            # Both attempts return 401
+            m.get(
+                f"{BASE_URL}/auth/me",
+                [
+                    {
+                        "json": make_error_response(
+                            code="UNAUTHORIZED",
+                        ),
+                        "status_code": 401,
+                    },
+                    {
+                        "json": make_error_response(
+                            code="UNAUTHORIZED",
+                        ),
+                        "status_code": 401,
+                    },
+                ],
+            )
+            # Refresh succeeds
+            m.post(
+                f"{BASE_URL}/auth/refresh",
+                json=make_refresh_response(),
+            )
+
+            with pytest.raises(AuthenticationError):
+                client.request("GET", "/auth/me")
+
+            # Verify refresh was attempted
+            assert any(
+                "/auth/refresh" in str(h.url)
+                for h in m.request_history
+            )
+
+    def test_try_refresh_empty_token(
+        self, mock_config: AddonConfig,
+    ) -> None:
+        """_try_refresh returns False when no refresh token stored."""
+        client = FlashcardApiClient(mock_config)
+        assert client._try_refresh() is False
+
 
 # ===================================================================
 # TestAuth

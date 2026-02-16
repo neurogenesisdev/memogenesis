@@ -86,6 +86,7 @@ def make_enhance_response(
     return {
         "request_id": "req-enhance-test-001",
         "enhanced_cards": enhanced_cards,
+        "failed_cards": [],
         "usage": usage,
     }
 

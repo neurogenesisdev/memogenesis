@@ -85,6 +85,8 @@ class TestConfigSetters:
         config.set_default_enhancements(new_enhancements)
         result = config.get_default_enhancements()
         assert result["add_context"] is False
+        assert result["add_tags"] is True
+        assert result["fix_formatting"] is False
         assert result["add_tts"] is True
         assert result["add_images"] is True
 
@@ -166,5 +168,6 @@ class TestConfigSetters:
             "default_difficulty", "default_max_cards",
             "generate_add_tts", "generate_add_images",
             "auto_enhance_on_review", "enhance_batch_size",
+            "styled_note_types", "auto_prompt_styles",
         }
-        assert expected_keys.issubset(set(defaults.keys()))
+        assert expected_keys == set(defaults.keys())

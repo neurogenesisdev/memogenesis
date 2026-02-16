@@ -9,7 +9,6 @@ from src.styles.stylesheet import (
     FC_STYLESHEET,
     STYLESHEET_MARKER,
     STYLESHEET_END_MARKER,
-    get_stylesheet_version,
     inject_stylesheet,
     is_stylesheet_injected,
     remove_stylesheet,
@@ -25,17 +24,12 @@ from src.utils.config import AddonConfig
 class TestStylesheet:
     """Tests for FC_STYLESHEET constant and string functions."""
 
-    def test_stylesheet_not_empty(self) -> None:
-        """FC_STYLESHEET is a non-empty string."""
-        assert isinstance(FC_STYLESHEET, str)
-        assert len(FC_STYLESHEET) > 0
-
     def test_stylesheet_has_version_marker(self) -> None:
         """FC_STYLESHEET contains the version marker."""
         assert "FC-STYLES-v1" in FC_STYLESHEET
 
     def test_stylesheet_has_all_core_classes(self) -> None:
-        """FC_STYLESHEET contains all 18 fc-* selectors."""
+        """FC_STYLESHEET contains all 17 fc-* selectors."""
         expected = [
             ".fc-front", ".fc-back", ".fc-word", ".fc-reading",
             ".fc-cloze", ".fc-section", ".fc-heading", ".fc-content",
@@ -57,10 +51,6 @@ class TestStylesheet:
         """FC_STYLESHEET starts with marker and ends with end marker."""
         assert FC_STYLESHEET.startswith(STYLESHEET_MARKER)
         assert FC_STYLESHEET.endswith(STYLESHEET_END_MARKER)
-
-    def test_get_stylesheet_version(self) -> None:
-        """get_stylesheet_version() returns '1'."""
-        assert get_stylesheet_version() == "1"
 
 
 # ===================================================================

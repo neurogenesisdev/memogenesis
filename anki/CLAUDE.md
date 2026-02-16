@@ -177,6 +177,36 @@ flashcard-anki/
 - Use `mw.checkpoint("Generate Cards")` / `mw.checkpoint("Enhance Cards")` before modifications for undo support
 - Access config via `mw.addonManager.getConfig(__name__)`
 
+### HTML & CSS Output
+The add-on generates and processes structured HTML with semantic CSS classes. Both the backend prompts and the add-on's stylesheet must stay aligned.
+
+- **Class prefix**: All classes use `fc-` prefix to avoid Anki style conflicts
+- **Core structure**: `fc-front`, `fc-back` wrappers → `fc-section` blocks → `fc-heading` + `fc-content` children
+- **Section types by domain**: `fc-meaning`, `fc-example`, `fc-notes`, `fc-meta`, `fc-formula`, `fc-code`, `fc-source`
+- **Meta elements**: `fc-tag` (styled badges), `fc-register` (formality marking)
+- **LANG-specific**: `fc-word` (primary term), `fc-reading` (furigana), `fc-jp` / `fc-en` (bilingual pairs)
+
+### Furigana
+- Use `<ruby>kanji<rt>reading</rt></ruby>` — native in Anki's WebView
+- Annotate each kanji individually in compounds: `<ruby>食<rt>た</rt></ruby>べる`
+- Only kanji get furigana — never hiragana, katakana, or romaji
+- English side of cards never gets furigana
+
+### Anki WebView CSS Constraints
+- Anki renders cards in QtWebEngine (Chromium-based) on desktop, system WebView on mobile
+- **ALWAYS** use CSS custom properties (`var(--fc-*)`) for colors/sizes — enables user theming
+- **ALWAYS** support night mode via `.night_mode` parent selector
+- **NEVER** use CSS features unsupported by AnkiDroid's older WebView (check caniuse for Android WebView 80+)
+- **NEVER** use `@import` in injected stylesheets — Anki strips them
+- Stylesheet injection is idempotent — uses marker comments for detection (`/* FC_STYLES_START */` / `/* FC_STYLES_END */`)
+- The `FC_STYLESHEET` in `src/styles/stylesheet.py` is the single source of truth for all `fc-*` styles
+
+### Stylesheet Injection
+- `inject_stylesheet()` adds CSS to a note type's `css` field (not individual cards)
+- `remove_stylesheet()` removes it cleanly between markers
+- Always uses `mw.col.models.save()` after modification — this is an "ask first" operation
+- `get_styled_notetypes()` queries which note types currently have styles injected
+
 ### Error Handling
 - Network errors → show retry dialog with request details
 - Auth errors → clear token, show login dialog
