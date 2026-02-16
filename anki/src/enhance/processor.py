@@ -11,7 +11,7 @@ import html
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..api.client import FlashcardApiClient
-from ..api.enhance import EnhanceResult, EnhancedCard
+from ..api.enhance import EnhanceResult, EnhancedCard, FailedCard
 from ..utils.logging import logger
 from .media import (
     download_image,
@@ -103,7 +103,7 @@ def build_cards_payload(
 def _apply_tts_to_field(
     note: Any,
     field_name: str,
-    tts_url: str,
+    tts_url: Optional[str],
     card_id: str,
     field_label: str,
     client: FlashcardApiClient,
@@ -183,7 +183,7 @@ def apply_enhancements(
     result: EnhanceResult,
     note_ids: List[int],
     client: Optional[FlashcardApiClient] = None,
-) -> Tuple[int, int]:
+) -> Tuple[int, int, List[FailedCard]]:
     """
     Apply enhancement results to existing Anki notes.
 
@@ -198,10 +198,10 @@ def apply_enhancements(
                 Optional for backwards compatibility.
 
     Returns:
-        Tuple of (enhanced_count, skipped_count).
+        Tuple of (enhanced_count, skipped_count, failed_cards).
     """
-    if not result.enhanced_cards:
-        return (0, 0)
+    if not result.enhanced_cards and not result.failed_cards:
+        return (0, 0, list(result.failed_cards))
 
     mw.checkpoint("Enhance Cards")
     col = mw.col
@@ -292,8 +292,8 @@ def apply_enhancements(
 
     mw.reset()
     logger.info(
-        "Applied enhancements: %d enhanced, %d unchanged",
-        enhanced_count, skipped_count,
+        "Applied enhancements: %d enhanced, %d unchanged, %d failed",
+        enhanced_count, skipped_count, len(result.failed_cards),
     )
 
-    return (enhanced_count, skipped_count)
+    return (enhanced_count, skipped_count, list(result.failed_cards))

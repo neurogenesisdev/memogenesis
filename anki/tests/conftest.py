@@ -32,18 +32,6 @@ def mock_config_with_auth() -> AddonConfig:
 
 
 @pytest.fixture
-def mock_config_expired_token() -> AddonConfig:
-    """Config with an expired token but valid refresh token."""
-    return AddonConfig.create_test_config(overrides={
-        "auth_token": "expired-token",
-        "refresh_token": "valid-refresh-token",
-        "token_expires_at": int(time.time()) - 3600,
-        "user_email": "test@example.com",
-        "user_id": "user-uuid-789",
-    })
-
-
-@pytest.fixture
 def api_client(mock_config: AddonConfig) -> FlashcardApiClient:
     """API client with default config (no auth)."""
     return FlashcardApiClient(mock_config)

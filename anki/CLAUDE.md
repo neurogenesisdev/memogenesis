@@ -169,7 +169,7 @@ flashcard-anki/
 - All requests go through `src/api/client.py`
 - Include `product_source: 'anki_addon'` in every request body
 - Handle token refresh transparently (401 → refresh → retry)
-- Timeouts: 10s for auth, 30s for generate, 30s for enhance, 15s for TTS, 10s for images
+- Timeouts: 10s for auth, 60s for generate, 120s for enhance, 15s for TTS, 10s for images
 
 ### Anki Patterns
 - Use `mw` (main window) sparingly — pass dependencies explicitly

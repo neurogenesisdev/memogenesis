@@ -13,6 +13,7 @@
         "add_images": false
     },
     "default_domain": "general",
+    "default_lang_hook": "ja",
     "default_card_style": "mixed",
     "default_difficulty": "intermediate",
     "default_max_cards": 10,

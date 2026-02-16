@@ -178,8 +178,8 @@ def generate_with_assets(
 
         # Download image
         if ecard.image_url:
-            card_media.image_url = ecard.image_url
-            card_media.image_attribution = ecard.image_attribution
+            card_media.image_url = ecard.image_url or ""
+            card_media.image_attribution = ecard.image_attribution or ""
             try:
                 card_media.image_data = download_image(ecard.image_url)
             except Exception as exc:

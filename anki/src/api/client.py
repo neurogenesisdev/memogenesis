@@ -113,7 +113,7 @@ class FlashcardApiClient:
                     and retry_on_401
                     and authenticated):
                 logger.info("Got 401, attempting token refresh")
-                if self.try_refresh():
+                if self._try_refresh():
                     headers = self._build_headers(authenticated)
                     status_code, response_body = self._do_request(
                         method, url, headers, body, timeout
@@ -138,15 +138,12 @@ class FlashcardApiClient:
             # Map to exception and raise
             self._raise_for_status(status_code, response_body)
 
-    def try_refresh(self) -> bool:
+    def _try_refresh(self) -> bool:
         """
         Attempt to refresh the auth token using the stored refresh token.
 
         Returns True if successful and config is updated with new tokens.
         Returns False if refresh fails for any reason.
-
-        Public because auth.verify_auth() calls this directly for
-        proactive refresh of expired tokens.
         """
         refresh_token = self._config.get_refresh_token()
         if not refresh_token:

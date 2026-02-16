@@ -16,10 +16,8 @@ from src.api.client import (
 )
 from src.api.auth import (
     AuthResult,
-    AuthState,
     login,
     logout,
-    verify_auth,
 )
 from src.utils.config import AddonConfig
 from tests.helpers import (
@@ -290,34 +288,10 @@ class TestAuth:
         assert mock_config_with_auth.get_refresh_token() == ""
         assert mock_config_with_auth.get_user_email() == ""
 
-    def test_verify_auth_valid_token(
-        self, mock_config_with_auth: AddonConfig,
-    ) -> None:
-        """verify_auth with valid token returns authenticated."""
-        client = FlashcardApiClient(mock_config_with_auth)
-        with rm.Mocker() as m:
-            m.get(
-                f"{BASE_URL}/auth/me",
-                json=make_me_response(),
-            )
-            state = verify_auth(client, mock_config_with_auth)
-            assert isinstance(state, AuthState)
-            assert state.is_authenticated is True
-            assert state.user_email == "test@example.com"
-
-    def test_verify_auth_no_token(
-        self, mock_config: AddonConfig,
-    ) -> None:
-        """verify_auth with no token returns not authenticated."""
-        client = FlashcardApiClient(mock_config)
-        state = verify_auth(client, mock_config)
-        assert state.is_authenticated is False
-        assert state.user_email == ""
-
     def test_refresh_converts_expires_in_to_epoch(
         self, mock_config_with_auth: AddonConfig,
     ) -> None:
-        """try_refresh() converts expires_in to absolute epoch."""
+        """_try_refresh() converts expires_in to absolute epoch."""
         import time
         client = FlashcardApiClient(mock_config_with_auth)
         with rm.Mocker() as m:
@@ -326,7 +300,7 @@ class TestAuth:
                 json=make_refresh_response(),
             )
             before = int(time.time())
-            assert client.try_refresh() is True
+            assert client._try_refresh() is True
             after = int(time.time())
             stored = mock_config_with_auth.get_token_expires_at()
             assert before + 3600 <= stored <= after + 3600

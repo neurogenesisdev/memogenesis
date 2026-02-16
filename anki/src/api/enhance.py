@@ -6,7 +6,7 @@ Blocking function — must be called from a background thread.
 """
 
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..utils.logging import logger
 from . import endpoints
@@ -21,10 +21,10 @@ class EnhancedCard:
     back: str
     tags: List[str]
     notes: str
-    tts_front_url: str
-    tts_back_url: str
-    image_url: str
-    image_attribution: str
+    tts_front_url: Optional[str]
+    tts_back_url: Optional[str]
+    image_url: Optional[str]
+    image_attribution: Optional[str]
     skipped_enhancements: List[Dict[str, str]]
 
 
@@ -37,10 +37,18 @@ class EnhanceUsageInfo:
 
 
 @dataclass
+class FailedCard:
+    """A card that the backend failed to enhance."""
+    id: str
+    error: str
+
+
+@dataclass
 class EnhanceResult:
     """Full result from POST /cards/enhance."""
     request_id: str
     enhanced_cards: List[EnhancedCard]
+    failed_cards: List[FailedCard]
     usage: EnhanceUsageInfo
 
 
@@ -90,15 +98,21 @@ def enhance_cards(
             back=str(raw.get("back", "")),
             tags=list(raw.get("tags", [])),
             notes=str(raw.get("notes", "")),
-            tts_front_url=str(raw.get("tts_front_url", "") or ""),
-            tts_back_url=str(raw.get("tts_back_url", "") or ""),
-            image_url=str(raw.get("image_url", "") or ""),
-            image_attribution=str(
-                raw.get("image_attribution", "") or ""
-            ),
+            tts_front_url=raw.get("tts_front_url") or None,
+            tts_back_url=raw.get("tts_back_url") or None,
+            image_url=raw.get("image_url") or None,
+            image_attribution=raw.get("image_attribution") or None,
             skipped_enhancements=list(
                 raw.get("skipped_enhancements", [])
             ),
+        ))
+
+    raw_failed = response.get("failed_cards", [])
+    failed: List[FailedCard] = []
+    for raw in raw_failed:
+        failed.append(FailedCard(
+            id=str(raw.get("id", "")),
+            error=str(raw.get("error", "Unknown error")),
         ))
 
     raw_usage = response.get("usage", {})
@@ -108,10 +122,13 @@ def enhance_cards(
         cost_cents=int(raw_usage.get("cost_cents", 0)),
     )
 
-    logger.info("Enhanced %d cards", len(enhanced))
+    logger.info(
+        "Enhanced %d cards, %d failed", len(enhanced), len(failed)
+    )
 
     return EnhanceResult(
         request_id=str(response.get("request_id", "")),
         enhanced_cards=enhanced,
+        failed_cards=failed,
         usage=usage,
     )

@@ -258,11 +258,11 @@ def _on_enhance_from_browser(browser: Any) -> None:
     if dialog.exec() and dialog.result is not None:
         from .enhance.processor import apply_enhancements
 
-        enhanced, unchanged = apply_enhancements(
+        enhanced, unchanged, failed = apply_enhancements(
             mw, dialog.result, selected, _client
         )
 
-        if enhanced == 0 and unchanged > 0:
+        if enhanced == 0 and unchanged > 0 and not failed:
             msg = (
                 f"No changes applied to "
                 f"{unchanged} card{'s' if unchanged != 1 else ''}."
@@ -275,6 +275,13 @@ def _on_enhance_from_browser(browser: Any) -> None:
             )
             if unchanged:
                 msg += f" ({unchanged} unchanged)"
+            if failed:
+                reasons = ", ".join(
+                    f"'{fc.id}' \u2014 {fc.error}" for fc in failed
+                )
+                msg += (
+                    f". {len(failed)} failed: {reasons}"
+                )
         tooltip(msg, parent=browser)
 
         if enhanced > 0:

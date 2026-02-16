@@ -81,6 +81,15 @@ def format_api_error(exc: Exception, action: str) -> str:
                 "Free tier limit reached. "
                 f"Please upgrade to continue {action}."
             )
+        if status == 400:
+            return (
+                "Invalid request. Please check your input "
+                "and try again."
+            )
+        if status == 413:
+            return (
+                "Content is too large. Try selecting less text."
+            )
         if status >= 500:
             ref = f"\n(Reference: {request_id})" if request_id else ""
             return f"Server error. Please try again later.{ref}"

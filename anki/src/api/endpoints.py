@@ -13,13 +13,6 @@ AUTH_ME = "/auth/me"
 CARDS_GENERATE = "/cards/generate"
 CARDS_ENHANCE = "/cards/enhance"
 
-# Asset endpoints (Phase 4+)
-ASSETS_TTS = "/assets/tts"
-ASSETS_IMAGE = "/assets/image"
-
-# Usage endpoints
-USAGE_CURRENT = "/usage/current"
-
 # Timeout categories (seconds)
 TIMEOUT_AUTH = 10
 TIMEOUT_GENERATE = 60

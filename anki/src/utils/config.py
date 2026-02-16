@@ -42,6 +42,7 @@ _DEFAULTS: Dict[str, Any] = {
     "default_max_cards": 10,
     "generate_add_tts": False,
     "generate_add_images": False,
+    # Deferred feature — not yet wired to any production code path
     "auto_enhance_on_review": False,
     "enhance_batch_size": 10,
     "styled_note_types": [],

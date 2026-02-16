@@ -14,6 +14,7 @@ from src.api.enhance import (
     EnhancedCard,
     EnhanceResult,
     EnhanceUsageInfo,
+    FailedCard,
     enhance_cards,
 )
 from src.api.client import (
@@ -388,7 +389,7 @@ class TestEnhanceDataclasses:
             tags=["science", "ai-enhanced"],
             notes="Mnemonic: X marks the spot.",
             tts_front_url="https://example.com/tts/front.mp3",
-            tts_back_url="",
+            tts_back_url=None,
             image_url="https://example.com/img.jpg",
             image_attribution="Photo by Test",
             skipped_enhancements=[],
@@ -397,7 +398,9 @@ class TestEnhanceDataclasses:
         assert card.front == "What is X?"
         assert card.tags == ["science", "ai-enhanced"]
         assert card.notes == "Mnemonic: X marks the spot."
+        assert card.tts_front_url is not None
         assert card.tts_front_url.endswith(".mp3")
+        assert card.tts_back_url is None
         assert card.image_attribution == "Photo by Test"
 
     def test_enhance_usage_info(self) -> None:
@@ -415,22 +418,23 @@ class TestEnhanceDataclasses:
         """EnhanceResult.enhanced_cards length matches expected."""
         cards = [
             EnhancedCard(
-                "1", "Q1", "A1", [], "", "", "", "", "", []
+                "1", "Q1", "A1", [], "", None, None, None, None, []
             ),
             EnhancedCard(
-                "2", "Q2", "A2", [], "", "", "", "", "", []
+                "2", "Q2", "A2", [], "", None, None, None, None, []
             ),
         ]
         result = EnhanceResult(
             request_id="req-456",
             enhanced_cards=cards,
+            failed_cards=[],
             usage=EnhanceUsageInfo(2, 0, 5),
         )
         assert len(result.enhanced_cards) == 2
         assert result.request_id == "req-456"
 
     def test_enhanced_card_null_url_fields(self) -> None:
-        """None values for TTS/image URLs become empty strings."""
+        """None values for TTS/image URLs stay as None."""
         raw = {
             "id": "1",
             "front": "Q?",
@@ -449,18 +453,137 @@ class TestEnhanceDataclasses:
             back=str(raw.get("back", "")),
             tags=list(raw.get("tags", [])),
             notes=str(raw.get("notes", "")),
-            tts_front_url=str(raw.get("tts_front_url", "") or ""),
-            tts_back_url=str(raw.get("tts_back_url", "") or ""),
-            image_url=str(raw.get("image_url", "") or ""),
-            image_attribution=str(
-                raw.get("image_attribution", "") or ""
-            ),
+            tts_front_url=raw.get("tts_front_url") or None,
+            tts_back_url=raw.get("tts_back_url") or None,
+            image_url=raw.get("image_url") or None,
+            image_attribution=raw.get("image_attribution") or None,
             skipped_enhancements=list(
                 raw.get("skipped_enhancements", [])
             ),
         )
-        assert card.tts_front_url == ""
-        assert card.image_url == ""
+        assert card.tts_front_url is None
+        assert card.image_url is None
+
+
+# ===================================================================
+# TestFailedCards — parsing and surfacing backend failures
+# ===================================================================
+
+
+class TestFailedCards:
+    """Tests for failed_cards parsing and processor integration."""
+
+    def test_empty_failed_cards(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """No failed_cards in response yields empty list."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/enhance",
+                json=make_enhance_response(),
+            )
+            result = enhance_cards(
+                api_client_authed,
+                [{"id": "1", "front": "Q?", "back": "A.",
+                  "existing_tags": [], "existing_notes": ""}],
+                {"add_context": True, "add_tags": False,
+                 "fix_formatting": False, "add_tts": False,
+                 "add_images": False},
+            )
+            assert result.failed_cards == []
+
+    def test_one_failed_card_parsed(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Single failed card is parsed with id and error."""
+        resp = make_enhance_response()
+        resp["failed_cards"] = [
+            {"id": "2002", "error": "Content too short"},
+        ]
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/enhance", json=resp)
+            result = enhance_cards(
+                api_client_authed,
+                [{"id": "2002", "front": "Q?", "back": "A.",
+                  "existing_tags": [], "existing_notes": ""}],
+                {"add_context": True, "add_tags": False,
+                 "fix_formatting": False, "add_tts": False,
+                 "add_images": False},
+            )
+            assert len(result.failed_cards) == 1
+            assert result.failed_cards[0].id == "2002"
+            assert result.failed_cards[0].error == "Content too short"
+
+    def test_mixed_enhanced_and_failed(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Mix of enhanced + failed cards parsed correctly."""
+        resp = make_enhance_response(enhanced_cards=[
+            {
+                "id": "1001", "front": "Q?", "back": "A.",
+                "tags": ["t1"], "notes": "",
+                "tts_front_url": None, "tts_back_url": None,
+                "image_url": None, "image_attribution": None,
+                "skipped_enhancements": [],
+            },
+        ])
+        resp["failed_cards"] = [
+            {"id": "1002", "error": "timeout"},
+            {"id": "1003", "error": "invalid content"},
+        ]
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/enhance", json=resp)
+            result = enhance_cards(
+                api_client_authed,
+                [{"id": "1001", "front": "Q1?", "back": "A1.",
+                  "existing_tags": [], "existing_notes": ""},
+                 {"id": "1002", "front": "Q2?", "back": "A2.",
+                  "existing_tags": [], "existing_notes": ""},
+                 {"id": "1003", "front": "Q3?", "back": "A3.",
+                  "existing_tags": [], "existing_notes": ""}],
+                {"add_context": True, "add_tags": False,
+                 "fix_formatting": False, "add_tts": False,
+                 "add_images": False},
+            )
+            assert len(result.enhanced_cards) == 1
+            assert len(result.failed_cards) == 2
+            assert result.failed_cards[0].id == "1002"
+            assert result.failed_cards[1].error == "invalid content"
+
+    def test_processor_returns_failed_cards(self) -> None:
+        """apply_enhancements returns failed_cards from result."""
+        from src.enhance.processor import apply_enhancements
+
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = lambda self, k: "content"
+        mock_note.__setitem__ = MagicMock()
+        mock_note.tags = []
+        mock_mw.col.get_note.return_value = mock_note
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="A.",
+            tags=[], notes="", tts_front_url=None,
+            tts_back_url=None, image_url=None,
+            image_attribution=None, skipped_enhancements=[],
+        )
+        failed = [
+            FailedCard(id="1002", error="timeout"),
+        ]
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=failed,
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        enhanced, skipped, failed_out = apply_enhancements(
+            mock_mw, result, [1001, 1002]
+        )
+        assert len(failed_out) == 1
+        assert failed_out[0].id == "1002"
+        assert failed_out[0].error == "timeout"
 
 
 # ===================================================================
@@ -559,15 +682,16 @@ class TestSecurityHardening:
             back="It is a vulnerability.",
             tags=["security"],
             notes=malicious_notes,
-            tts_front_url="",
-            tts_back_url="",
-            image_url="",
-            image_attribution="",
+            tts_front_url=None,
+            tts_back_url=None,
+            image_url=None,
+            image_attribution=None,
             skipped_enhancements=[],
         )
         result = EnhanceResult(
             request_id="req-sec-001",
             enhanced_cards=[card],
+            failed_cards=[],
             usage=EnhanceUsageInfo(1, 0, 0),
         )
 
@@ -601,8 +725,8 @@ class TestSecurityHardening:
             back="A.",
             tags=[],
             notes="",
-            tts_front_url="",
-            tts_back_url="",
+            tts_front_url=None,
+            tts_back_url=None,
             image_url="https://images.unsplash.com/photo-test",
             image_attribution=malicious_attr,
             skipped_enhancements=[],
