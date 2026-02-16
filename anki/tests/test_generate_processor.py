@@ -150,7 +150,7 @@ class TestCreateNotesWithMedia:
     def test_tts_front_attached(
         self, mock_save: MagicMock,
     ) -> None:
-        """TTS front data produces [sound:] tag in front field."""
+        """TTS front data produces <audio controls> tag in front field."""
         mock_save.return_value = "flashcard-tools-abc-front.mp3"
         mw = _make_mock_mw()
         note = mw.col.new_note.return_value
@@ -162,13 +162,13 @@ class TestCreateNotesWithMedia:
         )
 
         assert result == 1
-        # Check that Front field contains [sound:]
+        # Check that Front field contains <audio controls>
         front_calls = [
             c for c in note.__setitem__.call_args_list
             if c[0][0] == "Front"
         ]
         assert len(front_calls) == 1
-        assert "[sound:" in front_calls[0][0][1]
+        assert "<audio controls" in front_calls[0][0][1]
 
     @patch("src.generate.processor.save_media_file")
     def test_image_attached_with_attribution(
@@ -214,12 +214,12 @@ class TestCreateNotesWithMedia:
 
         assert result == 1
         mw.col.add_note.assert_called_once()
-        # No [sound:] in field since save failed
+        # No <audio controls> in field since save failed
         front_calls = [
             c for c in note.__setitem__.call_args_list
             if c[0][0] == "Front"
         ]
-        assert "[sound:" not in front_calls[0][0][1]
+        assert "<audio controls" not in front_calls[0][0][1]
 
     @patch("src.generate.processor.save_media_file")
     def test_content_hash_in_filename(

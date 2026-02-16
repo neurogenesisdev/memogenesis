@@ -23,6 +23,8 @@ class EnhancedCard:
     notes: str
     tts_front_url: Optional[str]
     tts_back_url: Optional[str]
+    tts_answer_url: Optional[str]
+    tts_example_url: Optional[str]
     image_url: Optional[str]
     image_attribution: Optional[str]
     skipped_enhancements: List[Dict[str, str]]
@@ -100,6 +102,8 @@ def enhance_cards(
             notes=str(raw.get("notes", "")),
             tts_front_url=raw.get("tts_front_url") or None,
             tts_back_url=raw.get("tts_back_url") or None,
+            tts_answer_url=raw.get("tts_answer_url") or None,
+            tts_example_url=raw.get("tts_example_url") or None,
             image_url=raw.get("image_url") or None,
             image_attribution=raw.get("image_attribution") or None,
             skipped_enhancements=list(

@@ -100,28 +100,74 @@ def build_cards_payload(
     return cards
 
 
-def _apply_tts_to_field(
+def _find_section_end(field_html: str, section_class: str) -> int:
+    """Find the index AFTER the closing </div> of an fc-section.
+
+    Uses div-depth counting to handle nested divs correctly.
+    Returns -1 if section not found.
+    """
+    marker = f'fc-section fc-{section_class}'
+    start = field_html.find(marker)
+    if start == -1:
+        return -1
+
+    # Find the opening <div for this section
+    div_start = field_html.rfind('<div', 0, start)
+    if div_start == -1:
+        return -1
+
+    # Find the end of the opening tag
+    tag_end = field_html.find('>', div_start)
+    if tag_end == -1:
+        return -1
+
+    depth = 1
+    i = tag_end + 1
+    while i < len(field_html) and depth > 0:
+        if field_html[i] == '<':
+            lower = field_html[i:i + 6].lower()
+            if lower.startswith('</div>'):
+                depth -= 1
+                if depth == 0:
+                    return i + 6
+                i += 6
+                continue
+            if lower.startswith('<div'):
+                depth += 1
+        i += 1
+
+    return -1
+
+
+def _make_audio_div(filename: str) -> str:
+    """Build an <audio controls> div for a TTS file."""
+    return (
+        f'<div class="fc-audio">'
+        f'<audio controls src="{filename}"></audio>'
+        f'</div>'
+    )
+
+
+def _apply_tts_at_end(
     note: Any,
     field_name: str,
     tts_url: Optional[str],
     card_id: str,
-    field_label: str,
+    label: str,
     client: FlashcardApiClient,
     col: Any,
 ) -> bool:
-    """
-    Download TTS audio and add [sound:filename] to a note field.
+    """Download TTS audio and append <audio controls> at end of field.
 
     Returns True if the field was modified.
     """
     if not tts_url or not field_name:
         return False
 
-    filename = generate_filename(card_id, field_label, "mp3")
-    sound_tag = f"[sound:{filename}]"
+    filename = generate_filename(card_id, label, "mp3")
 
     # Skip if already present
-    if sound_tag in note[field_name]:
+    if f'src="{filename}"' in note[field_name]:
         return False
 
     data = download_tts(client, tts_url)
@@ -132,7 +178,52 @@ def _apply_tts_to_field(
     if saved is None:
         return False
 
-    note[field_name] = note[field_name] + sound_tag
+    note[field_name] = note[field_name] + _make_audio_div(saved)
+    return True
+
+
+def _apply_tts_after_section(
+    note: Any,
+    field_name: str,
+    tts_url: Optional[str],
+    card_id: str,
+    label: str,
+    section_class: str,
+    client: FlashcardApiClient,
+    col: Any,
+) -> bool:
+    """Download TTS audio and insert <audio controls> after an fc-section.
+
+    Falls back to appending at end if section not found.
+    Returns True if the field was modified.
+    """
+    if not tts_url or not field_name:
+        return False
+
+    filename = generate_filename(card_id, label, "mp3")
+
+    # Skip if already present
+    if f'src="{filename}"' in note[field_name]:
+        return False
+
+    data = download_tts(client, tts_url)
+    if data is None:
+        return False
+
+    saved = save_media_file(col, data, filename)
+    if saved is None:
+        return False
+
+    audio_html = _make_audio_div(saved)
+    field_html = note[field_name]
+    insert_pos = _find_section_end(field_html, section_class)
+
+    if insert_pos == -1:
+        note[field_name] = field_html + audio_html
+    else:
+        note[field_name] = (
+            field_html[:insert_pos] + audio_html + field_html[insert_pos:]
+        )
     return True
 
 
@@ -266,15 +357,24 @@ def apply_enhancements(
 
         # Download and apply TTS audio
         if client is not None:
-            if _apply_tts_to_field(
+            # Front TTS (at end of front field)
+            if _apply_tts_at_end(
                 note, front_field, enhanced_card.tts_front_url,
                 card_id, "front", client, col,
             ):
                 changed = True
 
-            if _apply_tts_to_field(
-                note, back_field, enhanced_card.tts_back_url,
-                card_id, "back", client, col,
+            # Answer TTS (after fc-meaning section in back field)
+            if _apply_tts_after_section(
+                note, back_field, enhanced_card.tts_answer_url,
+                card_id, "answer", "meaning", client, col,
+            ):
+                changed = True
+
+            # Example TTS (after fc-example section in back field)
+            if _apply_tts_after_section(
+                note, back_field, enhanced_card.tts_example_url,
+                card_id, "example", "example", client, col,
             ):
                 changed = True
 

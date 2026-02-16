@@ -390,6 +390,8 @@ class TestEnhanceDataclasses:
             notes="Mnemonic: X marks the spot.",
             tts_front_url="https://example.com/tts/front.mp3",
             tts_back_url=None,
+            tts_answer_url=None,
+            tts_example_url=None,
             image_url="https://example.com/img.jpg",
             image_attribution="Photo by Test",
             skipped_enhancements=[],
@@ -418,10 +420,12 @@ class TestEnhanceDataclasses:
         """EnhanceResult.enhanced_cards length matches expected."""
         cards = [
             EnhancedCard(
-                "1", "Q1", "A1", [], "", None, None, None, None, []
+                "1", "Q1", "A1", [], "",
+                None, None, None, None, None, None, [],
             ),
             EnhancedCard(
-                "2", "Q2", "A2", [], "", None, None, None, None, []
+                "2", "Q2", "A2", [], "",
+                None, None, None, None, None, None, [],
             ),
         ]
         result = EnhanceResult(
@@ -455,6 +459,8 @@ class TestEnhanceDataclasses:
             notes=str(raw.get("notes", "")),
             tts_front_url=raw.get("tts_front_url") or None,
             tts_back_url=raw.get("tts_back_url") or None,
+            tts_answer_url=raw.get("tts_answer_url") or None,
+            tts_example_url=raw.get("tts_example_url") or None,
             image_url=raw.get("image_url") or None,
             image_attribution=raw.get("image_attribution") or None,
             skipped_enhancements=list(
@@ -565,7 +571,8 @@ class TestFailedCards:
         card = EnhancedCard(
             id="1001", front="Q?", back="A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, image_url=None,
+            tts_back_url=None, tts_answer_url=None,
+            tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
         failed = [
@@ -684,6 +691,8 @@ class TestSecurityHardening:
             notes=malicious_notes,
             tts_front_url=None,
             tts_back_url=None,
+            tts_answer_url=None,
+            tts_example_url=None,
             image_url=None,
             image_attribution=None,
             skipped_enhancements=[],
@@ -727,6 +736,8 @@ class TestSecurityHardening:
             notes="",
             tts_front_url=None,
             tts_back_url=None,
+            tts_answer_url=None,
+            tts_example_url=None,
             image_url="https://images.unsplash.com/photo-test",
             image_attribution=malicious_attr,
             skipped_enhancements=[],
@@ -765,12 +776,12 @@ class TestSecurityHardening:
 
 
 # ===================================================================
-# TestApplyTtsToField — _apply_tts_to_field()
+# TestApplyTtsAtEnd — _apply_tts_at_end()
 # ===================================================================
 
 
-class TestApplyTtsToField:
-    """Tests for _apply_tts_to_field() TTS download and injection."""
+class TestApplyTtsAtEnd:
+    """Tests for _apply_tts_at_end() TTS download and injection."""
 
     @patch("src.enhance.processor.save_media_file")
     @patch("src.enhance.processor.generate_filename")
@@ -781,8 +792,8 @@ class TestApplyTtsToField:
         mock_fn: MagicMock,
         mock_save: MagicMock,
     ) -> None:
-        """Successful TTS download appends [sound:] to field."""
-        from src.enhance.processor import _apply_tts_to_field
+        """Successful TTS download appends <audio controls> to field."""
+        from src.enhance.processor import _apply_tts_at_end
 
         mock_fn.return_value = "flashcard-tools-1001-front.mp3"
         mock_dl.return_value = b"mp3-bytes"
@@ -796,7 +807,7 @@ class TestApplyTtsToField:
         mock_client = MagicMock()
         mock_col = MagicMock()
 
-        result = _apply_tts_to_field(
+        result = _apply_tts_at_end(
             mock_note, "Front",
             "/assets/tts/cache-123", "1001", "front",
             mock_client, mock_col,
@@ -805,14 +816,15 @@ class TestApplyTtsToField:
         assert result is True
         mock_note.__setitem__.assert_called_once()
         written = mock_note.__setitem__.call_args[0][1]
-        assert "[sound:flashcard-tools-1001-front.mp3]" in written
+        assert "<audio controls" in written
+        assert 'src="flashcard-tools-1001-front.mp3"' in written
 
     def test_none_url_returns_false(self) -> None:
         """None TTS URL returns False without downloading."""
-        from src.enhance.processor import _apply_tts_to_field
+        from src.enhance.processor import _apply_tts_at_end
 
         mock_note = MagicMock()
-        result = _apply_tts_to_field(
+        result = _apply_tts_at_end(
             mock_note, "Front",
             None, "1001", "front",
             MagicMock(), MagicMock(),
@@ -823,18 +835,19 @@ class TestApplyTtsToField:
     def test_already_present_skips(
         self, mock_fn: MagicMock,
     ) -> None:
-        """Sound tag already in field returns False."""
-        from src.enhance.processor import _apply_tts_to_field
+        """Audio tag already in field returns False."""
+        from src.enhance.processor import _apply_tts_at_end
 
         mock_fn.return_value = "flashcard-tools-1001-front.mp3"
         mock_note = MagicMock()
         mock_note.__getitem__ = MagicMock(
             return_value=(
-                "content [sound:flashcard-tools-1001-front.mp3]"
+                'content <audio controls'
+                ' src="flashcard-tools-1001-front.mp3"></audio>'
             )
         )
 
-        result = _apply_tts_to_field(
+        result = _apply_tts_at_end(
             mock_note, "Front",
             "/assets/tts/cache-123", "1001", "front",
             MagicMock(), MagicMock(),
@@ -849,7 +862,7 @@ class TestApplyTtsToField:
         mock_fn: MagicMock,
     ) -> None:
         """Failed TTS download returns False."""
-        from src.enhance.processor import _apply_tts_to_field
+        from src.enhance.processor import _apply_tts_at_end
 
         mock_fn.return_value = "flashcard-tools-1001-front.mp3"
         mock_dl.return_value = None
@@ -858,7 +871,7 @@ class TestApplyTtsToField:
         mock_note.__getitem__ = MagicMock(return_value="content")
         mock_note.__setitem__ = MagicMock()
 
-        result = _apply_tts_to_field(
+        result = _apply_tts_at_end(
             mock_note, "Front",
             "/assets/tts/cache-123", "1001", "front",
             MagicMock(), MagicMock(),
@@ -899,7 +912,8 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="New Q?", back="New A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, image_url=None,
+            tts_back_url=None, tts_answer_url=None,
+            tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
         result = EnhanceResult(
@@ -944,6 +958,7 @@ class TestApplyEnhancements:
             id="1001", front="Q?", back="A.",
             tags=["a", "b"], notes="",
             tts_front_url=None, tts_back_url=None,
+            tts_answer_url=None, tts_example_url=None,
             image_url=None, image_attribution=None,
             skipped_enhancements=[],
         )
@@ -985,6 +1000,7 @@ class TestApplyEnhancements:
             id="1001", front="Q?", back="Original back.",
             tags=[], notes="helpful context",
             tts_front_url=None, tts_back_url=None,
+            tts_answer_url=None, tts_example_url=None,
             image_url=None, image_attribution=None,
             skipped_enhancements=[],
         )
@@ -1019,7 +1035,8 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="Q?", back="A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, image_url=None,
+            tts_back_url=None, tts_answer_url=None,
+            tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
         result = EnhanceResult(

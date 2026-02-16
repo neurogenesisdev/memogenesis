@@ -137,6 +137,16 @@ FC_STYLESHEET = """\
   font-size: 0.85em;
 }
 
+/* Audio play buttons */
+.fc-audio {
+  margin: 8px 0 4px;
+}
+.fc-audio audio {
+  width: 100%;
+  max-width: 300px;
+  height: 32px;
+}
+
 /* END-FC-STYLES */"""
 
 

@@ -20,6 +20,8 @@ class CardMedia:
     """Downloaded media assets for a single card."""
     tts_front_data: Optional[bytes] = None
     tts_back_data: Optional[bytes] = None
+    tts_answer_data: Optional[bytes] = None
+    tts_example_data: Optional[bytes] = None
     image_data: Optional[bytes] = None
     image_url: str = ""
     image_attribution: str = ""
@@ -36,9 +38,9 @@ class GenerateWithAssetsResult:
     asset_warnings: List[str] = field(default_factory=list)
 
 
-def _filter_tts_by_card_type(
+def _filter_tts_by_direction(
     media: CardMedia,
-    card_type: str,
+    tags: List[str],
     domain: str,
     tts_language: str,
 ) -> None:
@@ -46,14 +48,18 @@ def _filter_tts_by_card_type(
 
     For language cards with non-English TTS, recognition cards (JP front,
     EN back) should only keep front TTS, and production cards (EN front,
-    JP back) should only keep back TTS. This prevents the wrong-language
-    side from being read aloud.
+    JP back) should drop front TTS. Answer/example TTS are already
+    target-language only (filtered by extraction), so they're always kept.
     """
     if domain != "lang" or tts_language == "en":
         return
-    if card_type == "recognition":
+    is_recognition = "direction::recognition" in tags
+    is_production = "direction::production" in tags
+    if is_recognition:
+        # JP front, EN back: keep front TTS, clear legacy back
         media.tts_back_data = None
-    elif card_type == "production":
+    elif is_production:
+        # EN front, JP back: drop front TTS (it's English)
         media.tts_front_data = None
 
 
@@ -165,7 +171,7 @@ def generate_with_assets(
                     "TTS front download failed for gen-%d: %s", idx, exc
                 )
 
-        # Download TTS back
+        # Download TTS back (legacy, usually null now)
         if ecard.tts_back_url:
             try:
                 card_media.tts_back_data = download_tts(
@@ -174,6 +180,28 @@ def generate_with_assets(
             except Exception as exc:
                 logger.warning(
                     "TTS back download failed for gen-%d: %s", idx, exc
+                )
+
+        # Download TTS answer
+        if ecard.tts_answer_url:
+            try:
+                card_media.tts_answer_data = download_tts(
+                    client, ecard.tts_answer_url
+                )
+            except Exception as exc:
+                logger.warning(
+                    "TTS answer download failed for gen-%d: %s", idx, exc
+                )
+
+        # Download TTS example
+        if ecard.tts_example_url:
+            try:
+                card_media.tts_example_data = download_tts(
+                    client, ecard.tts_example_url
+                )
+            except Exception as exc:
+                logger.warning(
+                    "TTS example download failed for gen-%d: %s", idx, exc
                 )
 
         # Download image
@@ -192,8 +220,8 @@ def generate_with_assets(
         # Filter TTS to target-language side only
         if add_tts:
             gen_card = gen_result.cards[idx]
-            _filter_tts_by_card_type(
-                card_media, gen_card.card_type, domain, tts_language
+            _filter_tts_by_direction(
+                card_media, gen_card.tags, domain, tts_language
             )
 
     logger.info(

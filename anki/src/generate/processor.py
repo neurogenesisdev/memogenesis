@@ -15,6 +15,60 @@ from ..enhance.media import get_image_extension, save_media_file
 from ..utils.logging import logger
 
 
+def _insert_audio_after_section(
+    field_html: str,
+    filename: str,
+    section_type: str,
+) -> str:
+    """Insert an <audio controls> div after the last fc-section of a type.
+
+    Falls back to appending at end if section not found.
+    """
+    audio_div = (
+        f'<div class="fc-audio">'
+        f'<audio controls src="{filename}"></audio>'
+        f'</div>'
+    )
+    marker = f'fc-section fc-{section_type}'
+
+    # Find the last occurrence
+    last_pos = field_html.rfind(marker)
+    if last_pos == -1:
+        return field_html + audio_div
+
+    # Find the opening <div for this section
+    div_start = field_html.rfind('<div', 0, last_pos)
+    if div_start == -1:
+        return field_html + audio_div
+
+    # Find the end of the opening tag
+    tag_end = field_html.find('>', div_start)
+    if tag_end == -1:
+        return field_html + audio_div
+
+    depth = 1
+    i = tag_end + 1
+    while i < len(field_html) and depth > 0:
+        if field_html[i] == '<':
+            lower = field_html[i:i + 6].lower()
+            if lower.startswith('</div>'):
+                depth -= 1
+                if depth == 0:
+                    insert_pos = i + 6
+                    return (
+                        field_html[:insert_pos]
+                        + audio_div
+                        + field_html[insert_pos:]
+                    )
+                i += 6
+                continue
+            if lower.startswith('<div'):
+                depth += 1
+        i += 1
+
+    return field_html + audio_div
+
+
 def create_notes_in_anki(
     mw: Any,
     cards: List[GeneratedCard],
@@ -123,19 +177,34 @@ def create_notes_with_media(
             front_field = "Front"
             back_field = "Back"
 
-        # Attach TTS to front
+        # Attach TTS to front (at end)
         if card_media and card_media.tts_front_data:
             fn = f"flashcard-tools-{content_hash}-front.mp3"
             saved = save_media_file(col, card_media.tts_front_data, fn)
             if saved:
-                front_val += f" [sound:{saved}]"
+                front_val += (
+                    f'<div class="fc-audio">'
+                    f'<audio controls src="{saved}"></audio>'
+                    f'</div>'
+                )
 
-        # Attach TTS to back
-        if card_media and card_media.tts_back_data:
-            fn = f"flashcard-tools-{content_hash}-back.mp3"
-            saved = save_media_file(col, card_media.tts_back_data, fn)
+        # Attach TTS answer (after fc-meaning in back)
+        if card_media and card_media.tts_answer_data:
+            fn = f"flashcard-tools-{content_hash}-answer.mp3"
+            saved = save_media_file(col, card_media.tts_answer_data, fn)
             if saved:
-                back_val += f" [sound:{saved}]"
+                back_val = _insert_audio_after_section(
+                    back_val, saved, "meaning"
+                )
+
+        # Attach TTS example (after fc-example in back)
+        if card_media and card_media.tts_example_data:
+            fn = f"flashcard-tools-{content_hash}-example.mp3"
+            saved = save_media_file(col, card_media.tts_example_data, fn)
+            if saved:
+                back_val = _insert_audio_after_section(
+                    back_val, saved, "example"
+                )
 
         # Attach image to back
         if card_media and card_media.image_data and card_media.image_url:

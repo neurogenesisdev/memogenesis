@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-15 (Structural refactor — shared constants & dialog helpers)*
+*Last updated: 2026-02-16 (Session 20 — per-section TTS with HTML5 audio controls)*
 
 ---
 
@@ -123,11 +123,11 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 |-----------|--------|-------|
 | Media module | ✅ Done | `src/enhance/media.py` — `download_tts()`, `download_image()`, `save_media_file()`, `generate_filename()`, `get_image_extension()` |
 | TTS download | ✅ Done | Authenticated GET via client session to `/assets/tts/{cacheKey}`, returns raw MP3 bytes |
-| TTS integration | ✅ Done | `_apply_tts_to_field()` in processor — appends `[sound:filename]` to front/back fields |
+| TTS integration | ✅ Done | `_apply_tts_at_end()` + `_apply_tts_after_section()` in processor — inserts `<audio controls>` per-section (front, answer after fc-meaning, example after fc-example) |
 | Image download | ✅ Done | Direct GET to Unsplash URL (no auth), returns raw image bytes |
 | Image integration | ✅ Done | `_apply_image_to_field()` in processor — appends `<img>` + attribution to back field |
 | Media conflict handling | ✅ Done | `col.media.have()` check — skips download if file exists |
-| Dedup in fields | ✅ Done | `[sound:filename]` / `<img src="filename">` presence check before download |
+| Dedup in fields | ✅ Done | `src="filename"` / `<img src="filename">` presence check before download |
 | Error resilience | ✅ Done | All download failures return None, logged as warnings, card still gets text enhancements |
 | Tests | ✅ Done | Run `pytest tests/test_media.py -v` for current count |
 
@@ -172,13 +172,13 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Config | ✅ Done | `generate_add_tts`, `generate_add_images` in `_DEFAULTS` with getter/setter pairs |
-| Orchestration | ✅ Done | `src/api/generate_with_assets.py` — `generate_with_assets()` chains generate → enhance (asset-only) → download → filter TTS by card type |
+| Orchestration | ✅ Done | `src/api/generate_with_assets.py` — `generate_with_assets()` chains generate → enhance (asset-only) → download → filter TTS by direction tags |
 | Dataclasses | ✅ Done | `CardMedia` (per-card bytes), `GenerateWithAssetsResult` (cards + media + warnings) |
 | Generate dialog | ✅ Done | TTS/Images checkboxes, state persisted, "Generating & enriching..." button text |
 | Review dialog | ✅ Done | `_TtsPlayButton` (QMediaPlayer, try/except import, Front/Back labels), image thumbnails (QPixmap), asset warnings banner, diagnostic logging |
-| Processor | ✅ Done | `create_notes_with_media()` — content-hash filenames, TTS `[sound:]` tags, image `<img>` + escaped attribution |
+| Processor | ✅ Done | `create_notes_with_media()` — content-hash filenames, TTS `<audio controls>` per-section, image `<img>` + escaped attribution |
 | Enhance type | ✅ Done | `enhancements` param widened to `Dict[str, Any]` for `tts_language` support |
-| TTS side filter | ✅ Done | `_filter_tts_by_card_type()` — discards non-target-language TTS for lang domain (recognition: drop back, production: drop front) |
+| TTS side filter | ✅ Done | `_filter_tts_by_direction()` — checks `direction::recognition`/`direction::production` tags; discards non-target-language TTS for lang domain |
 | Tests | ✅ Done | Run `pytest tests/test_generate_with_assets.py tests/test_settings.py -v` for current count |
 
 ### Structural Refactor (Complete)
@@ -250,10 +250,10 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
    │   ├── Merge tags (existing + suggested)
    │   ├── Update front/back (if formatting fixed)
    │   │
-   │   ├── If TTS URLs present:
-   │   │   ├── GET /assets/tts/{cacheKey}
+   │   ├── If TTS URLs present (front/answer/example):
+   │   │   ├── GET /assets/tts/{cacheKey} for each section
    │   │   ├── Save to Anki media folder
-   │   │   └── Add [sound:filename] to field
+   │   │   └── Insert <audio controls> (front: end of field, answer: after fc-meaning, example: after fc-example)
    │   │
    │   └── If image URL present:
    │       ├── Download image

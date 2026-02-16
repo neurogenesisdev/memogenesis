@@ -7,7 +7,7 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Manual smoke test** — Generate with TTS + Images → review play buttons + thumbnails → verify `[sound:]` and `<img>` in created notes
+1. **Manual smoke test** — Generate with TTS + Images → review `<audio controls>` play buttons + thumbnails → verify per-section audio (front, answer, example) and `<img>` in created notes
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
@@ -101,6 +101,8 @@ flashcard-anki/
 ├── __init__.py              # Anki add-on entry point
 ├── config.json              # Default configuration
 ├── config.md                # Configuration documentation
+├── pyproject.toml           # Python project config (linting, mypy settings)
+├── conftest.py              # Root pytest config (path setup)
 ├── src/
 │   ├── api/
 │   │   ├── client.py        # HTTP client wrapper
@@ -137,7 +139,9 @@ flashcard-anki/
 │   ├── test_api.py
 │   ├── test_enhance.py
 │   ├── test_generate.py
+│   ├── test_generate_processor.py
 │   ├── test_generate_with_assets.py
+│   ├── test_helpers.py
 │   ├── test_media.py
 │   ├── test_settings.py
 │   └── test_styles.py
