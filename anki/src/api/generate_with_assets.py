@@ -116,6 +116,7 @@ def generate_with_assets(
             "back": card.back,
             "existing_tags": card.tags,
             "existing_notes": card.notes,
+            "card_type": card.card_type,
         })
 
     enhancements: Dict[str, Any] = {

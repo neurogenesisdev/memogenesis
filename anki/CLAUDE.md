@@ -7,7 +7,8 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Manual smoke test** — Generate with TTS + Images → review `<audio controls>` play buttons + thumbnails → verify per-section audio (front, answer, example) and `<img>` in created notes
+1. **Manual smoke test** — Generate cloze cards with TTS → verify backend skips front TTS for cloze
+2. **Manual smoke test** — Generate with TTS + Images → review `<audio controls>` play buttons + thumbnails → verify per-section audio (front, answer, example) and `<img>` in created notes
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens

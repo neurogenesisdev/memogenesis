@@ -108,6 +108,7 @@ class TestGenerateWithAssets:
             enhance_body = m.request_history[1].json()
             assert enhance_body["enhancements"]["add_tts"] is True
             assert enhance_body["enhancements"]["add_context"] is False
+            assert enhance_body["cards"][0]["card_type"] == "basic"
 
     def test_generate_with_images(
         self, api_client_authed: FlashcardApiClient,
@@ -570,6 +571,47 @@ class TestGenerateWithAssets:
             assert media is not None
             assert media.tts_front_data == b"front-audio"
             assert media.tts_back_data == b"back-audio"
+
+    def test_cloze_card_type_passed_to_enhance(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Cloze card_type from generated card appears in enhance payload."""
+        gen_resp = make_generate_response(cards=[{
+            "front": "{{c1::Mitochondria}} is the powerhouse",
+            "back": "",
+            "card_type": "cloze",
+            "tags": ["biology"],
+            "notes": "",
+        }])
+        enhance_resp = make_enhance_asset_response(cards=[{
+            "id": "gen-0",
+            "front": "{{c1::Mitochondria}} is the powerhouse",
+            "back": "",
+            "tags": ["biology"],
+            "notes": "",
+            "tts_front_url": None,
+            "tts_back_url": None,
+            "tts_answer_url": None,
+            "tts_example_url": None,
+            "image_url": None,
+            "image_attribution": None,
+            "skipped_enhancements": [],
+        }])
+
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=gen_resp)
+            m.post(f"{BASE_URL}/cards/enhance", json=enhance_resp)
+
+            generate_with_assets(
+                api_client_authed,
+                "Biology content.",
+                "general",
+                self._default_options(),
+                add_tts=True,
+            )
+
+            enhance_body = m.request_history[1].json()
+            assert enhance_body["cards"][0]["card_type"] == "cloze"
 
     def test_tts_not_filtered_english_lang(
         self, api_client_authed: FlashcardApiClient,

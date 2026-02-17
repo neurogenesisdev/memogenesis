@@ -88,6 +88,7 @@ def build_cards_payload(
 
         front_name = get_front_field_name(note)
         back_name = get_back_field_name(note)
+        card_type = "cloze" if front_name == "Text" else "basic"
 
         cards.append({
             "id": str(nid),
@@ -95,6 +96,7 @@ def build_cards_payload(
             "back": note[back_name] if back_name else "",
             "existing_tags": list(note.tags),
             "existing_notes": "",
+            "card_type": card_type,
         })
 
     return cards

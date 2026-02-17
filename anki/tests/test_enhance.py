@@ -656,6 +656,32 @@ class TestFieldHelpers:
         note = _MockNote(["OnlyField"])
         assert get_back_field_name(note) == ""
 
+    def test_build_payload_basic_includes_card_type(self) -> None:
+        """build_cards_payload sets card_type='basic' for Basic notes."""
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Front", "Back"]
+        mock_note.__getitem__ = lambda self, k: "content"
+        mock_note.tags = ["test"]
+        mock_mw.col.get_note.return_value = mock_note
+
+        result = build_cards_payload(mock_mw, [1001])
+        assert len(result) == 1
+        assert result[0]["card_type"] == "basic"
+
+    def test_build_payload_cloze_includes_card_type(self) -> None:
+        """build_cards_payload sets card_type='cloze' for Cloze notes."""
+        mock_mw = MagicMock()
+        mock_note = MagicMock()
+        mock_note.keys.return_value = ["Text", "Back Extra"]
+        mock_note.__getitem__ = lambda self, k: "content"
+        mock_note.tags = ["test"]
+        mock_mw.col.get_note.return_value = mock_note
+
+        result = build_cards_payload(mock_mw, [2001])
+        assert len(result) == 1
+        assert result[0]["card_type"] == "cloze"
+
 
 # ===================================================================
 # TestSecurityHardening — html escaping and batch guard
