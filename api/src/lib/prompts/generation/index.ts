@@ -29,11 +29,12 @@ import {
   filterAndValidateMemCards,
 } from '../../../services/cardValidator';
 
+import { buildMasterPrompt } from '../hooks/master-base';
 import {
-  buildSystemPrompt as buildGeneralSystemPrompt,
-  buildUserMessage as buildGeneralUserMessage,
-  PROMPT_VERSION as GENERAL_PROMPT_VERSION,
-} from './general-v1.2.0';
+  GENERAL_DOMAIN_HOOK,
+  buildGeneralOutputSchema,
+  buildGeneralUserMessage,
+} from '../hooks/general/general-domain-hook';
 import {
   buildSystemPrompt as buildMedSystemPrompt,
   buildUserMessage as buildMedUserMessage,
@@ -70,10 +71,10 @@ import {
   PROMPT_VERSION as SKILL_PROMPT_VERSION,
 } from './skill-v1.2.0';
 import {
-  buildSystemPrompt as buildMemSystemPrompt,
-  buildUserMessage as buildMemUserMessage,
-  PROMPT_VERSION as MEM_PROMPT_VERSION,
-} from './mem-v1.2.0';
+  MEM_DOMAIN_HOOK,
+  buildMemOutputSchema,
+  buildMemUserMessage,
+} from '../hooks/mem/mem-domain-hook';
 
 export interface FilterResult {
   valid: unknown[];
@@ -94,9 +95,9 @@ export interface GenerationPromptConfig {
 const registry = new Map<CardDomain, GenerationPromptConfig>();
 
 registry.set('general', {
-  buildSystemPrompt: buildGeneralSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(GENERAL_DOMAIN_HOOK, undefined, buildGeneralOutputSchema()),
   buildUserMessage: buildGeneralUserMessage,
-  promptVersion: GENERAL_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: GeneralGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = GeneralGenerateOutputSchema.parse(output);
@@ -183,9 +184,9 @@ registry.set('skill', {
 });
 
 registry.set('mem', {
-  buildSystemPrompt: buildMemSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(MEM_DOMAIN_HOOK, undefined, buildMemOutputSchema()),
   buildUserMessage: buildMemUserMessage,
-  promptVersion: MEM_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: MemGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = MemGenerateOutputSchema.parse(output);

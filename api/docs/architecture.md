@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-17 (Session 28 — cloze TTS fix, FIN/MEM diagnostics)*
+*Last updated: 2026-02-18 (Session 29 — GENERAL/MEM hook migration)*
 
 ---
 
@@ -171,8 +171,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | LANGv2 validator | ✅ Created | `src/services/cardValidator.ts` — `validateLANGv2Card()`, `filterAndValidateLANGv2Cards()`, `syncImageFieldsAcrossPairs()` |
 | Route integration | ✅ Updated | `src/routes/generate.ts` — `hook_key` request field, hook-based LANG dispatch, prompt version `2.0.0` |
 | Hook tests | ✅ Created | Registry, assembly, schema, detection, mismatch, validator, pair sync tests |
+| GENERAL domain hook | ✅ Created | `src/lib/prompts/hooks/general/general-domain-hook.ts` — single-hook domain (no sub-hooks), `promptVersion: '2.0.0'` |
+| MEM domain hook | ✅ Created | `src/lib/prompts/hooks/mem/mem-domain-hook.ts` — single-hook domain, re-exports `detectTechnique`, `isPersonalImageryList`, `MAJOR_SYSTEM_REFERENCE` |
+| GENERAL/MEM registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
+| GENERAL/MEM tests | ✅ Created | 54 new tests: hooks-general (22) + hooks-mem (32) |
 
-**Architecture**: Master base (universal SRS rules) + domain hook (language-universal) + sub-hook (script-specific). Assembled prompts are 19-32% smaller than the old monolithic `lang-v1.2.0.ts` thanks to deduplication.
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL and MEM are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 7 domains (MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL) still use monolithic v1.2.0 prompts.
 
 ### Structural Refactor (Complete)
 
