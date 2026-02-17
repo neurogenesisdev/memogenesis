@@ -306,6 +306,21 @@ All persistent state stored via Anki's config system:
 
 No external Python packages required — everything is bundled with Anki 2.1.50+.
 
+## Development Setup
+
+A Windows junction links the Anki addons folder to the source tree for live development:
+
+```
+%APPDATA%\Anki2\addons21\flashcard-anki  →  C:\Users\luisw\projects\flashcard-tools\flashcard-anki
+```
+
+Code changes take effect on Anki restart — no need to run `tools/package.py` or manually install `.ankiaddon` files during development.
+
+To recreate if missing:
+```powershell
+New-Item -ItemType Junction -Path "$env:APPDATA\Anki2\addons21\flashcard-anki" -Target "C:\Users\luisw\projects\flashcard-tools\flashcard-anki"
+```
+
 ---
 
 *Update this document when system structure changes.*
