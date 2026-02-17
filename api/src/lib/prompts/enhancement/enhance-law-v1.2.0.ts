@@ -191,12 +191,14 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure legal citations, abstract procedural rules
-- Good: "courtroom judge gavel legal proceeding", "contract signing business agreement"
-- Bad: "law" (too vague), "§ 1983" (citation, not visual)
+- NEVER use single technical terms as queries (e.g., "jurisdiction", "tort")
+- For legal procedures: describe someone IN the legal setting
+- For institutions: describe the physical building or courtroom
+- Return null for rules, statutes, case holdings, or definitions
+- Good: "courtroom judge gaveling bench", "lawyer reviewing contract office"
+- Bad: "tort" (single term), "legal concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

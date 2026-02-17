@@ -195,12 +195,16 @@ Do NOT place \`<ruby>\` tags inside \`{{c1::}}\` cloze deletions. Anki processes
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language (Japanese cards get English queries)
-- Describe a CONCRETE VISUAL SCENE, not a literal translation of the word
+- NEVER use dictionary definitions or the source language words as queries
+- For verbs: describe a person PERFORMING the action
+- For nouns: describe the object IN CONTEXT / IN USE
+- For adjectives: describe a scene EXHIBITING the quality
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or return null
 - Return null for pure kana drills, abstract grammar concepts, or particles
-- Good: "person eating food chopsticks restaurant" for 食べる, "rain falling on umbrella city" for 雨
-- Bad: "eat" (too literal), "食べる" (not English), "verb" (generic)
+- Good: "person eating meal with chopsticks", "golden retriever dog playing park"
+- Bad: "eat" (too literal), "食べる" (not English), "hold carry" (dictionary definition)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

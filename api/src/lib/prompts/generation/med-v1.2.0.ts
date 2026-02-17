@@ -21,7 +21,7 @@
  * @subdomains anatomy, pathology, pharmacology
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'med';
 
 // =============================================================================
@@ -47,6 +47,7 @@ export interface MedMetadata {
   drug_class?: string;
   distinguishing_features?: string;
   image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -138,7 +139,8 @@ export const MED_OUTPUT_JSON_SCHEMA = {
                 red_flag: { type: "string" },
                 drug_class: { type: "string" },
                 distinguishing_features: { type: "string" },
-                image_recommended: { type: "boolean" }
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["sub_domain", "card_subtype"],
               additionalProperties: false
@@ -370,10 +372,23 @@ Apply 2-4 tags per card:
 Set the optional image_recommended field in med_metadata when a card would benefit from visual media.
 
 ### image_recommended: true
-Set for anatomy cards (structure identification, locations).
-Set for pathology cards with visual findings (rashes, imaging, slides).
-Set for procedure cards with visual steps.
-Do NOT set for mechanism cards, drug class definitions, or clinical pearls.
+Set for anatomical structures (organs, systems).
+Set for pathology specimens, histology slides, skin findings.
+Set for drug identification (pill images).
+Set for diagnostic imaging (X-rays, MRI, ECG patterns).
+Do NOT set for mechanisms, drug interactions, or pharmacokinetics without visual component.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "tachycardia", "hepatomegaly")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "doctor examining patient stethoscope", "red blood cells microscope slide"
+Bad: "tachycardia" (single term), "medical concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -487,7 +502,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
           med_metadata: {
             sub_domain: "anatomy",
             card_subtype: "structure_card",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: 'red blood cells microscope slide'
           }
         },
         {

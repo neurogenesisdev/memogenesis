@@ -195,12 +195,14 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure accounting formulas, abstract financial ratios
-- Good: "stock market trading floor monitors", "balance sheet financial document desk"
-- Bad: "GAAP" (acronym, not visual), "finance" (too vague)
+- NEVER use single technical terms as queries (e.g., "amortization", "derivative")
+- For financial processes: describe someone PERFORMING the action
+- For instruments/markets: describe the physical trading or document scene
+- Return null for formulas, ratios, definitions, or abstract concepts
+- Good: "stock market trading floor screens", "accountant reviewing spreadsheet"
+- Bad: "amortization" (single term), "finance concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

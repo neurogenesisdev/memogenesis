@@ -130,7 +130,7 @@ Back:
               word_type: 'vocab',
               audio_recommended: true,
               image_recommended: true,
-              image_search_query: 'person eating food chopsticks',
+              image_search_query: 'person eating meal with chopsticks',
             },
           },
           {
@@ -153,7 +153,7 @@ Back:
               word_type: 'vocab',
               audio_recommended: true,
               image_recommended: true,
-              image_search_query: 'person eating food chopsticks',
+              image_search_query: 'person eating meal with chopsticks',
             },
           },
         ],

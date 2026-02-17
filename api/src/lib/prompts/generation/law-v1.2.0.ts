@@ -15,7 +15,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'law';
 
 // =============================================================================
@@ -76,6 +76,8 @@ export interface LawMetadata {
   related_rules?: string[];
   bar_tested?: boolean;                 // High-yield for bar exam
   mnemonic?: string;                    // Memory aid if applicable
+  image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -176,7 +178,9 @@ export const LAW_OUTPUT_JSON_SCHEMA = {
                 minority_rule: { type: "string" },
                 related_rules: { type: "array", items: { type: "string" } },
                 bar_tested: { type: "boolean" },
-                mnemonic: { type: "string" }
+                mnemonic: { type: "string" },
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "field", "difficulty_level", "jurisdiction"],
               additionalProperties: false
@@ -415,10 +419,27 @@ Apply 2-4 tags per card:
 
 ---
 
-## AUDIO AND IMAGE RECOMMENDATIONS
+## IMAGE RECOMMENDATIONS
 
-This domain is text-primary. Most cards do not benefit from TTS or images.
-Only set image_recommended in exceptional cases (e.g., a diagram of court structure).
+Legal content is primarily text-based. Only set image_recommended in exceptional cases.
+
+### image_recommended: true
+Set for court structure diagrams or government organization charts.
+Set for landmark courthouse or historical legal images.
+Set for legal procedure flowcharts or jurisdictional maps.
+Do NOT set for rules, statutes, case holdings, or definitions.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "jurisdiction", "tort")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "courtroom judge gaveling bench", "lawyer reviewing contract office"
+Bad: "tort" (single term), "legal concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 

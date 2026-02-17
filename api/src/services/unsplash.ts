@@ -98,7 +98,7 @@ export async function searchImages(
       downloadLocation: photo.links.download_location,
     };
 
-    logCall(request, { status: 'success', resultCount: data.results.length, latencyMs });
+    logCall(request, { status: 'success', resultCount: data.results.length, latencyMs, firstResultUrl: result.url });
     return result;
   } catch (err: unknown) {
     const latencyMs = Date.now() - start;
@@ -188,6 +188,7 @@ interface LogData {
   errorCode?: string;
   resultCount?: number;
   latencyMs: number;
+  firstResultUrl?: string;
 }
 
 function logCall(request: ImageSearchRequest, data: LogData): void {
@@ -195,11 +196,13 @@ function logCall(request: ImageSearchRequest, data: LogData): void {
     JSON.stringify({
       event: 'unsplash_search',
       request_id: request.requestId,
+      query: request.query.slice(0, 100),
       query_length: request.query.length,
       result_count: data.resultCount,
       latency_ms: data.latencyMs,
       status: data.status,
       ...(data.errorCode ? { error_code: data.errorCode } : {}),
+      ...(data.firstResultUrl ? { first_result_url: data.firstResultUrl } : {}),
     }),
   );
 }

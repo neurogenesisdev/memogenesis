@@ -186,12 +186,15 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure formulas, abstract concepts, or meta-learning content
-- Good: "DNA double helix molecule structure", "ancient Roman Colosseum architecture"
-- Bad: "biology" (too vague), "concept" (generic)
+- NEVER use single technical terms as queries
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or return null
+- Return null for pure definitions, statistics, or abstract concepts
+- Good: "world map with pins geography", "painting hanging museum wall"
+- Bad: "photosynthesis" (single term), "concept diagram" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

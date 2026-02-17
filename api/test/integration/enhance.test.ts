@@ -497,8 +497,8 @@ describe('POST /cards/enhance', () => {
       // Phase 4: Image URL is populated
       expect(enhancedCard?.image_url).toBe('https://images.unsplash.com/photo-1');
       expect(enhancedCard?.image_attribution).toBe('Photo by Test Photographer on Unsplash');
-      // No Claude enhancement — image_search_query should be null (fallback to extraction)
-      expect(enhancedCard?.image_search_query).toBeNull();
+      // No Claude enhancement — image_search_query is set to the fallback query used
+      expect(enhancedCard?.image_search_query).toBe('Q1');
       expect(json.usage?.cards_enhanced).toBe(1);
     });
   });

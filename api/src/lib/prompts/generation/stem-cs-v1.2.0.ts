@@ -18,7 +18,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'stem-cs';
 
 // =============================================================================
@@ -78,6 +78,8 @@ export interface StemCSMetadata {
   time_complexity?: string;               // Big-O notation
   space_complexity?: string;              // Big-O notation
   related_concepts?: string[];
+  image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -179,7 +181,9 @@ export const STEM_CS_OUTPUT_JSON_SCHEMA = {
                 common_mistake: { type: "string" },
                 time_complexity: { type: "string" },
                 space_complexity: { type: "string" },
-                related_concepts: { type: "array", items: { type: "string" } }
+                related_concepts: { type: "array", items: { type: "string" } },
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "field", "difficulty_level", "runnable"],
               additionalProperties: false
@@ -403,10 +407,27 @@ Apply 2-4 tags per card:
 
 ---
 
-## AUDIO AND IMAGE RECOMMENDATIONS
+## IMAGE RECOMMENDATIONS
 
-This domain is code-primary. Most cards do not benefit from TTS or images.
-Only set image_recommended in exceptional cases (e.g., a visual algorithm diagram).
+CS content is primarily text-based. Only set image_recommended in exceptional cases.
+
+### image_recommended: true
+Set for algorithm visualization (e.g., tree structures, graph traversals).
+Set for system architecture diagrams (e.g., client-server, microservices).
+Set for hardware concepts (e.g., CPU architecture, memory hierarchy).
+Do NOT set for code snippets, syntax, or pure logic.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "recursion", "binary tree")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "programmer debugging code monitor", "network cables server room"
+Bad: "binary tree" (single term), "algorithm concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 

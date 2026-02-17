@@ -23,7 +23,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'mem';
 
 // =============================================================================
@@ -78,6 +78,7 @@ export interface MemMetadata {
   historical_figure?: string;             // Creator/popularizer of technique
   related_techniques?: string[];
   image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -179,7 +180,8 @@ export const MEM_OUTPUT_JSON_SCHEMA = {
                 competition_relevant: { type: "boolean" },
                 historical_figure: { type: "string" },
                 related_techniques: { type: "array", items: { type: "string" } },
-                image_recommended: { type: "boolean" }
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "technique", "difficulty_level", "requires_personal_imagery"],
               additionalProperties: false
@@ -418,10 +420,22 @@ Apply 2-4 tags per card:
 Set the optional image_recommended field in mem_metadata when a card would benefit from visual media.
 
 ### image_recommended: true
-Set for memory palace technique cards (visualization examples).
-Set for cards where spatial/visual memory is the topic.
-Note: The USER creates their own personal images. This flag indicates
-that an EXAMPLE image demonstrating the concept would help learning.
+Set for visualization techniques (memory palace, peg system imagery).
+Set for encoding examples that involve vivid mental pictures.
+Set for historical memory champions or competition scenes.
+Do NOT set for abstract principles, definitions, or step sequences.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "mnemonics", "encoding")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "person walking through doorway memory palace", "mental map visualization"
+Bad: "mnemonics" (single term), "memory concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -573,7 +587,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             difficulty_level: "beginner",
             requires_personal_imagery: true,
             application_domain: "general",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: "person walking through grand doorway memory palace"
           }
         },
         {

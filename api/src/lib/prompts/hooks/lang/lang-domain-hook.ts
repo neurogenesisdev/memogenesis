@@ -76,10 +76,28 @@ Set for context cards where a scene would aid memory.
 Do NOT set for abstract concepts, grammar particles, or adverbs.
 
 ### image_search_query: string | null
-When image_recommended is true, provide a 3-5 word English query for Unsplash image search. When image_recommended is false or absent, set to null.
-- GOOD: "person eating food chopsticks", "wooden table furniture room", "japanese meal table before eating"
-- BAD: "食べる" (not English), "eating" (too vague), "a person who is happily eating delicious Japanese food at a restaurant" (too long)
-Both cards in a bidirectional pair MUST share the same image_search_query value.`,
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+
+Rules:
+- NEVER use dictionary definitions as queries
+- NEVER use the source language words as the query
+- For verbs: describe a person PERFORMING the action
+- For nouns: describe the object IN CONTEXT / IN USE
+- For adjectives: describe a scene EXHIBITING the quality
+- For abstract concepts: describe a REAL-WORLD SCENARIO where the concept manifests, or set image_recommended to false
+
+Examples:
+- 食べる → "person eating meal with chopsticks"
+- 抱える → "parent holding child in arms"
+- 犬 → "golden retriever dog playing park"
+- 静か → "peaceful zen garden morning"
+- 約束 → "two people shaking hands agreement"
+- 悲しい → "person sitting alone rainy window"
+
+BAD: "食べる" (not English), "eating" (too vague), "hold carry" (dictionary definition)
+
+Both cards in a bidirectional pair MUST share the same image_search_query value.
+When image_recommended is false or absent, set to null.`,
 
   taggingRules: `## TAGGING CONVENTIONS
 
@@ -125,7 +143,7 @@ export function buildLangOutputSchema(subHook: LangHook): Record<string, unknown
     image_recommended: { type: 'boolean' },
     image_search_query: {
       type: ['string', 'null'],
-      description: '3-5 word English image search query for Unsplash, or null if no visual exists',
+      description: '3-8 word English image search query for Unsplash, or null if no visual exists',
     },
   };
 

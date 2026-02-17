@@ -94,7 +94,7 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               audio_recommended: true,
-              image_search_query: null,
+              image_search_query: 'two people greeting with folded hands',
             },
           },
           {
@@ -115,14 +115,14 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               audio_recommended: true,
-              image_search_query: null,
+              image_search_query: 'two people greeting with folded hands',
             },
           },
         ],
         unsuitable_content: [],
       },
       explanation:
-        'Hindi vocabulary uses Devanagari script with romanization in fc-reading. fc-target class used instead of fc-jp. CEFR proficiency level instead of JLPT. No <ruby> tags. image_search_query is null for abstract greetings.',
+        'Hindi vocabulary uses Devanagari script with romanization in fc-reading. fc-target class used instead of fc-jp. CEFR proficiency level instead of JLPT. No <ruby> tags. image_search_query describes a concrete greeting scene.',
     },
     {
       name: 'german_vocabulary',
@@ -149,7 +149,7 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               image_recommended: true,
-              image_search_query: 'wooden table furniture room',
+              image_search_query: 'wooden dining table in kitchen',
             },
           },
           {
@@ -170,7 +170,7 @@ Back:
               proficiency_level: 'A1',
               word_type: 'vocab',
               image_recommended: true,
-              image_search_query: 'wooden table furniture room',
+              image_search_query: 'wooden dining table in kitchen',
             },
           },
         ],

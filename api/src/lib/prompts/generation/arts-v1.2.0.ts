@@ -1,8 +1,13 @@
 /**
  * ARTS Domain Prompt - Arts & Humanities Flashcard Generation
  *
- * Version: 1.2.0
+ * Version: 1.3.0
  * Domain: arts (visual arts, music, literature, architecture, etc.)
+ *
+ * Changes from v1.2.0:
+ * - Added image_search_query field to ArtsMetadata, JSON Schema, and prompt instructions
+ * - Updated "AUDIO AND IMAGE RECOMMENDATIONS" section with image_search_query guidance
+ * - Added image_search_query to few-shot example with image_recommended: true
  *
  * Changes from v1.0.0:
  * - Rule 6: New "Structured HTML Output" rule requiring fc-* CSS classes
@@ -11,13 +16,13 @@
  * - JSON schema front/back descriptions note HTML content
  * - No <ruby> tags — those are LANG-domain only
  *
- * @version 1.2.0
+ * @version 1.3.0
  * @domain ARTS
  * @clozePolicy avoid (visual/recognition format preferred)
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'arts';
 
 // =============================================================================
@@ -82,6 +87,7 @@ export interface ArtsMetadata {
   related_artists?: string[];
   image_recommended?: boolean;            // Does this card benefit from an image?
   audio_recommended?: boolean;            // Does this card benefit from audio?
+  image_search_query?: string | null;     // 3-8 word English query for Unsplash stock photo, or null
 }
 
 export interface ConfidenceScores {
@@ -188,7 +194,8 @@ export const ARTS_OUTPUT_JSON_SCHEMA = {
                 related_works: { type: "array", items: { type: "string" } },
                 related_artists: { type: "array", items: { type: "string" } },
                 image_recommended: { type: "boolean" },
-                audio_recommended: { type: "boolean" }
+                audio_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "field", "difficulty_level"],
               additionalProperties: false
@@ -405,16 +412,28 @@ Apply 2-4 tags per card:
 
 ## AUDIO AND IMAGE RECOMMENDATIONS
 
-Set these optional boolean fields in arts_metadata to indicate when TTS audio or images would enhance the card.
-
 ### audio_recommended: true
-Set for music identification cards (composer, piece, era).
-Set for musical term definitions that benefit from audio examples.
+Set for music theory cards (recognize instruments, forms, genres by sound).
+Set for specific compositions or performances.
+Do NOT set for visual art, architecture, or literature.
 
 ### image_recommended: true
-Set for ALL identification_card types — visual recognition IS the skill.
-Set for artist cards where recognizing their style matters.
-Set for architecture and work cards with visual components.
+Set for visual art identification (paintings, sculptures, buildings).
+Set for artist recognition or style comparison.
+Set for architectural landmarks.
+Do NOT set for music theory, literary analysis, or philosophical concepts.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "impressionism", "sonata")
+- For artworks: describe the visual appearance or subject matter
+- For architecture: describe the building or space
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "oil painting on canvas easel", "orchestra performing concert hall"
+Bad: "impressionism" (single term), "art concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -460,7 +479,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             medium: "oil on canvas",
             date_created: "1889",
             location: "Museum of Modern Art, New York City",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: 'swirling night sky painting village cypress tree'
           }
         },
         {

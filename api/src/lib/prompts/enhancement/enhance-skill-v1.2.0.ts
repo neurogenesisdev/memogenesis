@@ -188,12 +188,14 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure procedural checklists, abstract methodology descriptions
-- Good: "chef knife cutting vegetables kitchen", "woodworking dovetail joint handsaw"
-- Bad: "cooking" (too vague), "skill" (generic)
+- NEVER use single technical terms as queries (e.g., "castling", "mise en place")
+- For techniques: describe someone PERFORMING the action
+- For equipment: describe the tool or gear IN USE
+- Return null for rules, strategies, or abstract concepts
+- Good: "chef cutting vegetables kitchen", "chess player studying board"
+- Bad: "castling" (single term), "cooking technique" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

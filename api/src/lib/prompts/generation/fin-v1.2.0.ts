@@ -18,7 +18,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'fin';
 
 // =============================================================================
@@ -90,6 +90,8 @@ export interface FinMetadata {
   gaap_ifrs_difference?: boolean;         // Does this differ between GAAP and IFRS?
   related_concepts?: string[];
   exam_weight?: 'high' | 'medium' | 'low'; // Exam importance
+  image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -198,7 +200,9 @@ export const FIN_OUTPUT_JSON_SCHEMA = {
                 ethical_violation: { type: "string" },
                 gaap_ifrs_difference: { type: "boolean" },
                 related_concepts: { type: "array", items: { type: "string" } },
-                exam_weight: { type: "string", enum: ["high", "medium", "low"] }
+                exam_weight: { type: "string", enum: ["high", "medium", "low"] },
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "field", "difficulty_level"],
               additionalProperties: false
@@ -428,10 +432,27 @@ Apply 2-4 tags per card:
 
 ---
 
-## AUDIO AND IMAGE RECOMMENDATIONS
+## IMAGE RECOMMENDATIONS
 
-This domain is text-primary. Most cards do not benefit from TTS or images.
-Only set image_recommended in exceptional cases (e.g., a visual chart or graph).
+Finance content is primarily text-based. Only set image_recommended in exceptional cases.
+
+### image_recommended: true
+Set for financial charts, graphs, and visual data representations.
+Set for market/trading floor imagery.
+Set for financial instruments with physical form (currency, bonds).
+Do NOT set for formulas, ratios, definitions, or abstract financial concepts.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "amortization", "derivative")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "stock market trading floor screens", "accountant reviewing spreadsheet"
+Bad: "amortization" (single term), "finance concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 

@@ -191,12 +191,14 @@ IMPORTANT: Code blocks MUST use \`<pre><code class="language-{lang}">\` tags, NO
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure syntax definitions, abstract complexity notation
-- Good: "binary search algorithm sorted array diagram", "network packets data transfer cables"
-- Bad: "O(n log n)" (notation, not visual), "computer science" (too vague)
+- NEVER use single technical terms as queries (e.g., "recursion", "binary tree")
+- For system concepts: describe the physical infrastructure or setup
+- For algorithms: describe someone INTERACTING with a computer or diagram
+- Return null for code snippets, syntax rules, or pure logic
+- Good: "programmer debugging code monitor", "network cables server room"
+- Bad: "binary tree" (single term), "algorithm concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

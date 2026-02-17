@@ -159,6 +159,7 @@ export const GeneralMetadataSchema = z.object({
   difficulty_level: z.enum(['basic', 'intermediate', 'advanced']),
   related_concepts: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(), // Image hint: figures, landmarks, specimens
+  image_search_query: z.string().nullish(),
 });
 
 export type GeneralMetadata = z.infer<typeof GeneralMetadataSchema>;
@@ -243,6 +244,7 @@ export const MedMetadataSchema = z.object({
   drug_class: z.string().optional(),
   distinguishing_features: z.string().optional(),
   image_recommended: z.boolean().optional(), // Image hint: anatomy, pathology, findings
+  image_search_query: z.string().nullish(),
 });
 
 export type MedMetadata = z.infer<typeof MedMetadataSchema>;
@@ -346,6 +348,7 @@ export const StemMMetadataSchema = z.object({
   related_formulas: z.array(z.string()).optional(),
   prerequisites: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(), // Image hint: geometry, graphs, diagrams
+  image_search_query: z.string().nullish(),
 });
 
 export type StemMMetadata = z.infer<typeof StemMMetadataSchema>;
@@ -475,6 +478,8 @@ export const StemCSMetadataSchema = z.object({
   time_complexity: z.string().optional(),
   space_complexity: z.string().optional(),
   related_concepts: z.array(z.string()).optional(),
+  image_recommended: z.boolean().optional(),
+  image_search_query: z.string().nullish(),
 });
 
 export type StemCSMetadata = z.infer<typeof StemCSMetadataSchema>;
@@ -622,6 +627,8 @@ export const FinMetadataSchema = z.object({
   gaap_ifrs_difference: z.boolean().optional(),
   related_concepts: z.array(z.string()).optional(),
   exam_weight: z.enum(['high', 'medium', 'low']).optional(),
+  image_recommended: z.boolean().optional(),
+  image_search_query: z.string().nullish(),
 });
 
 export type FinMetadata = z.infer<typeof FinMetadataSchema>;
@@ -746,6 +753,8 @@ export const LawMetadataSchema = z.object({
   related_rules: z.array(z.string()).optional(),
   bar_tested: z.boolean().optional(),
   mnemonic: z.string().optional(),
+  image_recommended: z.boolean().optional(),
+  image_search_query: z.string().nullish(),
 });
 
 export type LawMetadata = z.infer<typeof LawMetadataSchema>;
@@ -880,6 +889,7 @@ export const ArtsMetadataSchema = z.object({
   related_artists: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(), // Image hint: visual identification cards
   audio_recommended: z.boolean().optional(), // Audio hint: music identification cards
+  image_search_query: z.string().nullish(),
 });
 
 export type ArtsMetadata = z.infer<typeof ArtsMetadataSchema>;
@@ -986,6 +996,7 @@ export const SkillMetadataSchema = z.object({
   difficulty_level: SkillDifficultySchema,
   situation_context: z.string().optional(),
   image_recommended: z.boolean().optional(), // Image hint: positions, form, techniques
+  image_search_query: z.string().nullish(),
   equipment_needed: z.array(z.string()).optional(),
   safety_note: z.string().optional(),
   common_mistakes: z.array(z.string()).optional(),
@@ -1116,6 +1127,7 @@ export const MemMetadataSchema = z.object({
   historical_figure: z.string().optional(),
   related_techniques: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(), // Image hint: visualization examples
+  image_search_query: z.string().nullish(),
 });
 
 export type MemMetadata = z.infer<typeof MemMetadataSchema>;

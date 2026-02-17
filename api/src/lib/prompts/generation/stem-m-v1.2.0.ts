@@ -17,7 +17,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'stem-m';
 
 // =============================================================================
@@ -57,6 +57,7 @@ export interface StemMMetadata {
   related_formulas?: string[];               // Cross-references
   prerequisites?: string[];                  // Required knowledge
   image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -157,7 +158,8 @@ export const STEM_M_OUTPUT_JSON_SCHEMA = {
                 application_context: { type: "string" },
                 related_formulas: { type: "array", items: { type: "string" } },
                 prerequisites: { type: "array", items: { type: "string" } },
-                image_recommended: { type: "boolean" }
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["card_subtype", "field", "difficulty_level"],
               additionalProperties: false
@@ -386,10 +388,22 @@ Apply 2-4 tags per card:
 Set the optional image_recommended field in stem_m_metadata when a card would benefit from visual media.
 
 ### image_recommended: true
-Set for geometry cards (shapes, diagrams, proofs).
-Set for calculus cards with graphs (limits, derivatives visualized).
-Set for trigonometry cards (unit circle, angle diagrams).
-Do NOT set for pure formula recall or abstract definitions.
+Set for geometric figures, shapes, and constructions.
+Set for graph sketches, function curves, coordinate geometry.
+Set for visual proofs and diagram-based concepts.
+Do NOT set for pure formulas, definitions, or algebraic manipulations.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "derivative", "integral")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "geometric shapes drawn on whiteboard", "calculus graph curve on paper"
+Bad: "quadratic formula" (single term), "math concept" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -480,7 +494,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             card_subtype: "property_card",
             field: "algebra",
             difficulty_level: "precalculus",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: 'parabola curve graph on paper'
           }
         }
       ],

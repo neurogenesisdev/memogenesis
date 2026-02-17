@@ -242,13 +242,16 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
+- NEVER use dictionary definitions or single technical terms as queries
+- For verbs/actions: describe a person PERFORMING the action
+- For nouns/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or return null
 - Return null for pure formulas, abstract concepts, or meta-learning content
 - Always generate for every card — costs minimal tokens, enables later image search
-- Good: "mother holding child in arms", "courtroom judge legal document"
-- Bad: "hold carry" (too literal), "mitochondria" (single word, too vague), "abstract concept" (generic)
+- Good: "parent holding child in arms", "doctor examining patient stethoscope"
+- Bad: "hold carry" (dictionary definition), "mitochondria" (single term), "abstract concept" (generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

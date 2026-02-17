@@ -189,12 +189,14 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure mnemonic technique definitions, abstract encoding strategies
-- Good: "memory palace ancient Roman building interior", "mind map colorful diagram brainstorm"
-- Bad: "memory" (too vague), "encoding" (abstract)
+- NEVER use single technical terms as queries (e.g., "mnemonics", "encoding")
+- For visualization techniques: describe the physical scene or setting
+- For encoding examples: describe the vivid mental picture concretely
+- Return null for abstract principles, definitions, or step sequences
+- Good: "person walking through doorway memory palace", "mental map visualization"
+- Bad: "mnemonics" (single term), "memory concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

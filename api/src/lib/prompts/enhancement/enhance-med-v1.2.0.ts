@@ -196,12 +196,15 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure drug interaction lists, abstract pharmacokinetic concepts
-- Good: "metformin diabetes medication pill bottle", "heart anatomy cross section diagram"
-- Bad: "pharmacology" (too vague), "drug" (generic)
+- NEVER use single technical terms as queries (e.g., "tachycardia", "hepatomegaly")
+- For procedures: describe someone PERFORMING the action
+- For anatomy/pathology: describe the specimen or structure IN CONTEXT
+- For abstract mechanisms: describe a REAL-WORLD SCENARIO, or return null
+- Return null for drug interactions, pharmacokinetics, or pure mechanism pathways
+- Good: "doctor examining patient stethoscope", "red blood cells microscope slide"
+- Bad: "tachycardia" (single term), "medical concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

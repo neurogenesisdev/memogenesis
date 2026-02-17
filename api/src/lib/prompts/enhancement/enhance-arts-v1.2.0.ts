@@ -189,12 +189,15 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure music theory notation, abstract aesthetic concepts
-- Good: "Starry Night Van Gogh painting", "Baroque cathedral interior architecture"
-- Bad: "art" (too vague), "sonata form" (abstract music structure)
+- NEVER use single technical terms as queries (e.g., "impressionism", "sonata")
+- For artworks: describe the visual appearance or subject matter
+- For architecture: describe the building or space
+- For music: describe the performance or instrument scene
+- Return null for philosophical concepts or literary analysis
+- Good: "oil painting on canvas easel", "orchestra performing concert hall"
+- Bad: "impressionism" (single term), "art concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-16 (Session 26 — per-section TTS extraction)*
+*Last updated: 2026-02-16 (Session 27 — image pipeline fix)*
 
 ---
 
@@ -107,8 +107,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
 | Domain prompts (v1.0.0) | 🗑️ Deleted | Superseded by v1.2.0; removed in structural refactor (Session 20) |
-| Domain prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — 9 domains in `generation/` (LANG uses hooks) |
-| TTS/Image hints | ✅ Added | `audio_recommended`, `image_recommended` optional fields in all domain metadata |
+| Domain prompts (v1.3.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — 9 domains in `generation/` (LANG uses hooks); `image_search_query` in all |
+| TTS/Image hints | ✅ Added | `audio_recommended`, `image_recommended`, `image_search_query` optional fields in all domain metadata |
 | Card validators | ✅ Created | `src/services/cardValidator.ts` — Validators for all 10 domains |
 | `/cards/generate` endpoint | ✅ Created | `src/routes/generate.ts` — registry dispatch via `getGenerationConfig()`, LANG uses hook system |
 | Test fixtures | ✅ Created | Japanese vocabulary, general knowledge, medical content |
@@ -116,11 +116,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | URL content extraction | ⏳ Deferred | Client-side extraction sufficient for MVP |
 
 **Domain Metadata Fields**:
-- All domains include optional `audio_recommended?: boolean` and `image_recommended?: boolean` hints
-- LANG: pronunciation-focused content benefits from TTS
+- All domains include optional `audio_recommended?: boolean`, `image_recommended?: boolean`, and `image_search_query?: string | null` hints
+- `image_search_query`: 3-8 word English query describing a concrete photographable scene for Unsplash search
+- LANG: pronunciation-focused content benefits from TTS; bidirectional pairs share `image_search_query`
 - ARTS: visual identification cards and music content flagged appropriately
 - MED/GENERAL/STEM-M: diagrams, anatomy, graphs flagged for images
-- FIN/LAW/STEM-CS: text-primary with minimal media recommendations
+- FIN/LAW/STEM-CS: all now include `image_recommended` and `image_search_query` support
 
 ### Phase 3: Card Enhancement (Complete)
 
@@ -131,8 +132,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Domain-specific enhance prompts | ✅ Created | All 10 domains at v1.2.0 in `enhancement/` subdir |
 | Enhancement prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains + generic fallback |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
-| `/cards/enhance` endpoint | ✅ Created | `src/routes/enhance.ts` — registry dispatch via `getEnhancementConfig()`, TTS/images integrated |
-| `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts; used by image search before fallback extraction |
+| `/cards/enhance` endpoint | ✅ Created | `src/routes/enhance.ts` — registry dispatch via `getEnhancementConfig()`, TTS/images integrated, paired card grouping for deduped Unsplash calls |
+| `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts + 9 generation prompts; paired cards share one Unsplash call |
 | Unit tests | ✅ Created | Enhancement processor tests |
 | Integration tests | ✅ Created | Enhance endpoint tests |
 

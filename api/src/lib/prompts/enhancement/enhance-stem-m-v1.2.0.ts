@@ -189,12 +189,14 @@ When fix_formatting is requested, upgrade plain-text cards to structured HTML:
 
 ## ENHANCEMENT TYPE: image_search_query
 
-- Generate a 3-8 word English search query optimized for stock photo search (Unsplash)
+- Generate a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture
 - Must be English regardless of card language
-- Describe a CONCRETE VISUAL SCENE, not an abstract concept
-- Return null for pure mathematical formulas, abstract proofs, or notation definitions
-- Good: "pendulum swinging physics experiment", "calculus graph derivative tangent line"
-- Bad: "F=ma" (formula, not visual), "mathematics" (too vague)
+- NEVER use single technical terms as queries (e.g., "derivative", "integral")
+- For geometric concepts: describe the shape or construction IN CONTEXT
+- For applied math: describe a REAL-WORLD SCENARIO using the math
+- Return null for pure formulas, algebraic manipulations, or proofs
+- Good: "geometric shapes drawn on whiteboard", "calculus graph curve on paper"
+- Bad: "quadratic formula" (single term), "math concept" (too generic)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

@@ -18,7 +18,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'general';
 
 // =============================================================================
@@ -30,6 +30,7 @@ export interface GeneralMetadata {
   difficulty_level: 'basic' | 'intermediate' | 'advanced';
   related_concepts?: string[];
   image_recommended?: boolean;
+  image_search_query?: string | null;
 }
 
 export interface ConfidenceScores {
@@ -116,7 +117,8 @@ export const GENERAL_OUTPUT_JSON_SCHEMA = {
                   type: "array",
                   items: { type: "string" }
                 },
-                image_recommended: { type: "boolean" }
+                image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }
               },
               required: ["category", "difficulty_level"],
               additionalProperties: false
@@ -318,14 +320,24 @@ Apply 2-4 tags per card using hierarchical format:
 
 ## IMAGE RECOMMENDATIONS
 
-Set the optional image_recommended field in general_metadata when a card would benefit from visual media.
-
 ### image_recommended: true
 Set for historical figures (portraits).
 Set for landmarks, monuments, buildings.
 Set for animals, plants, scientific specimens.
 Set for artworks, flags, symbols, maps.
 Do NOT set for abstract concepts, dates, statistics, or definitions.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "photosynthesis", "mitosis")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "world map with pins geography", "painting hanging museum wall"
+Bad: "photosynthesis" (single term), "concept diagram" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -354,7 +366,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
           general_metadata: {
             category: "biology",
             difficulty_level: "basic",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: 'green plant leaf sunlight photosynthesis'
           }
         }
       ],

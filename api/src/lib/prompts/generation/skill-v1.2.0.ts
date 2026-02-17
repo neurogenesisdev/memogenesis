@@ -20,7 +20,7 @@
  * @bidirectional false
  */
 
-export const PROMPT_VERSION = '1.2.0';
+export const PROMPT_VERSION = '1.3.0';
 export const DOMAIN = 'skill';
 
 // =============================================================================
@@ -62,6 +62,7 @@ export interface SkillMetadata {
   difficulty_level: DifficultyLevel;
   situation_context?: string;           // The scenario setup
   image_recommended?: boolean;          // Does this benefit from an image/diagram?
+  image_search_query?: string | null;   // 3-8 word English query for Unsplash stock photo, or null
   equipment_needed?: string[];          // Required tools/equipment
   safety_note?: string;                 // Safety considerations
   common_mistakes?: string[];           // What to avoid
@@ -162,6 +163,7 @@ export const SKILL_OUTPUT_JSON_SCHEMA = {
                 difficulty_level: { type: "string", enum: ["beginner", "intermediate", "advanced", "expert"] },
                 situation_context: { type: "string" },
                 image_recommended: { type: "boolean" },
+                image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" },
                 equipment_needed: { type: "array", items: { type: "string" } },
                 safety_note: { type: "string" },
                 common_mistakes: { type: "array", items: { type: "string" } },
@@ -396,11 +398,23 @@ Apply 2-4 tags per card:
 Set the optional image_recommended field in skill_metadata when a card would benefit from visual media.
 
 ### image_recommended: true
-Set for board game positions (chess, Go).
-Set for sports technique cards (form, stance).
-Set for cooking technique cards (knife cuts, plating).
-Set for craft patterns and photography examples.
-Do NOT set for rules, abstract strategy, or terminology.
+Set for physical positions, stances, or body form (sports, yoga, martial arts).
+Set for equipment identification or setup.
+Set for board positions (chess, Go).
+Set for cooking techniques or plating.
+Do NOT set for rules, strategies, or abstract concepts.
+
+### image_search_query: string | null
+When image_recommended is true, provide a 3-8 word ENGLISH query describing a CONCRETE PHOTOGRAPHABLE SCENE — what a stock photographer would capture.
+- NEVER use single technical terms as queries (e.g., "castling", "mise en place")
+- For procedures/actions: describe someone PERFORMING the action
+- For structures/objects: describe the object IN CONTEXT / IN USE
+- For abstract concepts: describe a REAL-WORLD SCENARIO, or set to null
+
+Good: "chef cutting vegetables kitchen", "chess player studying board"
+Bad: "castling" (single term), "cooking technique" (too generic)
+
+When image_recommended is false, set to null.
 
 ---
 
@@ -442,6 +456,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             specific_skill: "chess",
             difficulty_level: "beginner",
             image_recommended: true,
+            image_search_query: "chess board king and rook endgame position",
             related_techniques: ["King and Queen checkmate", "two Rooks checkmate"]
           }
         },
@@ -459,6 +474,7 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             specific_skill: "chess",
             difficulty_level: "beginner",
             image_recommended: true,
+            image_search_query: "chess endgame rook forcing king to edge of board",
             practice_tip: "Practice this endgame against a computer until you can win from any starting position"
           }
         },
@@ -576,7 +592,8 @@ export const FEW_SHOT_EXAMPLES: FewShotExample[] = [
             specific_skill: "aperture control",
             difficulty_level: "beginner",
             situation_context: "Portrait photography with background blur",
-            image_recommended: true
+            image_recommended: true,
+            image_search_query: "portrait photo blurry background shallow depth of field"
           }
         },
         {

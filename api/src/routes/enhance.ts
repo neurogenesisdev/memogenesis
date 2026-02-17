@@ -15,7 +15,55 @@ import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
-import { extractTtsContent, extractBackTtsSections } from '../lib/htmlUtils';
+import { extractTtsContent, extractBackTtsSections, stripHtmlTags } from '../lib/htmlUtils';
+
+/**
+ * Extract the primary term from a card's HTML content.
+ * Uses fc-word for structured HTML, falls back to full stripped text.
+ */
+function extractPrimaryTerm(html: string): string {
+  const match = html.match(/<div[^>]*class="fc-word"[^>]*>([\s\S]*?)<\/div>/);
+  if (match?.[1]) return stripHtmlTags(match[1]).trim().toLowerCase();
+  return stripHtmlTags(html).trim().toLowerCase();
+}
+
+/**
+ * Group cards that are content-pairs (Basic + Basic Reverse).
+ * Uses fc-word extraction for structured HTML, substring matching for detection.
+ * Returns array of groups — each group shares one Unsplash call.
+ */
+function groupPairedCards(cards: EnhancedCardResponse[]): EnhancedCardResponse[][] {
+  const used = new Set<number>();
+  const groups: EnhancedCardResponse[][] = [];
+
+  for (let i = 0; i < cards.length; i++) {
+    const cardI = cards[i];
+    if (!cardI || used.has(i)) continue;
+    const group: EnhancedCardResponse[] = [cardI];
+    used.add(i);
+
+    const termI = extractPrimaryTerm(cardI.front);
+    if (termI.length < 2) { groups.push(group); continue; }
+
+    for (let j = i + 1; j < cards.length; j++) {
+      const cardJ = cards[j];
+      if (!cardJ || used.has(j)) continue;
+      const termJ = extractPrimaryTerm(cardJ.front);
+      if (termJ.length < 2) continue;
+
+      // Cross-containment: A's front term in B's back AND B's front term in A's back
+      const backI = stripHtmlTags(cardI.back).toLowerCase();
+      const backJ = stripHtmlTags(cardJ.back).toLowerCase();
+
+      if (backJ.includes(termI) && backI.includes(termJ) && termI !== termJ) {
+        group.push(cardJ);
+        used.add(j);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
 
 export const enhanceRoutes = new Hono<{
   Bindings: Env;
@@ -314,35 +362,68 @@ enhanceRoutes.post('/enhance', async (c) => {
     }
   }
 
-  // 6. Process images if requested (parallel with Promise.allSettled)
+  // 6. Process images if requested (group paired cards → one Unsplash call per group)
   if (enhancements.add_images) {
-    // Execute all image searches in parallel
+    const groups = groupPairedCards(enhancedCards);
+
     const imageResults = await Promise.allSettled(
-      enhancedCards.map(async (card) => {
-        const searchQuery = card.image_search_query
-          ? card.image_search_query.slice(0, 100)
-          : await extractSearchQuery(extractTtsContent(card.front, domain), requestId, c.env);
+      groups.map(async (group) => {
+        // group always has at least one element (from groupPairedCards)
+        const representative = group[0]!;
+        const searchQuery = representative.image_search_query
+          ? representative.image_search_query.slice(0, 100)
+          : await extractSearchQuery(
+              extractTtsContent(representative.front, domain),
+              requestId,
+              c.env,
+            );
+
+        console.warn(JSON.stringify({
+          event: 'image_query_resolved',
+          request_id: requestId,
+          card_ids: group.map((gc) => gc.id),
+          query: searchQuery,
+          query_source: representative.image_search_query ? 'claude' : 'fallback',
+          group_size: group.length,
+        }));
+
         const imageResult = await searchImages({ query: searchQuery, requestId }, c.env);
-        return { card, imageResult };
+        return { group, imageResult, searchQuery };
       }),
     );
 
-    // Process results and update cards
     for (const settledResult of imageResults) {
       if (settledResult.status === 'fulfilled') {
-        const { card, imageResult } = settledResult.value;
+        const { group, imageResult, searchQuery } = settledResult.value;
         if (imageResult) {
-          card.image_url = imageResult.url;
-          card.image_attribution = imageResult.attribution;
-
-          // Trigger download for Unsplash ToS compliance (fire-and-forget)
+          for (const card of group) {
+            card.image_url = imageResult.url;
+            card.image_attribution = imageResult.attribution;
+            card.image_search_query = searchQuery;
+          }
           triggerDownload(imageResult.downloadLocation, c.env);
 
-          // Record image usage
-          await recordUsage(userId, 'image', product_source, 1, 0, supabase);
+          for (const card of group) {
+            await recordUsage(userId, 'image', product_source, 1, 0, supabase);
+            console.warn(JSON.stringify({
+              event: 'image_attached',
+              request_id: requestId,
+              card_id: card.id,
+              query: searchQuery,
+              image_url: imageResult.url,
+            }));
+          }
+        } else {
+          for (const card of group) {
+            console.warn(JSON.stringify({
+              event: 'image_no_results',
+              request_id: requestId,
+              card_id: card.id,
+              query: searchQuery,
+            }));
+          }
         }
       } else {
-        // Log failure but continue
         const error = settledResult.reason;
         if (error instanceof UnsplashError) {
           console.error(JSON.stringify({
