@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stripHtmlTags, isFcHtml, extractTtsContent, extractBackTtsSections } from '../../../src/lib/htmlUtils';
+import { stripHtmlTags, isFcHtml, extractTtsContent, extractBackTtsSections, redactClozeForTts } from '../../../src/lib/htmlUtils';
 
 describe('stripHtmlTags', () => {
   it('removes div tags and returns plain text', () => {
@@ -336,5 +336,40 @@ describe('isFcHtml', () => {
   it('returns false for HTML without fc- classes', () => {
     expect(isFcHtml('<div class="my-class">text</div>')).toBe(false);
     expect(isFcHtml('<b>bold</b>')).toBe(false);
+  });
+});
+
+describe('redactClozeForTts', () => {
+  it('replaces single cloze deletion with "blank"', () => {
+    expect(redactClozeForTts('The {{c1::mitochondria}} is the powerhouse'))
+      .toBe('The blank is the powerhouse');
+  });
+
+  it('replaces cloze with hint', () => {
+    expect(redactClozeForTts('The {{c1::mitochondria::organelle}} is the powerhouse'))
+      .toBe('The blank is the powerhouse');
+  });
+
+  it('replaces multiple cloze deletions', () => {
+    expect(redactClozeForTts('{{c1::Paris}} is the capital of {{c2::France}}'))
+      .toBe('blank is the capital of blank');
+  });
+
+  it('handles different cloze numbers', () => {
+    expect(redactClozeForTts('{{c12::answer}}'))
+      .toBe('blank');
+  });
+
+  it('returns text unchanged when no cloze markers', () => {
+    expect(redactClozeForTts('plain text')).toBe('plain text');
+  });
+
+  it('handles cloze with HTML content inside', () => {
+    expect(redactClozeForTts('Test {{c1::<b>bold</b>}} here'))
+      .toBe('Test blank here');
+  });
+
+  it('handles empty string', () => {
+    expect(redactClozeForTts('')).toBe('');
   });
 });

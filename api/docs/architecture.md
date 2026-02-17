@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-16 (Session 27 — image pipeline fix)*
+*Last updated: 2026-02-17 (Session 28 — cloze TTS fix, FIN/MEM diagnostics)*
 
 ---
 

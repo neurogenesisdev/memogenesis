@@ -503,6 +503,167 @@ describe('POST /cards/enhance', () => {
     });
   });
 
+  describe('cloze card TTS behavior', () => {
+    it('redacts cloze answers in front TTS instead of revealing them', async () => {
+      const mockTTSResponse = new ArrayBuffer(100);
+      const mockR2 = TEST_ENV.TTS_CACHE as unknown as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+      mockR2.get.mockResolvedValue(null);
+      mockR2.put.mockResolvedValue(undefined);
+
+      // Track TTS requests to verify text content
+      const ttsTexts: string[] = [];
+      mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes('api.openai.com')) {
+          // Capture the TTS input text
+          if (init?.body) {
+            const body = JSON.parse(init.body as string) as { input: string };
+            ttsTexts.push(body.input);
+          }
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            arrayBuffer: () => Promise.resolve(mockTTSResponse),
+          });
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+      });
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'cloze-1',
+            front: 'The {{c1::mitochondria}} is the powerhouse of the cell',
+            back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">mitochondria</div></div></div>',
+            card_type: 'cloze',
+            existing_tags: [],
+            existing_notes: '',
+          },
+        ],
+        product_source: 'anki_addon',
+        enhancements: {
+          add_tts: true,
+          add_context: false,
+          add_tags: false,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+
+      // Verify that front TTS text does NOT contain the cloze answer
+      const frontTtsText = ttsTexts.find((t) => t.includes('blank'));
+      expect(frontTtsText).toBeDefined();
+      expect(frontTtsText).not.toContain('mitochondria');
+      expect(frontTtsText).toContain('blank');
+    });
+
+    it('generates normal front TTS for basic cards', async () => {
+      const mockTTSResponse = new ArrayBuffer(100);
+      const mockR2 = TEST_ENV.TTS_CACHE as unknown as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+      mockR2.get.mockResolvedValue(null);
+      mockR2.put.mockResolvedValue(undefined);
+
+      const ttsTexts: string[] = [];
+      mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes('api.openai.com')) {
+          if (init?.body) {
+            const body = JSON.parse(init.body as string) as { input: string };
+            ttsTexts.push(body.input);
+          }
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            arrayBuffer: () => Promise.resolve(mockTTSResponse),
+          });
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+      });
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'basic-1',
+            front: 'What is the powerhouse of the cell?',
+            back: 'mitochondria',
+            card_type: 'basic',
+            existing_tags: [],
+            existing_notes: '',
+          },
+        ],
+        product_source: 'anki_addon',
+        enhancements: {
+          add_tts: true,
+          add_context: false,
+          add_tags: false,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+
+      // Verify that front TTS reads the full question (no "blank")
+      const frontTtsText = ttsTexts.find((t) => t.includes('powerhouse'));
+      expect(frontTtsText).toBeDefined();
+      expect(frontTtsText).not.toContain('blank');
+    });
+
+    it('defaults to basic when card_type is omitted (backward compatible)', async () => {
+      const mockTTSResponse = new ArrayBuffer(100);
+      const mockR2 = TEST_ENV.TTS_CACHE as unknown as { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+      mockR2.get.mockResolvedValue(null);
+      mockR2.put.mockResolvedValue(undefined);
+
+      const ttsTexts: string[] = [];
+      mockFetch.mockImplementation((url: string, init?: RequestInit) => {
+        if (url.includes('api.openai.com')) {
+          if (init?.body) {
+            const body = JSON.parse(init.body as string) as { input: string };
+            ttsTexts.push(body.input);
+          }
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            arrayBuffer: () => Promise.resolve(mockTTSResponse),
+          });
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+      });
+
+      const app = await createTestApp();
+      const res = await postEnhance(app, {
+        cards: [
+          {
+            id: 'no-type-1',
+            front: 'What is photosynthesis?',
+            back: 'The process by which plants convert sunlight',
+            // card_type omitted — should default to 'basic'
+            existing_tags: [],
+            existing_notes: '',
+          },
+        ],
+        product_source: 'anki_addon',
+        enhancements: {
+          add_tts: true,
+          add_context: false,
+          add_tags: false,
+          fix_formatting: false,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as EnhanceResponseBody;
+      expect(json.enhanced_cards).toHaveLength(1);
+      // Should generate front TTS normally (not redacted)
+      expect(ttsTexts.some((t) => t.includes('photosynthesis'))).toBe(true);
+    });
+  });
+
   describe('Claude API error handling', () => {
     it('returns 504 on Claude timeout', async () => {
       mockFetch.mockImplementation(() => {

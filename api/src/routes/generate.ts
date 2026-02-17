@@ -240,12 +240,13 @@ generateRoutes.post('/generate', async (c) => {
         prompt_version: domainConfig.promptVersion,
         domain,
         raw_length: claudeResponse.content.length,
+        raw_preview: claudeResponse.content.slice(0, 200),
       }),
     );
     return c.json(
       {
         request_id: requestId,
-        error: 'Card generation produced invalid output. Please try again.',
+        error: 'Card generation failed: malformed AI response. Please try again.',
         code: 'INTERNAL_ERROR',
       },
       500,
@@ -267,7 +268,7 @@ generateRoutes.post('/generate', async (c) => {
     return c.json(
       {
         request_id: requestId,
-        error: 'Card generation produced invalid output. Please try again.',
+        error: 'Card generation failed: output did not match expected schema. Please try again.',
         code: 'INTERNAL_ERROR',
       },
       500,

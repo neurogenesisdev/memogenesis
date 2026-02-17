@@ -613,6 +613,198 @@ describe('POST /cards/generate', () => {
     });
   });
 
+  describe('FIN domain — successful generation', () => {
+    function makeValidFinCardOutput() {
+      return {
+        front: 'What is the current ratio formula?',
+        back: 'Current Ratio = Current Assets / Current Liabilities',
+        card_type: 'basic',
+        tags: ['field::accounting', 'subtype::ratio', 'difficulty::foundational'],
+        notes: 'A liquidity ratio measuring ability to pay short-term obligations.',
+        source_quote: 'Current ratio is calculated by dividing current assets by current liabilities.',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        fin_metadata: {
+          card_subtype: 'ratio_card',
+          field: 'accounting',
+          difficulty_level: 'foundational',
+        },
+      };
+    }
+
+    it('generates FIN domain cards successfully', async () => {
+      const cardOutput = makeValidFinCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Current ratio is calculated by dividing current assets by current liabilities.',
+        content_type: 'text',
+        domain: 'fin',
+        product_source: 'anki_addon',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+    });
+
+    it('rejects FIN cards with low confidence scores', async () => {
+      const validCard = makeValidFinCardOutput();
+      const invalidCard = {
+        ...makeValidFinCardOutput(),
+        front: 'Explain finance',
+        confidence_scores: { atomicity: 0.5, self_contained: 0.6 },
+      };
+      const claudeContent = makeClaudeOutput([validCard, invalidCard]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test finance content',
+        content_type: 'text',
+        domain: 'fin',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.rejected).toHaveLength(1);
+    });
+
+    it('handles FIN cards with all optional metadata fields', async () => {
+      const cardOutput = {
+        ...makeValidFinCardOutput(),
+        fin_metadata: {
+          card_subtype: 'formula_card' as const,
+          field: 'corporate_finance' as const,
+          difficulty_level: 'advanced' as const,
+          standard: 'gaap' as const,
+          certification_focus: 'cfa_level1' as const,
+          formula_latex: 'CR = \\frac{CA}{CL}',
+          variables: { CA: 'Current Assets', CL: 'Current Liabilities' },
+          gaap_ifrs_difference: false,
+          exam_weight: 'high' as const,
+          image_recommended: false,
+          image_search_query: 'financial ratio chart balance sheet',
+        },
+      };
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test finance content',
+        content_type: 'text',
+        domain: 'fin',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+    });
+  });
+
+  describe('MEM domain — successful generation', () => {
+    function makeValidMemCardOutput() {
+      return {
+        front: 'What is the Method of Loci technique?',
+        back: 'A memory technique that associates items with specific locations along a familiar route',
+        card_type: 'basic',
+        tags: ['technique::method-of-loci', 'difficulty::beginner', 'subtype::technique-definition'],
+        notes: 'Also known as the Memory Palace technique.',
+        source_quote: 'The Method of Loci involves placing items to remember at locations along a familiar route.',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        mem_metadata: {
+          card_subtype: 'technique_definition',
+          technique: 'method_of_loci',
+          difficulty_level: 'beginner',
+          requires_personal_imagery: false,
+        },
+      };
+    }
+
+    it('generates MEM domain cards successfully', async () => {
+      const cardOutput = makeValidMemCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'The Method of Loci involves placing items to remember at locations along a familiar route.',
+        content_type: 'text',
+        domain: 'mem',
+        product_source: 'anki_addon',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+    });
+
+    it('rejects MEM cards with low confidence scores', async () => {
+      const validCard = makeValidMemCardOutput();
+      const invalidCard = {
+        ...makeValidMemCardOutput(),
+        front: 'Explain memory techniques',
+        confidence_scores: { atomicity: 0.5, self_contained: 0.6 },
+      };
+      const claudeContent = makeClaudeOutput([validCard, invalidCard]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test memory content',
+        content_type: 'text',
+        domain: 'mem',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.rejected).toHaveLength(1);
+    });
+
+    it('handles MEM cards with all optional metadata fields', async () => {
+      const cardOutput = {
+        ...makeValidMemCardOutput(),
+        mem_metadata: {
+          card_subtype: 'encoding_card' as const,
+          technique: 'pao_system' as const,
+          difficulty_level: 'competition' as const,
+          application_domain: 'numbers' as const,
+          requires_personal_imagery: true,
+          prerequisite_techniques: ['major_system'],
+          competition_relevant: true,
+          related_techniques: ['dominic_system'],
+          image_recommended: true,
+          image_search_query: 'memory palace technique visualization',
+        },
+      };
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test memory content',
+        content_type: 'text',
+        domain: 'mem',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+    });
+  });
+
   describe('MED domain — successful generation', () => {
     function makeValidMedCardOutput() {
       return {

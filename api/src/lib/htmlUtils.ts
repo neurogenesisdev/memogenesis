@@ -40,6 +40,17 @@ function stripClozeMarkers(text: string): string {
 }
 
 /**
+ * Redacts cloze answers for TTS: `{{c1::X}}` → `blank`, `{{c1::X::hint}}` → `blank`.
+ *
+ * Unlike `stripClozeMarkers()` which reveals the answer, this replaces cloze
+ * deletions with "blank" so TTS reads "The blank is the powerhouse" instead of
+ * revealing "The mitochondria is the powerhouse".
+ */
+export function redactClozeForTts(text: string): string {
+  return text.replace(/\{\{c\d+::.*?(?:::.*?)?\}\}/g, 'blank');
+}
+
+/**
  * Extracts TTS-relevant text from LANG domain cards using a whitelist approach.
  *
  * Priority 1: fc-jp / fc-target spans (explicit target-language markers).

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProductSourceSchema, CardDomainSchema } from './cards';
+import { ProductSourceSchema, CardDomainSchema, CardTypeSchema } from './cards';
 import { TTSVoiceSchema } from './assets';
 
 // ---------------------------------------------------------------------------
@@ -11,6 +11,7 @@ export const InputCardSchema = z
     id: z.string().min(1, 'Card ID is required'),
     front: z.string().min(1, 'Front field is required'),
     back: z.string().min(1, 'Back field is required'),
+    card_type: CardTypeSchema.default('basic'),
     existing_tags: z.array(z.string()).default([]),
     existing_notes: z.string().default(''),
   })

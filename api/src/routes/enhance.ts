@@ -15,7 +15,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
-import { extractTtsContent, extractBackTtsSections, stripHtmlTags } from '../lib/htmlUtils';
+import { extractTtsContent, extractBackTtsSections, stripHtmlTags, redactClozeForTts } from '../lib/htmlUtils';
 
 /**
  * Extract the primary term from a card's HTML content.
@@ -225,12 +225,13 @@ enhanceRoutes.post('/enhance', async (c) => {
           prompt_version: enhanceDomainConfig.promptVersion,
           domain,
           raw_length: claudeResponse.content.length,
+          raw_preview: claudeResponse.content.slice(0, 200),
         }),
       );
       return c.json(
         {
           request_id: requestId,
-          error: 'Card enhancement produced invalid output. Please try again.',
+          error: 'Card enhancement failed: malformed AI response. Please try again.',
           code: 'INTERNAL_ERROR',
         },
         500,
@@ -250,7 +251,7 @@ enhanceRoutes.post('/enhance', async (c) => {
       return c.json(
         {
           request_id: requestId,
-          error: 'Card enhancement produced invalid output. Please try again.',
+          error: 'Card enhancement failed: output did not match expected schema. Please try again.',
           code: 'INTERNAL_ERROR',
         },
         500,
@@ -292,7 +293,14 @@ enhanceRoutes.post('/enhance', async (c) => {
     const speed = domain === 'lang' ? 0.85 : enhancements.tts_speed;
     const { tts_language: language } = enhancements;
 
+    // Build card_type lookup from input cards
+    const cardTypeMap = new Map<string, string>();
+    for (const card of cards) {
+      cardTypeMap.set(card.id, card.card_type);
+    }
+
     // Build TTS tasks for all cards (front + per-section back)
+    // Skip front TTS for cloze cards — reading the front aloud would reveal the answer
     const ttsTasks = enhancedCards.flatMap((card) => {
       const tasks: Array<{
         card: EnhancedCardResponse;
@@ -300,9 +308,20 @@ enhanceRoutes.post('/enhance', async (c) => {
         text: string;
       }> = [];
 
-      const frontText = extractTtsContent(card.front, domain).slice(0, 500);
-      if (frontText.length > 0) {
-        tasks.push({ card, field: 'front', text: frontText });
+      const isCloze = cardTypeMap.get(card.id) === 'cloze';
+
+      if (!isCloze) {
+        const frontText = extractTtsContent(card.front, domain).slice(0, 500);
+        if (frontText.length > 0) {
+          tasks.push({ card, field: 'front', text: frontText });
+        }
+      } else {
+        // Cloze front: redact answers so TTS reads "blank" instead of the answer
+        const redactedFront = redactClozeForTts(card.front);
+        const frontText = extractTtsContent(redactedFront, domain).slice(0, 500);
+        if (frontText.length > 0) {
+          tasks.push({ card, field: 'front', text: frontText });
+        }
       }
 
       const { answer: answerText, example: exampleText } = extractBackTtsSections(card.back, domain);

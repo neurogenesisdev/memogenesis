@@ -30,6 +30,7 @@ function makeInputCard(overrides: Partial<InputCard> = {}): InputCard {
     id: 'card-1',
     front: 'What is the capital of France?',
     back: 'Paris',
+    card_type: 'basic',
     existing_tags: [],
     existing_notes: '',
     ...overrides,
