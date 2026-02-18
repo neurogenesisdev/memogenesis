@@ -11,6 +11,9 @@ import { JA_HOOK } from './lang/ja';
 import { DEFAULT_LANG_HOOK } from './lang/default';
 import { GENERAL_DOMAIN_HOOK } from './general/general-domain-hook';
 import { MEM_DOMAIN_HOOK } from './mem/mem-domain-hook';
+import { SKILL_DOMAIN_HOOK } from './skill/skill-domain-hook';
+import { ARTS_DOMAIN_HOOK } from './arts/arts-domain-hook';
+import { LAW_DOMAIN_HOOK } from './law/law-domain-hook';
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -28,6 +31,9 @@ registerHook(JA_HOOK);
 registerHook(DEFAULT_LANG_HOOK);
 registerHook(GENERAL_DOMAIN_HOOK);
 registerHook(MEM_DOMAIN_HOOK);
+registerHook(SKILL_DOMAIN_HOOK);
+registerHook(ARTS_DOMAIN_HOOK);
+registerHook(LAW_DOMAIN_HOOK);
 
 // ---------------------------------------------------------------------------
 // Lookup

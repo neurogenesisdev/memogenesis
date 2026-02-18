@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-18 (Session 29 — GENERAL/MEM hook migration)*
+*Last updated: 2026-02-18 (Session 30 — SKILL/ARTS/LAW hook migration)*
 
 ---
 
@@ -175,8 +175,13 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | MEM domain hook | ✅ Created | `src/lib/prompts/hooks/mem/mem-domain-hook.ts` — single-hook domain, re-exports `detectTechnique`, `isPersonalImageryList`, `MAJOR_SYSTEM_REFERENCE` |
 | GENERAL/MEM registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | GENERAL/MEM tests | ✅ Created | 54 new tests: hooks-general (22) + hooks-mem (32) |
+| SKILL domain hook | ✅ Created | `src/lib/prompts/hooks/skill/skill-domain-hook.ts` — single-hook domain, cloze AVOID, `promptVersion: '2.0.0'` |
+| ARTS domain hook | ✅ Created | `src/lib/prompts/hooks/arts/arts-domain-hook.ts` — single-hook domain, cloze AVOID, audio_recommended, `promptVersion: '2.0.0'` |
+| LAW domain hook | ✅ Created | `src/lib/prompts/hooks/law/law-domain-hook.ts` — single-hook domain, cloze PREFERRED, jurisdiction required, fc-source, `promptVersion: '2.0.0'` |
+| SKILL/ARTS/LAW registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
+| SKILL/ARTS/LAW tests | ✅ Created | 98 new tests: hooks-skill (32) + hooks-arts (31) + hooks-law (35) |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL and MEM are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 7 domains (MED, STEM-M, STEM-CS, FIN, LAW, ARTS, SKILL) still use monolithic v1.2.0 prompts.
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL, MEM, SKILL, ARTS, and LAW are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 4 domains (MED, STEM-M, STEM-CS, FIN) still use monolithic v1.2.0 prompts.
 
 ### Structural Refactor (Complete)
 

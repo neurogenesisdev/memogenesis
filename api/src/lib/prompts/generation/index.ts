@@ -56,20 +56,20 @@ import {
   PROMPT_VERSION as FIN_PROMPT_VERSION,
 } from './fin-v1.2.0';
 import {
-  buildSystemPrompt as buildLawSystemPrompt,
-  buildUserMessage as buildLawUserMessage,
-  PROMPT_VERSION as LAW_PROMPT_VERSION,
-} from './law-v1.2.0';
+  LAW_DOMAIN_HOOK,
+  buildLawOutputSchema,
+  buildLawUserMessage,
+} from '../hooks/law/law-domain-hook';
 import {
-  buildSystemPrompt as buildArtsSystemPrompt,
-  buildUserMessage as buildArtsUserMessage,
-  PROMPT_VERSION as ARTS_PROMPT_VERSION,
-} from './arts-v1.2.0';
+  ARTS_DOMAIN_HOOK,
+  buildArtsOutputSchema,
+  buildArtsUserMessage,
+} from '../hooks/arts/arts-domain-hook';
 import {
-  buildSystemPrompt as buildSkillSystemPrompt,
-  buildUserMessage as buildSkillUserMessage,
-  PROMPT_VERSION as SKILL_PROMPT_VERSION,
-} from './skill-v1.2.0';
+  SKILL_DOMAIN_HOOK,
+  buildSkillOutputSchema,
+  buildSkillUserMessage,
+} from '../hooks/skill/skill-domain-hook';
 import {
   MEM_DOMAIN_HOOK,
   buildMemOutputSchema,
@@ -151,9 +151,9 @@ registry.set('fin', {
 });
 
 registry.set('law', {
-  buildSystemPrompt: buildLawSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(LAW_DOMAIN_HOOK, undefined, buildLawOutputSchema()),
   buildUserMessage: buildLawUserMessage,
-  promptVersion: LAW_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: LawGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = LawGenerateOutputSchema.parse(output);
@@ -162,9 +162,9 @@ registry.set('law', {
 });
 
 registry.set('arts', {
-  buildSystemPrompt: buildArtsSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(ARTS_DOMAIN_HOOK, undefined, buildArtsOutputSchema()),
   buildUserMessage: buildArtsUserMessage,
-  promptVersion: ARTS_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: ArtsGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = ArtsGenerateOutputSchema.parse(output);
@@ -173,9 +173,9 @@ registry.set('arts', {
 });
 
 registry.set('skill', {
-  buildSystemPrompt: buildSkillSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(SKILL_DOMAIN_HOOK, undefined, buildSkillOutputSchema()),
   buildUserMessage: buildSkillUserMessage,
-  promptVersion: SKILL_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: SkillGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = SkillGenerateOutputSchema.parse(output);
