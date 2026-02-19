@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
 
@@ -19,6 +19,11 @@ vi.mock('../../src/lib/supabase', () => ({
 }));
 
 const mockFetch = vi.fn();
+
+beforeAll(async () => {
+  // Warm up dynamic imports to avoid cold-start timeout on first test
+  await createTestApp();
+}, 30_000);
 
 beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
