@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-18 (Session 30 — SKILL/ARTS/LAW hook migration)*
+*Last updated: 2026-02-19 (Session 31 — MED/FIN hook migration)*
 
 ---
 
@@ -180,8 +180,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | LAW domain hook | ✅ Created | `src/lib/prompts/hooks/law/law-domain-hook.ts` — single-hook domain, cloze PREFERRED, jurisdiction required, fc-source, `promptVersion: '2.0.0'` |
 | SKILL/ARTS/LAW registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | SKILL/ARTS/LAW tests | ✅ Created | 98 new tests: hooks-skill (32) + hooks-arts (31) + hooks-law (35) |
+| MED domain hook | ✅ Created | `src/lib/prompts/hooks/med/med-domain-hook.ts` — single-hook domain, cloze CONDITIONAL, fc-source, drug summary bullet format, `promptVersion: '2.0.0'` |
+| FIN domain hook | ✅ Created | `src/lib/prompts/hooks/fin/fin-domain-hook.ts` — single-hook domain, cloze CONDITIONAL, fc-formula, LaTeX, GAAP/IFRS, `promptVersion: '2.0.0'` |
+| MED/FIN registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
+| MED/FIN tests | ✅ Created | 68 new tests: hooks-med (34) + hooks-fin (34) |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL, MEM, SKILL, ARTS, and LAW are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 4 domains (MED, STEM-M, STEM-CS, FIN) still use monolithic v1.2.0 prompts.
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL, MEM, SKILL, ARTS, LAW, MED, and FIN are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 2 domains (STEM-M, STEM-CS) still use monolithic v1.2.0 prompts.
 
 ### Structural Refactor (Complete)
 

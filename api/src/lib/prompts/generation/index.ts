@@ -36,10 +36,10 @@ import {
   buildGeneralUserMessage,
 } from '../hooks/general/general-domain-hook';
 import {
-  buildSystemPrompt as buildMedSystemPrompt,
-  buildUserMessage as buildMedUserMessage,
-  PROMPT_VERSION as MED_PROMPT_VERSION,
-} from './med-v1.2.0';
+  MED_DOMAIN_HOOK,
+  buildMedOutputSchema,
+  buildMedUserMessage,
+} from '../hooks/med/med-domain-hook';
 import {
   buildSystemPrompt as buildStemMSystemPrompt,
   buildUserMessage as buildStemMUserMessage,
@@ -51,10 +51,10 @@ import {
   PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
 } from './stem-cs-v1.2.0';
 import {
-  buildSystemPrompt as buildFinSystemPrompt,
-  buildUserMessage as buildFinUserMessage,
-  PROMPT_VERSION as FIN_PROMPT_VERSION,
-} from './fin-v1.2.0';
+  FIN_DOMAIN_HOOK,
+  buildFinOutputSchema,
+  buildFinUserMessage,
+} from '../hooks/fin/fin-domain-hook';
 import {
   LAW_DOMAIN_HOOK,
   buildLawOutputSchema,
@@ -107,9 +107,9 @@ registry.set('general', {
 });
 
 registry.set('med', {
-  buildSystemPrompt: buildMedSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(MED_DOMAIN_HOOK, undefined, buildMedOutputSchema()),
   buildUserMessage: buildMedUserMessage,
-  promptVersion: MED_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: MedGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = MedGenerateOutputSchema.parse(output);
@@ -140,9 +140,9 @@ registry.set('stem-cs', {
 });
 
 registry.set('fin', {
-  buildSystemPrompt: buildFinSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(FIN_DOMAIN_HOOK, undefined, buildFinOutputSchema()),
   buildUserMessage: buildFinUserMessage,
-  promptVersion: FIN_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: FinGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = FinGenerateOutputSchema.parse(output);

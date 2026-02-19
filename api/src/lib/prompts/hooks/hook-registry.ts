@@ -14,6 +14,8 @@ import { MEM_DOMAIN_HOOK } from './mem/mem-domain-hook';
 import { SKILL_DOMAIN_HOOK } from './skill/skill-domain-hook';
 import { ARTS_DOMAIN_HOOK } from './arts/arts-domain-hook';
 import { LAW_DOMAIN_HOOK } from './law/law-domain-hook';
+import { MED_DOMAIN_HOOK } from './med/med-domain-hook';
+import { FIN_DOMAIN_HOOK } from './fin/fin-domain-hook';
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -34,6 +36,8 @@ registerHook(MEM_DOMAIN_HOOK);
 registerHook(SKILL_DOMAIN_HOOK);
 registerHook(ARTS_DOMAIN_HOOK);
 registerHook(LAW_DOMAIN_HOOK);
+registerHook(MED_DOMAIN_HOOK);
+registerHook(FIN_DOMAIN_HOOK);
 
 // ---------------------------------------------------------------------------
 // Lookup
