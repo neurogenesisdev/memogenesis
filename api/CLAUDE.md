@@ -2,7 +2,7 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 5 complete (per PRD: Setup/Auth, Generation, Enhancement, Assets, Structured Output & Hooks) + structural refactor
+- **Phase**: 5 complete (per PRD: Setup/Auth, Generation, Enhancement, Assets, Structured Output & Hooks) + structural refactor + enhancement hook migration
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
@@ -82,8 +82,8 @@ src/
 │   ├── htmlUtils.ts      # HTML stripping, TTS content extraction
 │   ├── prompts/
 │   │   ├── generation/   # 9 domain prompts + registry (index.ts)
-│   │   ├── enhancement/  # 10 domain prompts + fallback + registry (index.ts)
-│   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
+│   │   ├── enhancement/  # 10 monolithic reference prompts + fallback + registry (index.ts)
+│   │   └── hooks/        # Hook-based prompt architecture (all 10 domains — generation + enhancement)
 │   └── validation/       # Zod schemas by domain
 └── types/                # index.ts (shared), database.ts (generated)
 scripts/
@@ -117,11 +117,12 @@ docs/
 - Use `.strict()` to reject unknown fields
 
 ### Prompts
-- Generation: `src/lib/prompts/generation/{domain}-v{semver}.ts` — registry in `generation/index.ts`
-- Enhancement: `src/lib/prompts/enhancement/enhance[-{domain}]-v{semver}.ts` — registry in `enhancement/index.ts`
-- LANG generation: uses hook system in `src/lib/prompts/hooks/` (not the generation registry)
-- Export version: `export const PROMPT_VERSION = '1.2.0';`
-- Never edit in-place — increment version for changes
+- All 10 domains use hook-based architecture for both generation and enhancement (`promptVersion: '2.0.0'`)
+- Hooks: `src/lib/prompts/hooks/{domain}/{domain}-domain-hook.ts` (generation) + `{domain}-enhance-hook.ts` (enhancement)
+- Master assemblers: `hooks/master-base.ts` (generation) + `hooks/master-enhance-base.ts` (enhancement)
+- Registries: `generation/index.ts` → `getGenerationConfig()`, `enhancement/index.ts` → `getEnhancementConfig()`
+- Monolithic files (`generation/{domain}-v1.2.0.ts`, `enhancement/enhance-{domain}-v1.2.0.ts`) kept as reference — constants/schemas still imported by hooks
+- Never edit prompts in-place — increment version for changes
 - Route handlers import from registries, not individual prompt files
 
 ### Prompt HTML Output

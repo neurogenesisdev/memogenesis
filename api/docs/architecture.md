@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-19 (Session 32 — STEM-CS/STEM-M hook migration, all 10 domains complete)*
+*Last updated: 2026-02-19 (Session 33 — Enhancement hook migration complete, all 10 domains generation + enhancement)*
 
 ---
 
@@ -129,11 +129,10 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 |-----------|--------|-------|
 | Enhancement validation schemas | ✅ Created | `src/lib/validation/enhance.ts` — input/output schemas |
 | Enhancement prompt template | ✅ Created | `src/lib/prompts/enhancement/enhance-v1.2.0.ts` — domain-agnostic fallback |
-| Domain-specific enhance prompts | ✅ Created | All 10 domains at v1.2.0 in `enhancement/` subdir |
-| Enhancement prompts (v1.2.0) | ✅ Created | Structured HTML output with `fc-*` CSS classes — all 10 domains + generic fallback |
+| Domain-specific enhance prompts | ✅ Migrated | All 10 domains now hook-based (`promptVersion: '2.0.0'`); monolithic v1.2.0 files kept as reference |
 | Enhancement processor | ✅ Created | `src/services/enhancementProcessor.ts` — validation, merge, partial failure |
 | `/cards/enhance` endpoint | ✅ Created | `src/routes/enhance.ts` — registry dispatch via `getEnhancementConfig()`, TTS/images integrated, paired card grouping for deduped Unsplash calls |
-| `image_search_query` | ✅ Added | AI-generated image queries in all 11 enhance prompts + 9 generation prompts; paired cards share one Unsplash call |
+| `image_search_query` | ✅ Added | AI-generated image queries in all enhancement + generation prompts; paired cards share one Unsplash call |
 | Unit tests | ✅ Created | Enhancement processor tests |
 | Integration tests | ✅ Created | Enhance endpoint tests |
 
@@ -190,6 +189,30 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | STEM-CS/STEM-M tests | ✅ Created | 71 new tests: hooks-stem-cs (35) + hooks-stem-m (36) |
 
 **Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). All 9 non-LANG domains (GENERAL, MEM, SKILL, ARTS, LAW, MED, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). All 10 domains now use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
+
+### Enhancement Hook Architecture (Complete)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Enhancement hook type system | ✅ Created | `src/lib/prompts/hooks/types.ts` — `EnhancementDomainHook`, `EnhanceFewShotExample` interfaces |
+| Master enhance base | ✅ Created | `src/lib/prompts/hooks/master-enhance-base.ts` — universal enhance principles, 21-section assembly |
+| Enhance hook registry | ✅ Created | `src/lib/prompts/hooks/enhance-hook-registry.ts` — `getEnhanceHook()`, Map-based O(1) lookup |
+| Enhancement registry | ✅ Updated | `src/lib/prompts/enhancement/index.ts` — delegates all 10 domains to hooks, generic fallback for unknown |
+| GENERAL enhance hook | ✅ Created | `hooks/general/general-enhance-hook.ts` |
+| LANG enhance hook | ✅ Created | `hooks/lang/lang-enhance-hook.ts` — `principle1Additions` for furigana/ruby |
+| MED enhance hook | ✅ Created | `hooks/med/med-enhance-hook.ts` — `disclaimer`, `userMessageExtra`, fc-source |
+| FIN enhance hook | ✅ Created | `hooks/fin/fin-enhance-hook.ts` — `formattingAdditionalRules` for LaTeX |
+| STEM-CS enhance hook | ✅ Created | `hooks/stem-cs/stem-cs-enhance-hook.ts` — `formattingAdditionalRules` for code blocks |
+| STEM-M enhance hook | ✅ Created | `hooks/stem-m/stem-m-enhance-hook.ts` — `formattingAdditionalRules` for LaTeX |
+| LAW enhance hook | ✅ Created | `hooks/law/law-enhance-hook.ts` — citation flag rules, fc-source |
+| ARTS enhance hook | ✅ Created | `hooks/arts/arts-enhance-hook.ts` — artwork title flag rules |
+| SKILL enhance hook | ✅ Created | `hooks/skill/skill-enhance-hook.ts` — measurement flag rules |
+| MEM enhance hook | ✅ Created | `hooks/mem/mem-enhance-hook.ts` — mnemonic notation flag rules |
+| Enhancement hook tests | ✅ Created | ~330 tests across 10 domain test files + parity tests |
+
+**Architecture**: Master enhance base (universal principles, output format, failed cards) + domain hook (~25 injection points). Separate from generation hooks — different interface (`EnhancementDomainHook` vs `DomainHook`), no sub-hooks, different registry. All 10 domains at `promptVersion: '2.0.0'`. Route handler `enhance.ts` unchanged — consumes `getEnhancementConfig()` which delegates to hook system. Monolithic `enhance-{domain}-v1.2.0.ts` files preserved as reference (few-shot examples and constants still imported by hooks).
+
+**Hook injection points**: `expertiseDescription`, `disclaimer?`, `principle1Additions?`, `triageExampleReason`, `contextSkipCriteria`, `tagsSkipCriteria`, `contextPriorityList`, `contextGoodExamples`, `contextBadExamples`, `tagNamespace`, `tagCategories`, `tagGoodExamples`, `tagBadExamples`, `formattingCssClasses`, `formattingAdditionalRules?`, `formattingFlagRules?`, `formattingSkipCriteria?`, `imageQueryGuidance`, `imageQueryNullConditions`, `imageQueryExamples`, `fewShotExamples`, `userMessageDomainLabel`, `userMessageExtra?`.
 
 ### Structural Refactor (Complete)
 

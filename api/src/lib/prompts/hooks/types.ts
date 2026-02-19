@@ -70,3 +70,112 @@ export interface MismatchWarning {
   confidence: number;
   message: string;
 }
+
+// ---------------------------------------------------------------------------
+// Enhancement hook types
+// ---------------------------------------------------------------------------
+
+/**
+ * A few-shot example for enhancement prompts.
+ */
+export interface EnhanceFewShotExample {
+  name: string;
+  input: {
+    cards: Array<{
+      id: string;
+      front: string;
+      back: string;
+      existing_tags: string[];
+      existing_notes: string;
+    }>;
+    requested_enhancements: {
+      add_context: boolean;
+      add_tags: boolean;
+      fix_formatting: boolean;
+    };
+  };
+  output: {
+    enhanced_cards: Array<{
+      id: string;
+      front: string;
+      back: string;
+      suggested_tags: string[];
+      context_notes: string;
+      skipped_enhancements: Array<{
+        type: 'add_context' | 'add_tags' | 'fix_formatting';
+        reason: string;
+      }>;
+      image_search_query: string | null;
+    }>;
+    failed_cards: Array<{
+      id: string;
+      error: string;
+    }>;
+  };
+  explanation: string;
+}
+
+/**
+ * Enhancement domain hook — provides domain-specific prompt fragments
+ * that the master enhance base assembles into a complete enhancement prompt.
+ */
+export interface EnhancementDomainHook {
+  domain: string;
+  displayName: string;
+  promptVersion: string;
+
+  /** Bullet list of expertise areas for the role preamble */
+  expertiseDescription: string;
+  /** Optional disclaimer (MED only) */
+  disclaimer?: string;
+
+  /** Additions to Principle 1 (e.g., LANG furigana/ruby bullets) */
+  principle1Additions?: string;
+
+  /** Example skip reason for Principle 3 intro */
+  triageExampleReason: string;
+  /** Domain-specific skip criteria for add_context (markdown bullets) */
+  contextSkipCriteria: string;
+  /** Domain-specific skip criteria for add_tags (markdown bullets) */
+  tagsSkipCriteria: string;
+
+  /** Numbered priority list for add_context */
+  contextPriorityList: string;
+  /** Good context examples (markdown bullets) */
+  contextGoodExamples: string;
+  /** Bad context examples (markdown bullets) */
+  contextBadExamples: string;
+
+  /** Tag namespace prefix (e.g., "lang::", "med::") */
+  tagNamespace: string;
+  /** Tag categories with examples (markdown bullets) */
+  tagCategories: string;
+  /** Good tag examples (markdown bullets) */
+  tagGoodExamples: string;
+  /** Bad tag examples (markdown bullets) */
+  tagBadExamples: string;
+
+  /** Domain-specific fc-* CSS classes reference */
+  formattingCssClasses: string;
+  /** Additional formatting rules (LaTeX, code blocks, ruby) */
+  formattingAdditionalRules?: string;
+  /** Domain-specific issues to flag in context_notes */
+  formattingFlagRules?: string;
+  /** Override default formatting skip criteria */
+  formattingSkipCriteria?: string;
+
+  /** Domain-specific image query guidance */
+  imageQueryGuidance: string;
+  /** Conditions where image_search_query should be null */
+  imageQueryNullConditions: string;
+  /** Good/bad image query examples */
+  imageQueryExamples: string;
+
+  /** Few-shot examples (3 per domain) */
+  fewShotExamples: EnhanceFewShotExample[];
+
+  /** Domain label for user message (e.g., "Japanese-English", "medical") */
+  userMessageDomainLabel: string;
+  /** Extra text for user message (MED disclaimer) */
+  userMessageExtra?: string;
+}

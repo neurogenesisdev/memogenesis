@@ -1,66 +1,33 @@
 /**
  * Enhancement prompt registry.
  *
- * Maps each domain to its enhancement prompt config (buildSystemPrompt,
- * buildUserMessage, promptVersion). Falls back to generic enhance prompt.
+ * All 10 domains are now migrated to the hook system.
+ * Hook-migrated domains use buildMasterEnhancePrompt().
+ * Falls back to generic enhance prompt for unknown domains.
  */
 import type { CardDomain } from '../../validation/cards';
 
 import {
   buildEnhanceSystemPrompt,
-  buildEnhanceUserMessage,
+  buildEnhanceUserMessage as buildGenericEnhanceUserMessage,
   ENHANCE_PROMPT_VERSION,
 } from './enhance-v1.2.0';
+// All 10 domains migrated to hook system:
+// GENERAL: general-enhance-hook.ts
+// LANG: lang-enhance-hook.ts
+// MED: med-enhance-hook.ts
+// FIN: fin-enhance-hook.ts
+// STEM-CS: stem-cs-enhance-hook.ts
+// STEM-M: stem-m-enhance-hook.ts
+// LAW: law-enhance-hook.ts
+// ARTS: arts-enhance-hook.ts
+// SKILL: skill-enhance-hook.ts
+// MEM: mem-enhance-hook.ts
+import { getEnhanceHook } from '../hooks/enhance-hook-registry';
 import {
-  buildEnhanceLangSystemPrompt,
-  buildEnhanceLangUserMessage,
-  ENHANCE_LANG_PROMPT_VERSION,
-} from './enhance-lang-v1.2.0';
-import {
-  buildEnhanceGeneralSystemPrompt,
-  buildEnhanceGeneralUserMessage,
-  ENHANCE_GENERAL_PROMPT_VERSION,
-} from './enhance-general-v1.2.0';
-import {
-  buildEnhanceMedSystemPrompt,
-  buildEnhanceMedUserMessage,
-  ENHANCE_MED_PROMPT_VERSION,
-} from './enhance-med-v1.2.0';
-import {
-  buildEnhanceStemMSystemPrompt,
-  buildEnhanceStemMUserMessage,
-  ENHANCE_STEM_M_PROMPT_VERSION,
-} from './enhance-stem-m-v1.2.0';
-import {
-  buildEnhanceStemCSSystemPrompt,
-  buildEnhanceStemCSUserMessage,
-  ENHANCE_STEM_CS_PROMPT_VERSION,
-} from './enhance-stem-cs-v1.2.0';
-import {
-  buildEnhanceFinSystemPrompt,
-  buildEnhanceFinUserMessage,
-  ENHANCE_FIN_PROMPT_VERSION,
-} from './enhance-fin-v1.2.0';
-import {
-  buildEnhanceLawSystemPrompt,
-  buildEnhanceLawUserMessage,
-  ENHANCE_LAW_PROMPT_VERSION,
-} from './enhance-law-v1.2.0';
-import {
-  buildEnhanceArtsSystemPrompt,
-  buildEnhanceArtsUserMessage,
-  ENHANCE_ARTS_PROMPT_VERSION,
-} from './enhance-arts-v1.2.0';
-import {
-  buildEnhanceSkillSystemPrompt,
-  buildEnhanceSkillUserMessage,
-  ENHANCE_SKILL_PROMPT_VERSION,
-} from './enhance-skill-v1.2.0';
-import {
-  buildEnhanceMemSystemPrompt,
-  buildEnhanceMemUserMessage,
-  ENHANCE_MEM_PROMPT_VERSION,
-} from './enhance-mem-v1.2.0';
+  buildMasterEnhancePrompt,
+  buildEnhanceUserMessage as buildHookEnhanceUserMessage,
+} from '../hooks/master-enhance-base';
 
 export interface EnhancementPromptConfig {
   buildSystemPrompt: () => string;
@@ -81,78 +48,29 @@ export interface EnhancementPromptConfig {
   promptVersion: string;
 }
 
-const registry = new Map<CardDomain, EnhancementPromptConfig>();
-
-registry.set('lang', {
-  buildSystemPrompt: buildEnhanceLangSystemPrompt,
-  buildUserMessage: buildEnhanceLangUserMessage,
-  promptVersion: ENHANCE_LANG_PROMPT_VERSION,
-});
-
-registry.set('general', {
-  buildSystemPrompt: buildEnhanceGeneralSystemPrompt,
-  buildUserMessage: buildEnhanceGeneralUserMessage,
-  promptVersion: ENHANCE_GENERAL_PROMPT_VERSION,
-});
-
-registry.set('med', {
-  buildSystemPrompt: buildEnhanceMedSystemPrompt,
-  buildUserMessage: buildEnhanceMedUserMessage,
-  promptVersion: ENHANCE_MED_PROMPT_VERSION,
-});
-
-registry.set('stem-m', {
-  buildSystemPrompt: buildEnhanceStemMSystemPrompt,
-  buildUserMessage: buildEnhanceStemMUserMessage,
-  promptVersion: ENHANCE_STEM_M_PROMPT_VERSION,
-});
-
-registry.set('stem-cs', {
-  buildSystemPrompt: buildEnhanceStemCSSystemPrompt,
-  buildUserMessage: buildEnhanceStemCSUserMessage,
-  promptVersion: ENHANCE_STEM_CS_PROMPT_VERSION,
-});
-
-registry.set('fin', {
-  buildSystemPrompt: buildEnhanceFinSystemPrompt,
-  buildUserMessage: buildEnhanceFinUserMessage,
-  promptVersion: ENHANCE_FIN_PROMPT_VERSION,
-});
-
-registry.set('law', {
-  buildSystemPrompt: buildEnhanceLawSystemPrompt,
-  buildUserMessage: buildEnhanceLawUserMessage,
-  promptVersion: ENHANCE_LAW_PROMPT_VERSION,
-});
-
-registry.set('arts', {
-  buildSystemPrompt: buildEnhanceArtsSystemPrompt,
-  buildUserMessage: buildEnhanceArtsUserMessage,
-  promptVersion: ENHANCE_ARTS_PROMPT_VERSION,
-});
-
-registry.set('skill', {
-  buildSystemPrompt: buildEnhanceSkillSystemPrompt,
-  buildUserMessage: buildEnhanceSkillUserMessage,
-  promptVersion: ENHANCE_SKILL_PROMPT_VERSION,
-});
-
-registry.set('mem', {
-  buildSystemPrompt: buildEnhanceMemSystemPrompt,
-  buildUserMessage: buildEnhanceMemUserMessage,
-  promptVersion: ENHANCE_MEM_PROMPT_VERSION,
-});
-
 const genericFallback: EnhancementPromptConfig = {
   buildSystemPrompt: buildEnhanceSystemPrompt,
-  buildUserMessage: buildEnhanceUserMessage,
+  buildUserMessage: buildGenericEnhanceUserMessage,
   promptVersion: ENHANCE_PROMPT_VERSION,
 };
 
 /**
  * Get enhancement config for a domain.
- * Falls back to generic enhance prompt for unknown domains.
+ * All 10 domains use hook-based assembly. Falls back to generic enhance
+ * prompt for unknown domains.
  */
 export function getEnhancementConfig(domain: CardDomain): EnhancementPromptConfig {
-  return registry.get(domain) ?? genericFallback;
+  // Check hook system (all 10 domains registered)
+  const hook = getEnhanceHook(domain);
+  if (hook) {
+    return {
+      buildSystemPrompt: () => buildMasterEnhancePrompt(hook),
+      buildUserMessage: (cards, enhancements) =>
+        buildHookEnhanceUserMessage(hook, cards, enhancements),
+      promptVersion: hook.promptVersion,
+    };
+  }
+
+  // Generic fallback for unknown domains
+  return genericFallback;
 }
