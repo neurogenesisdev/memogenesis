@@ -16,6 +16,8 @@ import { ARTS_DOMAIN_HOOK } from './arts/arts-domain-hook';
 import { LAW_DOMAIN_HOOK } from './law/law-domain-hook';
 import { MED_DOMAIN_HOOK } from './med/med-domain-hook';
 import { FIN_DOMAIN_HOOK } from './fin/fin-domain-hook';
+import { STEM_CS_DOMAIN_HOOK } from './stem-cs/stem-cs-domain-hook';
+import { STEM_M_DOMAIN_HOOK } from './stem-m/stem-m-domain-hook';
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -38,6 +40,8 @@ registerHook(ARTS_DOMAIN_HOOK);
 registerHook(LAW_DOMAIN_HOOK);
 registerHook(MED_DOMAIN_HOOK);
 registerHook(FIN_DOMAIN_HOOK);
+registerHook(STEM_CS_DOMAIN_HOOK);
+registerHook(STEM_M_DOMAIN_HOOK);
 
 // ---------------------------------------------------------------------------
 // Lookup

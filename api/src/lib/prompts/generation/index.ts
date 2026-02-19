@@ -41,15 +41,15 @@ import {
   buildMedUserMessage,
 } from '../hooks/med/med-domain-hook';
 import {
-  buildSystemPrompt as buildStemMSystemPrompt,
-  buildUserMessage as buildStemMUserMessage,
-  PROMPT_VERSION as STEM_M_PROMPT_VERSION,
-} from './stem-m-v1.2.0';
+  STEM_M_DOMAIN_HOOK,
+  buildStemMOutputSchema,
+  buildStemMUserMessage,
+} from '../hooks/stem-m/stem-m-domain-hook';
 import {
-  buildSystemPrompt as buildStemCSSystemPrompt,
-  buildUserMessage as buildStemCSUserMessage,
-  PROMPT_VERSION as STEM_CS_PROMPT_VERSION,
-} from './stem-cs-v1.2.0';
+  STEM_CS_DOMAIN_HOOK,
+  buildStemCSOutputSchema,
+  buildStemCSUserMessage,
+} from '../hooks/stem-cs/stem-cs-domain-hook';
 import {
   FIN_DOMAIN_HOOK,
   buildFinOutputSchema,
@@ -118,9 +118,9 @@ registry.set('med', {
 });
 
 registry.set('stem-m', {
-  buildSystemPrompt: buildStemMSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(STEM_M_DOMAIN_HOOK, undefined, buildStemMOutputSchema()),
   buildUserMessage: buildStemMUserMessage,
-  promptVersion: STEM_M_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: StemMGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = StemMGenerateOutputSchema.parse(output);
@@ -129,9 +129,9 @@ registry.set('stem-m', {
 });
 
 registry.set('stem-cs', {
-  buildSystemPrompt: buildStemCSSystemPrompt,
+  buildSystemPrompt: () => buildMasterPrompt(STEM_CS_DOMAIN_HOOK, undefined, buildStemCSOutputSchema()),
   buildUserMessage: buildStemCSUserMessage,
-  promptVersion: STEM_CS_PROMPT_VERSION,
+  promptVersion: '2.0.0',
   zodSchema: StemCSGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
     const parsed = StemCSGenerateOutputSchema.parse(output);

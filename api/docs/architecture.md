@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-19 (Session 31 — MED/FIN hook migration)*
+*Last updated: 2026-02-19 (Session 32 — STEM-CS/STEM-M hook migration, all 10 domains complete)*
 
 ---
 
@@ -184,8 +184,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | FIN domain hook | ✅ Created | `src/lib/prompts/hooks/fin/fin-domain-hook.ts` — single-hook domain, cloze CONDITIONAL, fc-formula, LaTeX, GAAP/IFRS, `promptVersion: '2.0.0'` |
 | MED/FIN registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | MED/FIN tests | ✅ Created | 68 new tests: hooks-med (34) + hooks-fin (34) |
+| STEM-CS domain hook | ✅ Created | `src/lib/prompts/hooks/stem-cs/stem-cs-domain-hook.ts` — single-hook domain, cloze AVOID, fc-code, output prediction PREFERRED, `promptVersion: '2.0.0'` |
+| STEM-M domain hook | ✅ Created | `src/lib/prompts/hooks/stem-m/stem-m-domain-hook.ts` — single-hook domain, cloze CONDITIONAL, fc-formula, LaTeX, Variable Definitions Required, `promptVersion: '2.0.0'` |
+| STEM-CS/STEM-M registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
+| STEM-CS/STEM-M tests | ✅ Created | 71 new tests: hooks-stem-cs (35) + hooks-stem-m (36) |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). GENERAL, MEM, SKILL, ARTS, LAW, MED, and FIN are single-hook domains (no sub-hooks). Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Remaining 2 domains (STEM-M, STEM-CS) still use monolithic v1.2.0 prompts.
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). All 9 non-LANG domains (GENERAL, MEM, SKILL, ARTS, LAW, MED, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). All 10 domains now use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
 
 ### Structural Refactor (Complete)
 
