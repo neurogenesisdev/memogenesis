@@ -15,6 +15,8 @@ const TEST_ENV: Env = {
   ANTHROPIC_API_KEY: 'test-anthropic-key',
   OPENAI_API_KEY: 'test-openai-key',
   UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
+  STRIPE_SECRET_KEY: 'test-stripe-key',
+  STRIPE_WEBHOOK_SECRET: 'test-stripe-webhook-secret',
   TTS_CACHE: {
     get: vi.fn(),
     put: vi.fn(),

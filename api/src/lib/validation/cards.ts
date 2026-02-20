@@ -34,6 +34,7 @@ export const ProductSourceSchema = z.enum([
   'browser_extension',
   'android_app',
   'api',
+  'web_app',
 ]);
 export const CardTypeSchema = z.enum(['basic', 'cloze']);
 
@@ -1188,7 +1189,7 @@ export type MemGenerateOutput = z.infer<typeof MemGenerateOutputSchema>;
 export const GenerateUsageSchema = z.object({
   cards_generated: z.number().int().nonnegative(),
   cards_rejected: z.number().int().nonnegative(),
-  free_remaining: z.number().int().nonnegative().nullable(),
+  cards_remaining: z.number().int().nonnegative().nullable(),
   tokens_used: z.number().int().nonnegative(),
 });
 

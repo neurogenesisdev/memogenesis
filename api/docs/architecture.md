@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-19 (Session 33 — Enhancement hook migration complete, all 10 domains generation + enhancement)*
+*Last updated: 2026-02-20 (Session 34 — Phase 7 Session 1: subscription DB columns, types, usage service rewrite)*
 
 ---
 
@@ -226,9 +226,19 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhancement registry | ✅ Done | `src/lib/prompts/enhancement/index.ts` — `getEnhancementConfig()` replaces switch statement |
 | Route split | ✅ Done | `cards.ts` (981 lines) → `generate.ts` + `enhance.ts` + thin router (13 lines) |
 
-### Phases 6 & 7: Postponed
+### Phase 7: Billing (In Progress)
 
-Phase 6 (Export) postponed until before browser extension/Android app — the Anki add-on uses AnkiConnect, not `.apkg` export. Phase 7 (Billing) postponed until after active users exist — free tier enforcement is already in place.
+Phase 6 (Export) postponed until browser extension/Android app — Anki add-on uses AnkiConnect.
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| Subscription DB columns | ✅ Done | 8 columns on `users`, billing index, `web_app` product source |
+| Subscription types | ✅ Done | `SubscriptionTier`, `SubscriptionStatus`, Stripe env vars in `Env` |
+| Usage service rewrite | ✅ Done | Subscription-aware `getUserUsageStatus()`, `canGenerateCards()` with overage support |
+| Generate route update | ✅ Done | `cards_remaining` (replaces `free_remaining`), structured 402 response with `reason` |
+| Stripe SDK + billing routes | ⏳ Session 2 | Checkout, portal, webhook handlers |
+| Usage route | ⏳ Session 2 | `GET /usage/current` |
+| Overage reporting | ⏳ Session 3 | `invoice.created` webhook → Stripe usage records |
 
 ## Database Schema
 
@@ -239,8 +249,16 @@ Phase 6 (Export) postponed until before browser extension/Android app — the An
 CREATE TABLE public.users (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   stripe_customer_id TEXT,
-  free_cards_used INTEGER NOT NULL DEFAULT 0,
-  free_cards_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  free_cards_used INTEGER NOT NULL DEFAULT 0,          -- @deprecated: use subscription-aware usage flow
+  free_cards_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), -- @deprecated: use subscription-aware usage flow
+  subscription_tier TEXT NOT NULL DEFAULT 'free',        -- 'free' | 'pro' | 'power'
+  subscription_status TEXT NOT NULL DEFAULT 'active',    -- 'active' | 'past_due' | 'canceled' | 'unpaid'
+  stripe_subscription_id TEXT,                           -- Stripe sub_xxx ID
+  stripe_price_id TEXT,                                  -- Stripe price_xxx ID
+  subscription_period_start TIMESTAMPTZ,                 -- Billing period start (null for free tier)
+  subscription_period_end TIMESTAMPTZ,                   -- Billing period end (null for free tier)
+  cards_limit_monthly INTEGER NOT NULL DEFAULT 50,       -- Cards included in tier (50/500/2000)
+  overage_rate_cents INTEGER NOT NULL DEFAULT 0,         -- Per-card overage cost (0/2/2)
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -253,7 +271,7 @@ CREATE TABLE public.usage_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   action_type TEXT NOT NULL CHECK (action_type IN ('generate', 'enhance', 'tts', 'image')),
-  product_source TEXT NOT NULL CHECK (product_source IN ('anki_addon', 'browser_extension', 'android_app', 'api')),
+  product_source TEXT NOT NULL CHECK (product_source IN ('anki_addon', 'browser_extension', 'android_app', 'api', 'web_app')),
   card_count INTEGER NOT NULL DEFAULT 0,
   tokens_used INTEGER NOT NULL DEFAULT 0,
   cost_cents INTEGER NOT NULL DEFAULT 0,
@@ -261,6 +279,11 @@ CREATE TABLE public.usage_records (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Billing query index (user + generate actions in period)
+CREATE INDEX idx_usage_records_billing
+  ON public.usage_records (user_id, action_type, created_at)
+  WHERE action_type = 'generate';
 ```
 
 ### generation_requests

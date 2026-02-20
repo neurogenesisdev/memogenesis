@@ -5,23 +5,44 @@ import {
   recordUsage,
   UsageServiceError,
 } from '../../../src/services/usage';
+import type { SubscriptionTier, SubscriptionStatus } from '../../../src/types';
 
 // --- Mock Supabase ---
 
+interface MockUserData {
+  subscription_tier: SubscriptionTier;
+  subscription_status: SubscriptionStatus;
+  subscription_period_start: string | null;
+  subscription_period_end: string | null;
+  cards_limit_monthly: number;
+  overage_rate_cents: number;
+}
+
 function createMockSupabase(options?: {
-  stripeCustomerId?: string | null;
+  userData?: Partial<MockUserData>;
   usageRecords?: Array<{ card_count: number }>;
   insertError?: { message: string };
   userQueryError?: { message: string };
   usageQueryError?: { message: string };
 }) {
   const {
-    stripeCustomerId = null,
+    userData: userDataOverrides,
     usageRecords = [],
     insertError,
     userQueryError,
     usageQueryError,
   } = options ?? {};
+
+  // Default: free-tier user with no Stripe subscription
+  const userData: MockUserData = {
+    subscription_tier: 'free',
+    subscription_status: 'active',
+    subscription_period_start: null,
+    subscription_period_end: null,
+    cards_limit_monthly: 50,
+    overage_rate_cents: 0,
+    ...userDataOverrides,
+  };
 
   const mockInsert = vi.fn().mockResolvedValue({
     error: insertError ?? null,
@@ -35,7 +56,7 @@ function createMockSupabase(options?: {
             eq: vi.fn(() => ({
               single: vi.fn(() =>
                 Promise.resolve({
-                  data: { stripe_customer_id: stripeCustomerId },
+                  data: userQueryError ? null : userData,
                   error: userQueryError ?? null,
                 }),
               ),
@@ -52,7 +73,7 @@ function createMockSupabase(options?: {
                   return {
                     gte: vi.fn(() =>
                       Promise.resolve({
-                        data: usageRecords,
+                        data: usageQueryError ? null : usageRecords,
                         error: usageQueryError ?? null,
                       }),
                     ),
@@ -70,6 +91,31 @@ function createMockSupabase(options?: {
   };
 }
 
+// Helpers for common tier configs
+function proUser(overrides?: Partial<MockUserData>): Partial<MockUserData> {
+  return {
+    subscription_tier: 'pro',
+    subscription_status: 'active',
+    subscription_period_start: '2026-02-01T00:00:00Z',
+    subscription_period_end: '2026-03-01T00:00:00Z',
+    cards_limit_monthly: 500,
+    overage_rate_cents: 2,
+    ...overrides,
+  };
+}
+
+function powerUser(overrides?: Partial<MockUserData>): Partial<MockUserData> {
+  return {
+    subscription_tier: 'power',
+    subscription_status: 'active',
+    subscription_period_start: '2026-02-01T00:00:00Z',
+    subscription_period_end: '2026-03-01T00:00:00Z',
+    cards_limit_monthly: 2000,
+    overage_rate_cents: 2,
+    ...overrides,
+  };
+}
+
 // --- Tests ---
 
 const TEST_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -79,123 +125,267 @@ beforeEach(() => {
 });
 
 describe('getUserUsageStatus', () => {
-  it('returns zero usage for new user with no records', async () => {
-    const supabase = createMockSupabase({ usageRecords: [] });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
-
-    expect(status.freeCardsUsed).toBe(0);
-    expect(status.freeCardsRemaining).toBe(50);
-    expect(status.isPaidUser).toBe(false);
-    expect(status.currentPeriodStart).toBeInstanceOf(Date);
-  });
-
-  it('calculates remaining cards from usage records', async () => {
-    const supabase = createMockSupabase({
-      usageRecords: [{ card_count: 10 }, { card_count: 15 }],
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
-
-    expect(status.freeCardsUsed).toBe(25);
-    expect(status.freeCardsRemaining).toBe(25);
-  });
-
-  it('does not go below zero remaining', async () => {
-    const supabase = createMockSupabase({
-      usageRecords: [{ card_count: 60 }],
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
-
-    expect(status.freeCardsUsed).toBe(60);
-    expect(status.freeCardsRemaining).toBe(0);
-  });
-
-  it('identifies paid user via stripe_customer_id', async () => {
-    const supabase = createMockSupabase({
-      stripeCustomerId: 'cus_abc123',
-      usageRecords: [],
-    });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
-
-    expect(status.isPaidUser).toBe(true);
-  });
-
-  it('returns period start as first of current month UTC', async () => {
-    const supabase = createMockSupabase();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
-
-    const now = new Date();
-    expect(status.currentPeriodStart.getUTCDate()).toBe(1);
-    expect(status.currentPeriodStart.getUTCMonth()).toBe(now.getUTCMonth());
-    expect(status.currentPeriodStart.getUTCFullYear()).toBe(now.getUTCFullYear());
-  });
-
-  it('throws UsageServiceError when user lookup fails', async () => {
-    const supabase = createMockSupabase({
-      userQueryError: { message: 'users table unavailable' },
-    });
-
-    await expect(
+  describe('free tier (default / backward compat)', () => {
+    it('returns zero usage for new user with no records', async () => {
+      const supabase = createMockSupabase({ usageRecords: [] });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      getUserUsageStatus(TEST_USER_ID, supabase as any),
-    ).rejects.toBeInstanceOf(UsageServiceError);
-  });
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
 
-  it('throws UsageServiceError when usage lookup fails', async () => {
-    const supabase = createMockSupabase({
-      usageQueryError: { message: 'usage_records table unavailable' },
+      expect(status.tier).toBe('free');
+      expect(status.status).toBe('active');
+      expect(status.cardsUsedThisPeriod).toBe(0);
+      expect(status.cardsLimit).toBe(50);
+      expect(status.cardsRemaining).toBe(50);
+      expect(status.overageAllowed).toBe(false);
+      expect(status.overageRateCents).toBe(0);
+      expect(status.periodStart).toBeInstanceOf(Date);
+      expect(status.periodEnd).toBeNull();
     });
 
-    await expect(
+    it('calculates remaining cards from usage records', async () => {
+      const supabase = createMockSupabase({
+        usageRecords: [{ card_count: 10 }, { card_count: 15 }],
+      });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      getUserUsageStatus(TEST_USER_ID, supabase as any),
-    ).rejects.toBeInstanceOf(UsageServiceError);
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.cardsUsedThisPeriod).toBe(25);
+      expect(status.cardsRemaining).toBe(25);
+    });
+
+    it('does not go below zero remaining', async () => {
+      const supabase = createMockSupabase({
+        usageRecords: [{ card_count: 60 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.cardsUsedThisPeriod).toBe(60);
+      expect(status.cardsRemaining).toBe(0);
+    });
+
+    it('falls back to calendar month start when subscription_period_start is null', async () => {
+      const supabase = createMockSupabase();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      const now = new Date();
+      expect(status.periodStart.getUTCDate()).toBe(1);
+      expect(status.periodStart.getUTCMonth()).toBe(now.getUTCMonth());
+      expect(status.periodStart.getUTCFullYear()).toBe(now.getUTCFullYear());
+      expect(status.periodEnd).toBeNull();
+    });
+  });
+
+  describe('pro tier', () => {
+    it('returns pro tier status with Stripe billing period', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser(),
+        usageRecords: [{ card_count: 100 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.tier).toBe('pro');
+      expect(status.status).toBe('active');
+      expect(status.cardsLimit).toBe(500);
+      expect(status.cardsUsedThisPeriod).toBe(100);
+      expect(status.cardsRemaining).toBe(400);
+      expect(status.overageAllowed).toBe(true);
+      expect(status.overageRateCents).toBe(2);
+      expect(status.periodStart).toEqual(new Date('2026-02-01T00:00:00Z'));
+      expect(status.periodEnd).toEqual(new Date('2026-03-01T00:00:00Z'));
+    });
+  });
+
+  describe('power tier', () => {
+    it('returns power tier status with correct limits', async () => {
+      const supabase = createMockSupabase({
+        userData: powerUser(),
+        usageRecords: [{ card_count: 1500 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.tier).toBe('power');
+      expect(status.cardsLimit).toBe(2000);
+      expect(status.cardsRemaining).toBe(500);
+      expect(status.overageAllowed).toBe(true);
+    });
+  });
+
+  describe('defensive parsing', () => {
+    it('defaults to free tier for unrecognized subscription_tier', async () => {
+      const supabase = createMockSupabase({
+        userData: { subscription_tier: 'enterprise' as SubscriptionTier },
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.tier).toBe('free');
+      expect(status.overageAllowed).toBe(false);
+    });
+
+    it('defaults to active for unrecognized subscription_status', async () => {
+      const supabase = createMockSupabase({
+        userData: { subscription_status: 'trialing' as SubscriptionStatus },
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = await getUserUsageStatus(TEST_USER_ID, supabase as any);
+
+      expect(status.status).toBe('active');
+    });
+  });
+
+  describe('error handling', () => {
+    it('throws UsageServiceError when user lookup fails', async () => {
+      const supabase = createMockSupabase({
+        userQueryError: { message: 'users table unavailable' },
+      });
+
+      await expect(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        getUserUsageStatus(TEST_USER_ID, supabase as any),
+      ).rejects.toBeInstanceOf(UsageServiceError);
+    });
+
+    it('throws UsageServiceError when usage lookup fails', async () => {
+      const supabase = createMockSupabase({
+        usageQueryError: { message: 'usage_records table unavailable' },
+      });
+
+      await expect(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        getUserUsageStatus(TEST_USER_ID, supabase as any),
+      ).rejects.toBeInstanceOf(UsageServiceError);
+    });
   });
 });
 
 describe('canGenerateCards', () => {
-  it('allows generation when under free limit', async () => {
-    const supabase = createMockSupabase({ usageRecords: [{ card_count: 10 }] });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+  describe('free tier', () => {
+    it('allows generation when under free limit', async () => {
+      const supabase = createMockSupabase({ usageRecords: [{ card_count: 10 }] });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
 
-    expect(result.allowed).toBe(true);
-    expect(result.freeRemaining).toBe(40);
-  });
-
-  it('rejects when free tier exhausted', async () => {
-    const supabase = createMockSupabase({ usageRecords: [{ card_count: 50 }] });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
-
-    expect(result.allowed).toBe(false);
-    expect(result.freeRemaining).toBe(0);
-    expect(result.reason).toContain('Free tier limit reached');
-  });
-
-  it('rejects when requested count exceeds remaining', async () => {
-    const supabase = createMockSupabase({ usageRecords: [{ card_count: 48 }] });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
-
-    expect(result.allowed).toBe(false);
-    expect(result.freeRemaining).toBe(2);
-    expect(result.reason).toContain('only 2 free cards remaining');
-  });
-
-  it('allows paid user regardless of usage', async () => {
-    const supabase = createMockSupabase({
-      stripeCustomerId: 'cus_paid',
-      usageRecords: [{ card_count: 500 }],
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(false);
+      expect(result.cardsRemaining).toBe(40);
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await canGenerateCards(TEST_USER_ID, 100, supabase as any);
 
-    expect(result.allowed).toBe(true);
+    it('rejects when free tier exhausted', async () => {
+      const supabase = createMockSupabase({ usageRecords: [{ card_count: 50 }] });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toBe('limit_reached');
+      expect(result.cardsRemaining).toBe(0);
+    });
+
+    it('rejects when requested count exceeds remaining', async () => {
+      const supabase = createMockSupabase({ usageRecords: [{ card_count: 48 }] });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toBe('limit_reached');
+      expect(result.cardsRemaining).toBe(2);
+    });
+  });
+
+  describe('pro tier', () => {
+    it('allows generation under included quota', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser(),
+        usageRecords: [{ card_count: 100 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 10, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(false);
+      expect(result.cardsRemaining).toBe(400);
+    });
+
+    it('allows overage generation when limit reached', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser(),
+        usageRecords: [{ card_count: 500 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 10, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(true);
+      expect(result.cardsRemaining).toBe(0);
+    });
+
+    it('allows generation when request exceeds remaining quota', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser(),
+        usageRecords: [{ card_count: 498 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(true);
+      expect(result.cardsRemaining).toBe(2);
+    });
+  });
+
+  describe('power tier', () => {
+    it('allows overage generation when limit reached', async () => {
+      const supabase = createMockSupabase({
+        userData: powerUser(),
+        usageRecords: [{ card_count: 2500 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 50, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(true);
+      expect(result.cardsRemaining).toBe(0);
+    });
+  });
+
+  describe('inactive subscriptions', () => {
+    it('denies canceled subscription', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser({ subscription_status: 'canceled' }),
+        usageRecords: [],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toBe('subscription_inactive');
+    });
+
+    it('denies unpaid subscription', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser({ subscription_status: 'unpaid' }),
+        usageRecords: [],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toBe('subscription_inactive');
+    });
+
+    it('allows past_due subscription (grace period)', async () => {
+      const supabase = createMockSupabase({
+        userData: proUser({ subscription_status: 'past_due' }),
+        usageRecords: [{ card_count: 100 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(true);
+    });
   });
 });
 
@@ -214,6 +404,17 @@ describe('recordUsage', () => {
       tokens_used: 500,
       cost_cents: 0,
     });
+  });
+
+  it('accepts web_app as product_source', async () => {
+    const supabase = createMockSupabase();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await recordUsage(TEST_USER_ID, 'generate', 'web_app', 5, 300, supabase as any);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((supabase as any)._mockInsert).toHaveBeenCalledWith(
+      expect.objectContaining({ product_source: 'web_app' }),
+    );
   });
 
   it('logs error but does not throw on insert failure', async () => {

@@ -49,6 +49,8 @@ const TEST_ENV: Env = {
   ANTHROPIC_API_KEY: 'test-anthropic-key',
   OPENAI_API_KEY: 'test-openai-key',
   UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
+  STRIPE_SECRET_KEY: 'test-stripe-key',
+  STRIPE_WEBHOOK_SECRET: 'test-stripe-webhook-secret',
   TTS_CACHE: {
     get: vi.fn(),
     put: vi.fn(),
@@ -67,7 +69,17 @@ function setupDefaultMocks() {
         select: () => ({
           eq: () => ({
             single: () =>
-              Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+              Promise.resolve({
+                data: {
+                  subscription_tier: 'free',
+                  subscription_status: 'active',
+                  subscription_period_start: null,
+                  subscription_period_end: null,
+                  cards_limit_monthly: 50,
+                  overage_rate_cents: 0,
+                },
+                error: null,
+              }),
           }),
         }),
       };

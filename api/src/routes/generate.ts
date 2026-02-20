@@ -172,12 +172,19 @@ generateRoutes.post('/generate', async (c) => {
     }
 
     if (!usageCheck.allowed) {
+      const errorMessage =
+        usageCheck.reason === 'subscription_inactive'
+          ? 'Your subscription is inactive. Please update your payment method or resubscribe.'
+          : `Card generation limit reached (${usageCheck.cardsRemaining ?? 0} cards remaining). Upgrade to continue.`;
       return c.json(
         {
           request_id: requestId,
-          error: usageCheck.reason,
+          error: errorMessage,
           code: 'USAGE_EXCEEDED',
-          details: { free_remaining: usageCheck.freeRemaining ?? 0 },
+          details: {
+            cards_remaining: usageCheck.cardsRemaining ?? 0,
+            reason: usageCheck.reason,
+          },
         },
         402,
       );
@@ -291,14 +298,14 @@ generateRoutes.post('/generate', async (c) => {
   );
 
   // 10. Get updated usage status (best-effort — don't discard generated cards on failure)
-  let freeRemaining: number | null = null;
+  let cardsRemaining: number | null = null;
   if (freeTierEnabled) {
     try {
       const usageStatus = await getUserUsageStatus(userId, supabase);
-      freeRemaining = usageStatus.freeCardsRemaining;
+      cardsRemaining = usageStatus.cardsRemaining;
     } catch {
-      // DB read failed — return cards with free_remaining: null rather than 503
-      freeRemaining = null;
+      // DB read failed — return cards with cards_remaining: null rather than 503
+      cardsRemaining = null;
     }
   }
 
@@ -311,7 +318,7 @@ generateRoutes.post('/generate', async (c) => {
     usage: {
       cards_generated: (valid as unknown[]).length,
       cards_rejected: rejected.length,
-      free_remaining: freeRemaining,
+      cards_remaining: cardsRemaining,
       tokens_used: totalTokens,
     },
     warnings: validationWarnings,

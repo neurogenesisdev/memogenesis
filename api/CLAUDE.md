@@ -2,13 +2,14 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 5 complete (per PRD: Setup/Auth, Generation, Enhancement, Assets, Structured Output & Hooks) + structural refactor + enhancement hook migration
+- **Phase**: 5 complete + Phase 7 Session 1 (subscription DB + types + usage service rewrite)
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
-2. **Phase 7 (Billing) postponed** — deferred until active users exist (free tier enforcement already in place)
+1. **Phase 7 Session 2** — Stripe SDK, billing routes (checkout, portal, webhook), usage route (`GET /usage/current`)
+2. **Phase 7 Session 3** — Overage reporting (`invoice.created` handler), tier mapping helpers, edge cases
+3. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)

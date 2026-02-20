@@ -23,8 +23,8 @@ export interface Env {
   UNSPLASH_ACCESS_KEY: string;
 
   // Stripe (Phase 7)
-  // STRIPE_SECRET_KEY: string;
-  // STRIPE_WEBHOOK_SECRET: string;
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
 }
 
 // Hono context variables
@@ -59,7 +59,12 @@ export type ProductSource =
   | 'anki_addon'
   | 'browser_extension'
   | 'android_app'
-  | 'api';
+  | 'api'
+  | 'web_app';
+
+// Subscription types
+export type SubscriptionTier = 'free' | 'pro' | 'power';
+export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'unpaid';
 
 // Action types for usage tracking
 export type ActionType = 'generate' | 'enhance' | 'tts' | 'image';

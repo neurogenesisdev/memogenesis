@@ -49,6 +49,8 @@ const TEST_ENV: Env = {
   ANTHROPIC_API_KEY: 'test-anthropic-key',
   OPENAI_API_KEY: 'test-openai-key',
   UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
+  STRIPE_SECRET_KEY: 'test-stripe-key',
+  STRIPE_WEBHOOK_SECRET: 'test-stripe-webhook-secret',
   TTS_CACHE: {
     get: vi.fn(),
     put: vi.fn(),
@@ -60,6 +62,16 @@ const TEST_ENV: Env = {
 
 // --- Helpers ---
 
+/** Default mock user data — free tier, no Stripe subscription */
+const DEFAULT_MOCK_USER = {
+  subscription_tier: 'free',
+  subscription_status: 'active',
+  subscription_period_start: null,
+  subscription_period_end: null,
+  cards_limit_monthly: 50,
+  overage_rate_cents: 0,
+};
+
 function setupDefaultMocks() {
   // Usage check: user with no prior usage
   mockSupabase.from.mockImplementation((table: string) => {
@@ -68,7 +80,7 @@ function setupDefaultMocks() {
         select: () => ({
           eq: () => ({
             single: () =>
-              Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+              Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
           }),
         }),
       };
@@ -174,13 +186,13 @@ interface GenerateResponseBody {
   usage?: {
     cards_generated?: number;
     cards_rejected?: number;
-    free_remaining?: number | null;
+    cards_remaining?: number | null;
     tokens_used?: number;
   };
   warnings?: string[];
   error?: string;
   code?: string;
-  details?: unknown;
+  details?: { cards_remaining?: number; reason?: string };
 }
 
 // --- Tests ---
@@ -309,7 +321,7 @@ describe('POST /cards/generate', () => {
             select: () => ({
               eq: () => ({
                 single: () =>
-                  Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+                  Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
               }),
             }),
           };
@@ -348,6 +360,8 @@ describe('POST /cards/generate', () => {
       expect(res.status).toBe(402);
       const json = (await res.json()) as GenerateResponseBody;
       expect(json.code).toBe('USAGE_EXCEEDED');
+      expect(json.details?.reason).toBe('limit_reached');
+      expect(json.details?.cards_remaining).toBe(0);
     });
 
     it('allows generation when free tier is disabled', async () => {
@@ -417,7 +431,7 @@ describe('POST /cards/generate', () => {
       expect(json.error).toContain('Usage service temporarily unavailable');
     });
 
-    it('returns cards with free_remaining null when post-generation usage read fails', async () => {
+    it('returns cards with cards_remaining null when post-generation usage read fails', async () => {
       const claudeContent = makeClaudeOutput([makeValidCardOutput()]);
       mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
 
@@ -433,7 +447,7 @@ describe('POST /cards/generate', () => {
               select: () => ({
                 eq: () => ({
                   single: () =>
-                    Promise.resolve({ data: { stripe_customer_id: null }, error: null }),
+                    Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
                 }),
               }),
             };
@@ -478,7 +492,7 @@ describe('POST /cards/generate', () => {
       expect(res.status).toBe(200);
       const json = (await res.json()) as GenerateResponseBody;
       expect(json.cards).toHaveLength(1);
-      expect(json.usage?.free_remaining).toBeNull();
+      expect(json.usage?.cards_remaining).toBeNull();
     });
   });
 
