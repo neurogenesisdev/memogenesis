@@ -2,7 +2,7 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 5 complete + Phase 7 complete (subscription DB + types + usage service + Stripe SDK + billing routes + usage endpoint + tier rename + overage reporting + e2e staging tests)
+- **Phase**: 1-4 complete. Phase 5b (Billing) code complete — migration pending production deploy. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains.
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: Sandbox `acct_1Szh7eALd6l7U7J9` ("New business sandbox")
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
@@ -10,7 +10,8 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 ## Next Session Tasks
 1. **Apply SQL migration to production** — After staging verification
 2. **Deploy to production** — After production migration
-3. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
+3. **Web App backend support** — Next priority after billing production deploy (cards table, library endpoints)
+4. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)

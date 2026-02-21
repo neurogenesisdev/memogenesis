@@ -106,6 +106,8 @@ wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env staging
 wrangler secret put ANTHROPIC_API_KEY --env staging
 wrangler secret put OPENAI_API_KEY --env staging
 wrangler secret put UNSPLASH_ACCESS_KEY --env staging
+wrangler secret put STRIPE_SECRET_KEY --env staging
+wrangler secret put STRIPE_WEBHOOK_SECRET --env staging
 
 # Set secrets for production
 wrangler secret put SUPABASE_URL --env production
@@ -114,6 +116,8 @@ wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env production
 wrangler secret put ANTHROPIC_API_KEY --env production
 wrangler secret put OPENAI_API_KEY --env production
 wrangler secret put UNSPLASH_ACCESS_KEY --env production
+wrangler secret put STRIPE_SECRET_KEY --env production
+wrangler secret put STRIPE_WEBHOOK_SECRET --env production
 ```
 
 ### Deployed Environments
@@ -134,6 +138,8 @@ src/
 │   ├── enhance.ts        # POST /cards/enhance handler
 │   ├── auth.ts           # Auth endpoints (signup, login, refresh, me)
 │   ├── assets.ts         # TTS and image endpoints
+│   ├── billing.ts        # Checkout, portal, webhook endpoints
+│   ├── usage.ts          # /usage/current endpoint
 │   └── health.ts         # Health check endpoints
 ├── middleware/           # Request middleware
 │   ├── auth.ts           # JWT validation
@@ -148,15 +154,17 @@ src/
 │   ├── tts.ts            # OpenAI TTS with R2 caching
 │   ├── unsplash.ts       # Unsplash image search
 │   ├── imageQueryExtractor.ts  # Non-Latin text translation
-│   └── usage.ts          # Free tier logic (50 cards/month)
+│   ├── billing.ts        # Webhook event handlers, tier mapping
+│   ├── stripe.ts         # Stripe client, checkout/portal session creation
+│   └── usage.ts          # Subscription-aware usage tracking and billing
 ├── lib/
 │   ├── supabase.ts       # Database client helpers
 │   ├── htmlUtils.ts      # HTML stripping, TTS content extraction
 │   ├── prompts/
 │   │   ├── generation/   # 9 domain prompts + registry (index.ts)
 │   │   ├── enhancement/  # 10 domain prompts + fallback + registry (index.ts)
-│   │   └── hooks/        # Hook-based prompt architecture (LANG domain)
-│   └── validation/       # Zod schemas by domain
+│   │   └── hooks/        # Hook-based prompt architecture (all 10 domains)
+│   └── validation/       # Zod schemas by domain (cards, enhance, auth, assets, billing)
 └── types/                # TypeScript definitions
 
 test/
@@ -200,6 +208,10 @@ docs/
 | `/assets/tts` | POST | Yes | Generate TTS audio (R2 cached) |
 | `/assets/tts/:cacheKey` | GET | Yes | Stream cached TTS audio |
 | `/assets/image` | POST | Yes | Search Unsplash images |
+| `/usage/current` | GET | Yes | Current billing period usage and subscription status |
+| `/billing/checkout` | POST | Yes | Create Stripe Checkout session for new subscription |
+| `/billing/portal` | GET | Yes | Stripe Customer Portal URL |
+| `/billing/webhook` | POST | Stripe signature | Stripe webhook handler |
 
 ## License
 
