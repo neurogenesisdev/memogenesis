@@ -1,8 +1,24 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Env, Variables } from '../types';
 
+const REQUEST_ID_PATTERN = /^[a-zA-Z0-9._-]+$/;
+const REQUEST_ID_MAX_LENGTH = 128;
+
 /**
- * Generates a UUID v4 request ID and attaches it to the context.
+ * Validates a client-supplied request ID.
+ * Must be 1-128 chars matching [a-zA-Z0-9._-].
+ */
+export function isValidRequestId(id: string): boolean {
+  return (
+    id.length >= 1 &&
+    id.length <= REQUEST_ID_MAX_LENGTH &&
+    REQUEST_ID_PATTERN.test(id)
+  );
+}
+
+/**
+ * Generates or validates a request ID and attaches it to the context.
+ * Client-supplied IDs are validated; non-conforming values are silently replaced.
  * Also sets the X-Request-ID response header.
  */
 export function requestId(): MiddlewareHandler<{
@@ -10,9 +26,11 @@ export function requestId(): MiddlewareHandler<{
   Variables: Variables;
 }> {
   return async (c, next) => {
-    // Use existing request ID from header if present (for tracing)
-    const existingId = c.req.header('X-Request-ID');
-    const id = existingId ?? crypto.randomUUID();
+    const clientId = c.req.header('X-Request-ID');
+    const id =
+      clientId && isValidRequestId(clientId)
+        ? clientId
+        : crypto.randomUUID();
 
     c.set('requestId', id);
     c.header('X-Request-ID', id);

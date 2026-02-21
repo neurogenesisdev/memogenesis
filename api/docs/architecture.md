@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-21 (Session 37 — Phase 7 Session 3: Overage reporting via Billing Meters API)*
+*Last updated: 2026-02-21 (Session 40 — Audit fix Session 1: CORS & request validation)*
 
 ---
 
@@ -54,7 +54,10 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 
 ### Middleware Detail
 
-- **Global middleware** (applied to all routes in `src/index.ts`): `logger → cors → requestId → contentSize → errorHandler`
+- **Global middleware** (applied to all routes in `src/index.ts`): `logger → cors(origin-validated) → requestId(validated) → contentSize → errorHandler`
+- **`cors`**: Origin-validated via `ALLOWED_ORIGINS` env var (comma-separated). Returns exact origin or null. `credentials: true`, explicit allow/expose headers, `maxAge: 86400`.
+- **`requestId`**: Validates client-supplied `X-Request-ID` (1-128 chars, `/^[a-zA-Z0-9._-]+$/`). Invalid IDs silently replaced with `crypto.randomUUID()`.
+- **`contentSize`**: Validates `Content-Length` when present. Missing `Content-Length` passes through (Cloudflare enforces at edge). Only `application/pdf` gets 10MB limit; all others 100KB.
 - **`auth`** is route-specific — applied per route group (e.g., `/cards/*`, `/assets/*`)
 - **`rateLimit`** is per-handler — called inside individual route handlers
 - **`usage`** is a service call (`src/services/usage.ts`), not middleware
@@ -338,12 +341,15 @@ CREATE TABLE public.generation_requests (
 | UNSPLASH_ACCESS_KEY | Yes | 4 | Unsplash API key |
 | STRIPE_SECRET_KEY | Yes | 7 | Stripe secret key |
 | STRIPE_WEBHOOK_SECRET | Yes | 7 | Stripe webhook signing secret |
+| ALLOWED_ORIGINS | Yes | 1 | CORS origin allowlist (comma-separated) |
 
 ## Security Considerations
 
 - All secrets stored via `wrangler secret put`
+- CORS origin allowlist via `ALLOWED_ORIGINS` env var (no wildcard)
 - JWT validation on all protected routes
-- Content size limits enforced before processing
+- X-Request-ID validated (1-128 chars, alphanumeric + dots/underscores/hyphens)
+- Content size limits enforced before processing (Content-Length when present)
 - Rate limiting per user (10 req/min)
 - No internal error details exposed to clients
 - Parameterized queries for all database operations

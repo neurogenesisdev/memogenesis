@@ -9,7 +9,8 @@
   "vars": {
     "LOG_LEVEL": "debug",
     "RATE_LIMIT_ENABLED": "false",
-    "FREE_TIER_ENABLED": "false"
+    "FREE_TIER_ENABLED": "false",
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
   },
 
   // R2 bucket for TTS cache
@@ -27,7 +28,8 @@
         "LOG_LEVEL": "debug",
         "STRIPE_MODE": "test",
         "RATE_LIMIT_ENABLED": "false",
-        "FREE_TIER_ENABLED": "false"
+        "FREE_TIER_ENABLED": "false",
+        "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
       },
       "r2_buckets": [
         {
@@ -42,7 +44,8 @@
         "LOG_LEVEL": "info",
         "STRIPE_MODE": "live",
         "RATE_LIMIT_ENABLED": "true",
-        "FREE_TIER_ENABLED": "true"
+        "FREE_TIER_ENABLED": "true",
+        "ALLOWED_ORIGINS": ""
       },
       "r2_buckets": [
         {

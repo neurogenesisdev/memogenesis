@@ -17,7 +17,23 @@ const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 // Global middleware
 app.use('*', logger());
-app.use('*', cors());
+app.use('*', (c, next) => {
+  const rawOrigins = c.env?.ALLOWED_ORIGINS ?? '';
+  const allowedOrigins = rawOrigins
+    ? rawOrigins.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
+
+  return cors({
+    origin: (origin) => {
+      if (!origin) return null;
+      return allowedOrigins.includes(origin) ? origin : null;
+    },
+    credentials: true,
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+    exposeHeaders: ['X-Request-ID', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'Retry-After'],
+    maxAge: 86400,
+  })(c, next);
+});
 app.use('*', requestId());
 
 // Content size validation for POST/PUT/PATCH

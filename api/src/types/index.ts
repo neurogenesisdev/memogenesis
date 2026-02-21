@@ -10,6 +10,9 @@ export interface Env {
   RATE_LIMIT_ENABLED: string; // "true" | "false"
   FREE_TIER_ENABLED: string; // "true" | "false"
 
+  // CORS origin allowlist (comma-separated)
+  ALLOWED_ORIGINS: string;
+
   // R2 bucket for TTS cache (Phase 4)
   TTS_CACHE: R2Bucket;
 

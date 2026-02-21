@@ -12,6 +12,7 @@ const TEST_ENV: Env = {
   LOG_LEVEL: 'debug',
   RATE_LIMIT_ENABLED: 'false',
   FREE_TIER_ENABLED: 'false',
+  ALLOWED_ORIGINS: '',
   ANTHROPIC_API_KEY: 'test-anthropic-key',
   OPENAI_API_KEY: 'test-openai-key',
   UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
@@ -105,25 +106,23 @@ describe('contentSize middleware', () => {
     });
   });
 
-  describe('Content-Length requirement', () => {
-    it('returns 411 for POST without Content-Length header', async () => {
+  describe('missing Content-Length pass-through', () => {
+    it('allows POST without Content-Length header', async () => {
       const app = createTestApp();
       const res = await makeRequest(app, { method: 'POST' });
-      expect(res.status).toBe(411);
-      const json = (await res.json()) as ContentSizeResponse;
-      expect(json.error).toMatch(/Content-Length/i);
+      expect(res.status).toBe(200);
     });
 
-    it('returns 411 for PUT without Content-Length header', async () => {
+    it('allows PUT without Content-Length header', async () => {
       const app = createTestApp();
       const res = await makeRequest(app, { method: 'PUT' });
-      expect(res.status).toBe(411);
+      expect(res.status).toBe(200);
     });
 
-    it('returns 411 for PATCH without Content-Length header', async () => {
+    it('allows PATCH without Content-Length header', async () => {
       const app = createTestApp();
       const res = await makeRequest(app, { method: 'PATCH' });
-      expect(res.status).toBe(411);
+      expect(res.status).toBe(200);
     });
   });
 
@@ -184,14 +183,26 @@ describe('contentSize middleware', () => {
       expect(json.details?.max_bytes).toBe(10 * 1024 * 1024);
     });
 
-    it('returns 413 for multipart/form-data exceeding 10MB limit', async () => {
+    it('returns 413 for multipart/form-data exceeding 100KB text limit', async () => {
       const app = createTestApp();
-      const overLimit = (10 * 1024 * 1024 + 1).toString();
+      const overLimit = (100 * 1024 + 1).toString();
       const res = await makeRequest(app, {
         contentLength: overLimit,
         contentType: 'multipart/form-data; boundary=----FormBoundary',
       });
       expect(res.status).toBe(413);
+      const json = (await res.json()) as ContentSizeResponse;
+      expect(json.details?.max_bytes).toBe(100 * 1024);
+    });
+
+    it('allows multipart/form-data within 100KB text limit', async () => {
+      const app = createTestApp();
+      const withinLimit = (100 * 1024).toString();
+      const res = await makeRequest(app, {
+        contentLength: withinLimit,
+        contentType: 'multipart/form-data; boundary=----FormBoundary',
+      });
+      expect(res.status).toBe(200);
     });
 
     it('allows Content-Length exactly at 10MB PDF limit', async () => {

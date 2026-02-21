@@ -15,7 +15,7 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
-- **NEVER** process content before validating `Content-Length` header
+- **NEVER** process oversized content — validate Content-Length when present
 - **ALWAYS** include `request_id` in every response (success and error)
 - **ALWAYS** track `product_source` in UsageRecords
 - **ALWAYS** validate input with Zod before any processing

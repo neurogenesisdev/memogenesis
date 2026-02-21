@@ -29,11 +29,10 @@ export function contentSize(): MiddlewareHandler<{
     const contentLength = c.req.header('Content-Length');
     const contentType = c.req.header('Content-Type') ?? '';
 
-    // Require Content-Length header for body requests
+    // No Content-Length header — let Cloudflare edge enforce body limits
     if (!contentLength) {
-      throw new HTTPException(411, {
-        message: 'Content-Length header required',
-      });
+      await next();
+      return;
     }
 
     const size = parseInt(contentLength, 10);
@@ -44,10 +43,8 @@ export function contentSize(): MiddlewareHandler<{
       });
     }
 
-    // Determine limit based on content type
-    const isPdf =
-      contentType.includes('application/pdf') ||
-      contentType.includes('multipart/form-data');
+    // Only application/pdf gets the 10MB limit
+    const isPdf = contentType.includes('application/pdf');
     const maxSize = isPdf ? MAX_PDF_SIZE : MAX_TEXT_SIZE;
 
     if (size > maxSize) {

@@ -14,6 +14,7 @@ const TEST_ENV: Env = {
   LOG_LEVEL: 'debug',
   RATE_LIMIT_ENABLED: 'false',
   FREE_TIER_ENABLED: 'false',
+  ALLOWED_ORIGINS: '',
   ANTHROPIC_API_KEY: 'test-anthropic-key',
   OPENAI_API_KEY: 'test-openai-key',
   UNSPLASH_ACCESS_KEY: 'test-unsplash-key',
