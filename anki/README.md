@@ -4,7 +4,7 @@ AI-powered Anki add-on for enhancing existing flashcards with contextual notes, 
 
 Part of the [Flashcard Tools ecosystem](../flashcard-backend/).
 
-## Features (Planned)
+## Features
 
 - **Context Enhancement** — AI-generated mnemonics, related concepts, and background information
 - **Smart Tagging** — Domain-specific hierarchical tags (e.g., `med::pharmacology::nsaids`)
