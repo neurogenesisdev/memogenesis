@@ -23,8 +23,8 @@ export function createStripeClient(env: Env): Stripe {
 // ---------------------------------------------------------------------------
 
 export const PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
-  plus: 'price_1T36QUAN8DCenR0Oa8l2D8yQ',
-  pro: 'price_1T36RNAN8DCenR0OW7hTl3H3',
+  plus: 'price_1T3GZhALd6l7U7J9o4vMgjvb',
+  pro: 'price_1T3Ga7ALd6l7U7J9smHverwQ',
 };
 
 /** Billing Meter event name configured in the Stripe Dashboard. */
@@ -32,8 +32,8 @@ export const METER_EVENT_NAME = 'memogenesis_overage'; // Replace with real mete
 
 /** Metered overage price IDs — one per paid tier. */
 export const OVERAGE_PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
-  plus: 'price_1T36q4AN8DCenR0OvTqheCgf',   // Replace with real metered price ID
-  pro: 'price_1T36quAN8DCenR0OT1glUyKr',     // Replace with real metered price ID
+  plus: 'price_1T3GcHALd6l7U7J9p4uGC0Gx',
+  pro: 'price_1T3GdIALd6l7U7J9DtOmQciu',
 };
 
 /**

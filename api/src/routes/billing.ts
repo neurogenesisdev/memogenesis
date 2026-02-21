@@ -86,6 +86,7 @@ billingRoutes.post('/checkout', async (c) => {
     return c.json({ request_id: requestId, url });
   } catch (error) {
     if (error instanceof StripeServiceError) {
+      console.error('[billing] checkout error', { requestId, message: error.message, code: error.code });
       return c.json(
         { request_id: requestId, error: 'Failed to create checkout session', code: 'INTERNAL_ERROR' },
         500,
@@ -140,6 +141,7 @@ billingRoutes.get('/portal', async (c) => {
     return c.json({ request_id: requestId, url });
   } catch (error) {
     if (error instanceof StripeServiceError) {
+      console.error('[billing] portal error', { requestId, message: error.message, code: error.code });
       return c.json(
         { request_id: requestId, error: 'Failed to create portal session', code: 'INTERNAL_ERROR' },
         500,

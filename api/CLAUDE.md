@@ -2,12 +2,13 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 5 complete + Phase 7 complete (subscription DB + types + usage service + Stripe SDK + billing routes + usage endpoint + tier rename + overage reporting)
+- **Phase**: 5 complete + Phase 7 complete (subscription DB + types + usage service + Stripe SDK + billing routes + usage endpoint + tier rename + overage reporting + e2e staging tests)
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
+- **Stripe account**: Sandbox `acct_1Szh7eALd6l7U7J9` ("New business sandbox")
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **End-to-end webhook testing** — Create test checkout session, verify webhook events fire correctly against staging
+1. **Fix Dashboard webhook signing secret** — `stripe listen` CLI works, but Dashboard-delivered webhooks return 400 (signature mismatch). Must resolve before production.
 2. **Apply SQL migration to production** — After staging verification
 3. **Deploy to production** — After production migration
 4. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
