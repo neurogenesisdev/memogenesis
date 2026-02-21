@@ -8,10 +8,9 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Fix Dashboard webhook signing secret** — `stripe listen` CLI works, but Dashboard-delivered webhooks return 400 (signature mismatch). Must resolve before production.
-2. **Apply SQL migration to production** — After staging verification
-3. **Deploy to production** — After production migration
-4. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
+1. **Apply SQL migration to production** — After staging verification
+2. **Deploy to production** — After production migration
+3. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)

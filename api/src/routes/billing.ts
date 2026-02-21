@@ -171,7 +171,7 @@ billingRoutes.post('/webhook', async (c) => {
     event = await stripe.webhooks.constructEventAsync(
       rawBody,
       signature,
-      c.env.STRIPE_WEBHOOK_SECRET,
+      c.env.STRIPE_WEBHOOK_SECRET.trim(),
       undefined,
       Stripe.createSubtleCryptoProvider(),
     );
