@@ -9,6 +9,8 @@ import { healthRoutes } from './routes/health';
 import { authRoutes } from './routes/auth';
 import { cardsRoutes } from './routes/cards';
 import { assetsRoutes } from './routes/assets';
+import { billingRoutes } from './routes/billing';
+import { usageRoutes } from './routes/usage';
 import type { Env, Variables } from './types';
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -33,11 +35,15 @@ app.use('/cards/*', auth());
 app.use('/assets/*', auth());
 app.use('/export/*', auth());
 app.use('/usage/*', auth());
-app.use('/billing/*', auth());
+app.use('/billing/checkout', auth());
+app.use('/billing/portal', auth());
+// /billing/webhook intentionally unprotected — uses Stripe signature verification
 
 // Protected routes
 app.route('/cards', cardsRoutes);
 app.route('/assets', assetsRoutes);
+app.route('/billing', billingRoutes);
+app.route('/usage', usageRoutes);
 
 // 404 handler
 app.notFound((c) => {

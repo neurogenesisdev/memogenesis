@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-20 (Session 34 — Phase 7 Session 1: subscription DB columns, types, usage service rewrite)*
+*Last updated: 2026-02-21 (Session 35 — Phase 7 Session 2: Stripe SDK, billing routes, usage endpoint)*
 
 ---
 
@@ -236,8 +236,8 @@ Phase 6 (Export) postponed until browser extension/Android app — Anki add-on u
 | Subscription types | ✅ Done | `SubscriptionTier`, `SubscriptionStatus`, Stripe env vars in `Env` |
 | Usage service rewrite | ✅ Done | Subscription-aware `getUserUsageStatus()`, `canGenerateCards()` with overage support |
 | Generate route update | ✅ Done | `cards_remaining` (replaces `free_remaining`), structured 402 response with `reason` |
-| Stripe SDK + billing routes | ⏳ Session 2 | Checkout, portal, webhook handlers |
-| Usage route | ⏳ Session 2 | `GET /usage/current` |
+| Stripe SDK + billing routes | ✅ Done | Checkout, portal, webhook handlers (stripe v20.3.1) |
+| Usage route | ✅ Done | `GET /usage/current` with overage calculation |
 | Overage reporting | ⏳ Session 3 | `invoice.created` webhook → Stripe usage records |
 
 ## Database Schema
@@ -321,8 +321,10 @@ CREATE TABLE public.generation_requests (
 | `/assets/tts/:cacheKey` | GET | Yes | 4 | ✅ |
 | `/assets/image` | POST | Yes | 4 | ✅ |
 | `/export/cards` | POST | Yes | 6 | ⏳ |
-| `/usage/current` | GET | Yes | 7 | ⏳ |
-| `/billing/portal` | GET | Yes | 7 | ⏳ |
+| `/usage/current` | GET | Yes | 7 | ✅ |
+| `/billing/checkout` | POST | Yes | 7 | ✅ |
+| `/billing/portal` | GET | Yes | 7 | ✅ |
+| `/billing/webhook` | POST | No (Stripe sig) | 7 | ✅ |
 
 ## Environment Variables
 
