@@ -9,6 +9,7 @@ import {
   handleInvoicePaid,
   handleInvoicePaymentFailed,
 } from '../../../src/services/billing';
+import { PRICE_IDS } from '../../../src/services/stripe';
 
 // --- Mock Supabase ---
 
@@ -48,7 +49,7 @@ function makeSubscription(overrides?: Record<string, unknown>): Stripe.Subscript
     items: {
       data: [
         {
-          price: { id: 'price_pro_monthly_placeholder' },
+          price: { id: PRICE_IDS.plus },
           current_period_start: 1700000000,
           current_period_end: 1702592000,
         },
@@ -100,12 +101,12 @@ describe('billing service', () => {
   // -------------------------------------------------------------------
 
   describe('tierFromPriceId', () => {
-    it('maps pro price to pro tier', () => {
-      expect(tierFromPriceId('price_pro_monthly_placeholder')).toBe('pro');
+    it('maps plus price to plus tier', () => {
+      expect(tierFromPriceId(PRICE_IDS.plus)).toBe('plus');
     });
 
-    it('maps power price to power tier', () => {
-      expect(tierFromPriceId('price_power_monthly_placeholder')).toBe('power');
+    it('maps pro price to pro tier', () => {
+      expect(tierFromPriceId(PRICE_IDS.pro)).toBe('pro');
     });
 
     it('returns free for unknown price ID', () => {
@@ -118,12 +119,12 @@ describe('billing service', () => {
       expect(limitsForTier('free')).toEqual({ cardsLimitMonthly: 50, overageRateCents: 0 });
     });
 
-    it('returns pro tier limits', () => {
-      expect(limitsForTier('pro')).toEqual({ cardsLimitMonthly: 500, overageRateCents: 2 });
+    it('returns plus tier limits', () => {
+      expect(limitsForTier('plus')).toEqual({ cardsLimitMonthly: 500, overageRateCents: 2 });
     });
 
-    it('returns power tier limits', () => {
-      expect(limitsForTier('power')).toEqual({ cardsLimitMonthly: 2000, overageRateCents: 2 });
+    it('returns pro tier limits', () => {
+      expect(limitsForTier('pro')).toEqual({ cardsLimitMonthly: 2000, overageRateCents: 2 });
     });
   });
 
@@ -194,7 +195,7 @@ describe('billing service', () => {
   // -------------------------------------------------------------------
 
   describe('handleSubscriptionCreatedOrUpdated', () => {
-    it('sets correct subscription state for pro tier', async () => {
+    it('sets correct subscription state for plus tier', async () => {
       const supabase = createMockSupabase();
       const subscription = makeSubscription();
 
@@ -202,10 +203,10 @@ describe('billing service', () => {
 
       expect(supabase.from).toHaveBeenCalledWith('users');
       expect(supabase._mockUpdate).toHaveBeenCalledWith({
-        subscription_tier: 'pro',
+        subscription_tier: 'plus',
         subscription_status: 'active',
         stripe_subscription_id: 'sub_test_789',
-        stripe_price_id: 'price_pro_monthly_placeholder',
+        stripe_price_id: PRICE_IDS.plus,
         subscription_period_start: expect.any(String),
         subscription_period_end: expect.any(String),
         cards_limit_monthly: 500,
@@ -213,13 +214,13 @@ describe('billing service', () => {
       });
     });
 
-    it('sets correct subscription state for power tier', async () => {
+    it('sets correct subscription state for pro tier', async () => {
       const supabase = createMockSupabase();
       const subscription = makeSubscription({
         items: {
           data: [
             {
-              price: { id: 'price_power_monthly_placeholder' },
+              price: { id: PRICE_IDS.pro },
               current_period_start: 1700000000,
               current_period_end: 1702592000,
             },
@@ -230,7 +231,7 @@ describe('billing service', () => {
       await handleSubscriptionCreatedOrUpdated(subscription, supabase as never);
 
       const updateCall = supabase._mockUpdate.mock.calls[0]![0];
-      expect(updateCall.subscription_tier).toBe('power');
+      expect(updateCall.subscription_tier).toBe('pro');
       expect(updateCall.cards_limit_monthly).toBe(2000);
       expect(updateCall.overage_rate_cents).toBe(2);
     });

@@ -19,12 +19,12 @@ export function createStripeClient(env: Env): Stripe {
 }
 
 // ---------------------------------------------------------------------------
-// Price ID constants (placeholder — replace with real Stripe price IDs)
+// Price ID constants
 // ---------------------------------------------------------------------------
 
 export const PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
-  pro: 'price_pro_monthly_placeholder',
-  power: 'price_power_monthly_placeholder',
+  plus: 'price_1T36QUAN8DCenR0Oa8l2D8yQ',
+  pro: 'price_1T36RNAN8DCenR0OW7hTl3H3',
 };
 
 /**

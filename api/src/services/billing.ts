@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import type { SubscriptionTier } from '../types';
+import { PRICE_IDS } from './stripe';
 
 // ---------------------------------------------------------------------------
 // Tier mapping
@@ -9,12 +10,11 @@ import type { SubscriptionTier } from '../types';
 /**
  * Maps Stripe price IDs to subscription tiers.
  *
- * These placeholder IDs match the constants in stripe.ts.
- * Replace with real Stripe price IDs once products are created in the dashboard.
+ * Derived from the canonical PRICE_IDS in stripe.ts — single source of truth.
  */
 const PRICE_TO_TIER: Record<string, SubscriptionTier> = {
-  price_pro_monthly_placeholder: 'pro',
-  price_power_monthly_placeholder: 'power',
+  [PRICE_IDS.plus]: 'plus',
+  [PRICE_IDS.pro]: 'pro',
 };
 
 /**
@@ -33,9 +33,9 @@ export function limitsForTier(tier: SubscriptionTier): {
   overageRateCents: number;
 } {
   switch (tier) {
-    case 'pro':
+    case 'plus':
       return { cardsLimitMonthly: 500, overageRateCents: 2 };
-    case 'power':
+    case 'pro':
       return { cardsLimitMonthly: 2000, overageRateCents: 2 };
     case 'free':
     default:

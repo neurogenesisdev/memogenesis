@@ -204,14 +204,14 @@ describe('GET /usage/current', () => {
     expect(json.actions).toBeDefined();
   });
 
-  it('returns correct overage for pro user over limit', async () => {
+  it('returns correct overage for plus user over limit', async () => {
     const app = await createTestApp();
     const periodStart = new Date('2026-02-01T00:00:00Z').toISOString();
     const periodEnd = new Date('2026-03-01T00:00:00Z').toISOString();
 
     setupDefaultMocks({
       userData: {
-        subscription_tier: 'pro',
+        subscription_tier: 'plus',
         subscription_status: 'active',
         subscription_period_start: periodStart,
         subscription_period_end: periodEnd,
@@ -229,21 +229,21 @@ describe('GET /usage/current', () => {
     expect(res.status).toBe(200);
 
     const json = (await res.json()) as UsageResponse;
-    expect(json.tier).toBe('pro');
+    expect(json.tier).toBe('plus');
     expect(json.usage.cards_generated).toBe(550);
     expect(json.usage.cards_remaining).toBe(0);
     expect(json.usage.overage_cards).toBe(50);
     expect(json.usage.overage_cost_cents).toBe(100); // 50 * 2
   });
 
-  it('returns correct data for power tier user', async () => {
+  it('returns correct data for pro tier user', async () => {
     const app = await createTestApp();
     const periodStart = new Date('2026-02-01T00:00:00Z').toISOString();
     const periodEnd = new Date('2026-03-01T00:00:00Z').toISOString();
 
     setupDefaultMocks({
       userData: {
-        subscription_tier: 'power',
+        subscription_tier: 'pro',
         subscription_status: 'active',
         subscription_period_start: periodStart,
         subscription_period_end: periodEnd,
@@ -261,7 +261,7 @@ describe('GET /usage/current', () => {
     expect(res.status).toBe(200);
 
     const json = (await res.json()) as UsageResponse;
-    expect(json.tier).toBe('power');
+    expect(json.tier).toBe('pro');
     expect(json.usage.cards_limit).toBe(2000);
     expect(json.usage.cards_remaining).toBe(1900);
     expect(json.usage.overage_cards).toBe(0);

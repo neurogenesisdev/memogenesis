@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
+import { PRICE_IDS } from '../../src/services/stripe';
 
 // --- Mocks ---
 
@@ -238,7 +239,7 @@ describe('POST /billing/checkout', () => {
     );
 
     const res = await postCheckout(app, {
-      tier: 'power',
+      tier: 'pro',
       success_url: 'https://app.example.com/success',
       cancel_url: 'https://app.example.com/cancel',
     });
@@ -345,7 +346,7 @@ describe('POST /billing/webhook', () => {
           items: {
             data: [
               {
-                price: { id: 'price_pro_monthly_placeholder' },
+                price: { id: PRICE_IDS.plus },
                 current_period_start: 1700000000,
                 current_period_end: 1702592000,
               },

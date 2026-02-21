@@ -251,7 +251,7 @@ CREATE TABLE public.users (
   stripe_customer_id TEXT,
   free_cards_used INTEGER NOT NULL DEFAULT 0,          -- @deprecated: use subscription-aware usage flow
   free_cards_reset_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), -- @deprecated: use subscription-aware usage flow
-  subscription_tier TEXT NOT NULL DEFAULT 'free',        -- 'free' | 'pro' | 'power'
+  subscription_tier TEXT NOT NULL DEFAULT 'free',        -- 'free' | 'plus' | 'pro'
   subscription_status TEXT NOT NULL DEFAULT 'active',    -- 'active' | 'past_due' | 'canceled' | 'unpaid'
   stripe_subscription_id TEXT,                           -- Stripe sub_xxx ID
   stripe_price_id TEXT,                                  -- Stripe price_xxx ID

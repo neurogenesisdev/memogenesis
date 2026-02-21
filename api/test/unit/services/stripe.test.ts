@@ -42,16 +42,16 @@ describe('stripe service', () => {
   });
 
   describe('getPriceIdForTier', () => {
+    it('returns correct price ID for plus', () => {
+      expect(getPriceIdForTier('plus')).toBe('price_1T36QUAN8DCenR0Oa8l2D8yQ');
+    });
+
     it('returns correct price ID for pro', () => {
-      expect(getPriceIdForTier('pro')).toBe('price_pro_monthly_placeholder');
+      expect(getPriceIdForTier('pro')).toBe('price_1T36RNAN8DCenR0OW7hTl3H3');
     });
 
-    it('returns correct price ID for power', () => {
-      expect(getPriceIdForTier('power')).toBe('price_power_monthly_placeholder');
-    });
-
-    it('PRICE_IDS contains exactly pro and power', () => {
-      expect(Object.keys(PRICE_IDS)).toEqual(['pro', 'power']);
+    it('PRICE_IDS contains exactly plus and pro', () => {
+      expect(Object.keys(PRICE_IDS)).toEqual(['plus', 'pro']);
     });
   });
 
@@ -71,7 +71,7 @@ describe('stripe service', () => {
         {
           userId: 'user-1',
           userEmail: 'test@example.com',
-          tier: 'pro',
+          tier: 'plus',
           successUrl: 'https://app.example.com/success',
           cancelUrl: 'https://app.example.com/cancel',
         },
@@ -85,7 +85,7 @@ describe('stripe service', () => {
       expect(createCall.customer_email).toBe('test@example.com');
       expect(createCall.customer).toBeUndefined();
       expect(createCall.line_items).toEqual([
-        { price: 'price_pro_monthly_placeholder', quantity: 1 },
+        { price: 'price_1T36QUAN8DCenR0Oa8l2D8yQ', quantity: 1 },
       ]);
       expect(createCall.subscription_data.metadata.user_id).toBe('user-1');
       expect(createCall.metadata.user_id).toBe('user-1');
@@ -100,7 +100,7 @@ describe('stripe service', () => {
         {
           userId: 'user-1',
           userEmail: 'test@example.com',
-          tier: 'power',
+          tier: 'pro',
           successUrl: 'https://app.example.com/success',
           cancelUrl: 'https://app.example.com/cancel',
           stripeCustomerId: 'cus_existing',
@@ -111,7 +111,7 @@ describe('stripe service', () => {
       const createCall = mockStripe.checkout.sessions.create.mock.calls[0]![0];
       expect(createCall.customer).toBe('cus_existing');
       expect(createCall.customer_email).toBeUndefined();
-      expect(createCall.line_items[0].price).toBe('price_power_monthly_placeholder');
+      expect(createCall.line_items[0].price).toBe('price_1T36RNAN8DCenR0OW7hTl3H3');
     });
 
     it('throws StripeServiceError when session has no URL', async () => {
@@ -122,7 +122,7 @@ describe('stripe service', () => {
           {
             userId: 'user-1',
             userEmail: 'test@example.com',
-            tier: 'pro',
+            tier: 'plus',
             successUrl: 'https://app.example.com/success',
             cancelUrl: 'https://app.example.com/cancel',
           },
@@ -139,7 +139,7 @@ describe('stripe service', () => {
           {
             userId: 'user-1',
             userEmail: 'test@example.com',
-            tier: 'pro',
+            tier: 'plus',
             successUrl: 'https://app.example.com/success',
             cancelUrl: 'https://app.example.com/cancel',
           },

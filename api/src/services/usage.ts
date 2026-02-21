@@ -44,7 +44,7 @@ function getCalendarMonthStart(): Date {
  * Returns 'free' for any unrecognized value (defensive against DB corruption).
  */
 function parseSubscriptionTier(raw: string | null | undefined): SubscriptionTier {
-  if (raw === 'pro' || raw === 'power') return raw;
+  if (raw === 'plus' || raw === 'pro') return raw;
   return 'free';
 }
 

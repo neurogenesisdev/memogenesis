@@ -63,7 +63,7 @@ export type ProductSource =
   | 'web_app';
 
 // Subscription types
-export type SubscriptionTier = 'free' | 'pro' | 'power';
+export type SubscriptionTier = 'free' | 'plus' | 'pro';
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'unpaid';
 
 // Action types for usage tracking

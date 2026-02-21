@@ -15,8 +15,8 @@
 | Tier | Slug | Price | Cards/month | Overage | Stripe Product |
 |------|------|-------|-------------|---------|----------------|
 | Free | `free` | €0 | 50 | Blocked (upgrade required) | — |
-| Pro | `pro` | €9/month | 500 | €0.02/card | `prod_pro` |
-| Power | `power` | €29/month | 2,000 | €0.015/card | `prod_power` |
+| Plus | `plus` | €9/month | 500 | €0.02/card | `prod_plus` |
+| Pro | `pro` | €29/month | 2,000 | €0.02/card | `prod_pro` |
 
 - All tiers include generation, enhancement, TTS, and image features
 - Card count = generation actions only (enhancement, TTS, image don't count toward limit)
@@ -40,7 +40,7 @@ ALTER TABLE users ADD COLUMN overage_rate_cents integer NOT NULL DEFAULT 0;
 
 | Column | Type | Purpose |
 |--------|------|---------|
-| `subscription_tier` | `text` | `'free'`, `'pro'`, `'power'` — drives UI and API behavior |
+| `subscription_tier` | `text` | `'free'`, `'plus'`, `'pro'` — drives UI and API behavior |
 | `subscription_status` | `text` | `'active'`, `'past_due'`, `'canceled'`, `'unpaid'` — mirrors Stripe |
 | `stripe_subscription_id` | `text` | Stripe `sub_xxx` ID for API calls |
 | `stripe_price_id` | `text` | Stripe `price_xxx` for the base subscription |
@@ -94,7 +94,7 @@ Request
   → count usage_records WHERE created_at >= period_start AND action_type = 'generate'
   → if count < cards_limit_monthly: allow (within included quota)
   → if tier == 'free': deny (402, reason: 'limit_reached' — upgrade required)
-  → if tier == 'pro'|'power': allow (overage — record for billing)
+  → if tier == 'plus'|'pro': allow (overage — record for billing)
   → process
   → record usage (with is_overage flag)
 ```
@@ -105,12 +105,12 @@ The key optimization: **one DB read** (`users` row) gives subscription state. Th
 
 ```typescript
 export interface UsageStatus {
-  tier: 'free' | 'pro' | 'power';
+  tier: 'free' | 'plus' | 'pro';
   status: 'active' | 'past_due' | 'canceled' | 'unpaid';
   cardsUsedThisPeriod: number;
   cardsLimit: number;
   cardsRemaining: number;        // limit - used (can be 0)
-  overageAllowed: boolean;       // true for pro/power
+  overageAllowed: boolean;       // true for plus/pro
   overageRateCents: number;
   periodStart: Date;
   periodEnd: Date | null;
@@ -134,7 +134,7 @@ Returns current billing period usage. No Stripe API call — reads from DB only.
 // Response (200)
 {
   request_id: string;
-  tier: 'free' | 'pro' | 'power';
+  tier: 'free' | 'plus' | 'pro';
   status: 'active' | 'past_due' | 'canceled' | 'unpaid';
   period: {
     start: string;           // ISO8601
@@ -144,7 +144,7 @@ Returns current billing period usage. No Stripe API call — reads from DB only.
     cards_generated: number;
     cards_limit: number;
     cards_remaining: number; // max(0, limit - generated)
-    overage_cards: number;   // cards beyond limit (pro/power only)
+    overage_cards: number;   // cards beyond limit (plus/pro only)
     overage_cost_cents: number;
   };
   actions: {
@@ -182,7 +182,7 @@ Creates a Stripe Checkout session for new subscriptions. Web app redirects user 
 ```typescript
 // Request
 {
-  tier: 'pro' | 'power';
+  tier: 'plus' | 'pro';
   success_url: string;       // Web app URL to redirect after success
   cancel_url: string;        // Web app URL to redirect on cancel
 }
@@ -208,8 +208,8 @@ Body: raw event JSON
 
 These are done in the Stripe Dashboard or CLI, not by Claude Code:
 
-1. **Create Products**: `Memogenesis Pro`, `Memogenesis Power`
-2. **Create Prices**: €9/month (Pro), €29/month (Power)
+1. **Create Products**: `Memogenesis Plus`, `Memogenesis Pro`
+2. **Create Prices**: €9/month (Plus), €29/month (Pro)
 3. **Create Metered Price**: Per-card overage price for each product
 4. **Configure Customer Portal**: Allow cancel, upgrade/downgrade, payment method changes
 5. **Create Webhook Endpoint**: Point to `https://api.flashcard-tools.com/billing/webhook`

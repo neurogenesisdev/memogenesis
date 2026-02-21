@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 export const CheckoutRequestSchema = z
   .object({
-    tier: z.enum(['pro', 'power']),
+    tier: z.enum(['plus', 'pro']),
     success_url: z.string().url(),
     cancel_url: z.string().url(),
   })
