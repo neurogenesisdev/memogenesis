@@ -23,10 +23,12 @@ vi.mock('../../src/lib/supabase', () => ({
 const mockCreateCheckoutSession = vi.fn();
 const mockCreatePortalSession = vi.fn();
 const mockConstructEventAsync = vi.fn();
+const mockMeterEventsCreate = vi.fn();
 
 // The mock Stripe instance returned by createStripeClient
 const mockStripeInstance = {
   webhooks: { constructEventAsync: mockConstructEventAsync },
+  billing: { meterEvents: { create: mockMeterEventsCreate } },
 };
 
 vi.mock('../../src/services/stripe', async (importOriginal) => {
@@ -69,6 +71,8 @@ beforeEach(() => {
   mockCreateCheckoutSession.mockReset();
   mockCreatePortalSession.mockReset();
   mockConstructEventAsync.mockReset();
+  mockMeterEventsCreate.mockReset();
+  mockMeterEventsCreate.mockResolvedValue({ identifier: 'test' });
   setupDefaultMocks();
 });
 
@@ -116,6 +120,76 @@ function setupDefaultMocks() {
         }),
         update: () => ({
           eq: () => Promise.resolve({ error: null }),
+        }),
+      };
+    }
+    if (table === 'usage_records') {
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              gte: () =>
+                Promise.resolve({
+                  data: [],
+                  error: null,
+                }),
+            }),
+          }),
+        }),
+      };
+    }
+    return {
+      select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
+    };
+  });
+}
+
+/** Sets up mocks for invoice.created tests with a paid user and usage data. */
+function setupInvoiceCreatedMocks(options?: {
+  userData?: Record<string, unknown> | null;
+  usageRecords?: Array<{ card_count: number }>;
+}) {
+  const {
+    userData = {
+      id: 'test-user-id',
+      stripe_customer_id: 'cus_test_456',
+      subscription_tier: 'plus',
+      subscription_period_start: '2026-02-01T00:00:00Z',
+      cards_limit_monthly: 500,
+      overage_rate_cents: 2,
+    },
+    usageRecords = [],
+  } = options ?? {};
+
+  mockSupabase.from.mockImplementation((table: string) => {
+    if (table === 'users') {
+      return {
+        select: () => ({
+          eq: () => ({
+            single: () =>
+              Promise.resolve({
+                data: userData,
+                error: null,
+              }),
+          }),
+        }),
+        update: () => ({
+          eq: () => Promise.resolve({ error: null }),
+        }),
+      };
+    }
+    if (table === 'usage_records') {
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              gte: () =>
+                Promise.resolve({
+                  data: usageRecords,
+                  error: null,
+                }),
+            }),
+          }),
         }),
       };
     }
@@ -402,5 +476,85 @@ describe('POST /billing/webhook', () => {
 
     const res = await postWebhook(app, '{}', 't=123,v1=abc');
     expect(res.status).toBe(500);
+  });
+});
+
+describe('invoice.created webhook', () => {
+  function makeInvoiceCreatedEvent(overrides?: Record<string, unknown>) {
+    return {
+      type: 'invoice.created',
+      id: 'evt_inv_created_1',
+      data: {
+        object: {
+          id: 'in_test_abc',
+          object: 'invoice',
+          customer: 'cus_test_456',
+          parent: {
+            subscription_details: {
+              subscription: 'sub_test_789',
+              metadata: null,
+            },
+            quote_details: null,
+            type: 'subscription_details',
+          },
+          lines: { data: [{ period: { start: 1702592000, end: 1705184000 } }] },
+          ...overrides,
+        },
+      },
+    };
+  }
+
+  it('returns 200 and reports meter event when overage exists', async () => {
+    const app = await createTestApp();
+    setupInvoiceCreatedMocks({
+      usageRecords: [{ card_count: 550 }], // 500 limit → 50 overage
+    });
+    mockConstructEventAsync.mockResolvedValue(makeInvoiceCreatedEvent());
+
+    const res = await postWebhook(app, '{}', 't=123,v1=abc');
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as BillingResponse;
+    expect(json.received).toBe(true);
+    expect(mockMeterEventsCreate).toHaveBeenCalled();
+  });
+
+  it('returns 200 with no meter event when no overage', async () => {
+    const app = await createTestApp();
+    setupInvoiceCreatedMocks({
+      usageRecords: [{ card_count: 300 }], // Under 500 limit
+    });
+    mockConstructEventAsync.mockResolvedValue(makeInvoiceCreatedEvent());
+
+    const res = await postWebhook(app, '{}', 't=123,v1=abc');
+    expect(res.status).toBe(200);
+    expect(mockMeterEventsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 for non-subscription invoice (no meter event)', async () => {
+    const app = await createTestApp();
+    mockConstructEventAsync.mockResolvedValue(
+      makeInvoiceCreatedEvent({
+        parent: { subscription_details: null, quote_details: null, type: 'quote_details' },
+      }),
+    );
+
+    const res = await postWebhook(app, '{}', 't=123,v1=abc');
+    expect(res.status).toBe(200);
+    expect(mockMeterEventsCreate).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 even when Stripe meter event creation fails', async () => {
+    const app = await createTestApp();
+    setupInvoiceCreatedMocks({
+      usageRecords: [{ card_count: 600 }],
+    });
+    mockMeterEventsCreate.mockRejectedValue(new Error('Stripe meter API error'));
+    mockConstructEventAsync.mockResolvedValue(makeInvoiceCreatedEvent());
+
+    const res = await postWebhook(app, '{}', 't=123,v1=abc');
+    // Should still return 200 because handleInvoiceCreated is non-throwing
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as BillingResponse;
+    expect(json.received).toBe(true);
   });
 });

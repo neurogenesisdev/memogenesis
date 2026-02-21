@@ -351,6 +351,55 @@ describe('canGenerateCards', () => {
     });
   });
 
+  describe('edge cases', () => {
+    it('rejects when downgraded mid-period (plus → free with existing usage)', async () => {
+      // User had 450 cards on plus, downgraded to free (50 limit)
+      const supabase = createMockSupabase({
+        userData: {
+          subscription_tier: 'free',
+          subscription_status: 'active',
+          subscription_period_start: null,
+          subscription_period_end: null,
+          cards_limit_monthly: 50,
+          overage_rate_cents: 0,
+        },
+        usageRecords: [{ card_count: 450 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 5, supabase as any);
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toBe('limit_reached');
+      expect(result.cardsRemaining).toBe(0);
+    });
+
+    it('allows generation after resubscribe with fresh billing period', async () => {
+      // New plus subscription started 2026-02-15, zero usage in new period
+      const supabase = createMockSupabase({
+        userData: plusUser({ subscription_period_start: '2026-02-15T00:00:00Z' }),
+        usageRecords: [], // No usage in new period (gte filters old usage)
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 10, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.cardsRemaining).toBe(500);
+    });
+
+    it('allows overage for past_due user with high usage', async () => {
+      const supabase = createMockSupabase({
+        userData: plusUser({ subscription_status: 'past_due' }),
+        usageRecords: [{ card_count: 600 }],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const result = await canGenerateCards(TEST_USER_ID, 10, supabase as any);
+
+      expect(result.allowed).toBe(true);
+      expect(result.isOverage).toBe(true);
+      expect(result.cardsRemaining).toBe(0);
+    });
+  });
+
   describe('inactive subscriptions', () => {
     it('denies canceled subscription', async () => {
       const supabase = createMockSupabase({

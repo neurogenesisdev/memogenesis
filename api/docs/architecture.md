@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-21 (Session 35 — Phase 7 Session 2: Stripe SDK, billing routes, usage endpoint)*
+*Last updated: 2026-02-21 (Session 37 — Phase 7 Session 3: Overage reporting via Billing Meters API)*
 
 ---
 
@@ -238,7 +238,7 @@ Phase 6 (Export) postponed until browser extension/Android app — Anki add-on u
 | Generate route update | ✅ Done | `cards_remaining` (replaces `free_remaining`), structured 402 response with `reason` |
 | Stripe SDK + billing routes | ✅ Done | Checkout, portal, webhook handlers (stripe v20.3.1) |
 | Usage route | ✅ Done | `GET /usage/current` with overage calculation |
-| Overage reporting | ⏳ Session 3 | `invoice.created` webhook → Stripe usage records |
+| Overage reporting | ✅ Done | `invoice.created` webhook → `billing.meterEvents.create()` with `identifier`-based idempotency |
 
 ## Database Schema
 

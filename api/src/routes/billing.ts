@@ -9,6 +9,7 @@ import {
   handleSubscriptionDeleted,
   handleInvoicePaid,
   handleInvoicePaymentFailed,
+  handleInvoiceCreated,
 } from '../services/billing';
 import { createSupabaseAdminClient } from '../lib/supabase';
 
@@ -194,6 +195,10 @@ billingRoutes.post('/webhook', async (c) => {
 
       case 'customer.subscription.deleted':
         await handleSubscriptionDeleted(event.data.object as Stripe.Subscription, supabase);
+        break;
+
+      case 'invoice.created':
+        await handleInvoiceCreated(event.data.object as Stripe.Invoice, supabase, stripe);
         break;
 
       case 'invoice.paid':

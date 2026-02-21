@@ -8,8 +8,9 @@ import {
   handleSubscriptionDeleted,
   handleInvoicePaid,
   handleInvoicePaymentFailed,
+  handleInvoiceCreated,
 } from '../../../src/services/billing';
-import { PRICE_IDS } from '../../../src/services/stripe';
+import { PRICE_IDS, METER_EVENT_NAME } from '../../../src/services/stripe';
 
 // --- Mock Supabase ---
 
@@ -403,6 +404,343 @@ describe('billing service', () => {
       await handleInvoicePaymentFailed(invoice, supabase as never);
 
       expect(errorSpy).toHaveBeenCalled();
+    });
+  });
+
+  // -------------------------------------------------------------------
+  // handleInvoiceCreated
+  // -------------------------------------------------------------------
+
+  describe('handleInvoiceCreated', () => {
+    // Mock factory for handleInvoiceCreated's more complex query chains
+    function createOverageMockSupabase(options?: {
+      userData?: Record<string, unknown> | null;
+      userError?: { message: string } | null;
+      usageRecords?: Array<{ card_count: number }>;
+      usageError?: { message: string } | null;
+    }) {
+      const {
+        userData = {
+          id: 'user-1',
+          stripe_customer_id: 'cus_test_456',
+          subscription_tier: 'plus',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 500,
+          overage_rate_cents: 2,
+        },
+        userError = null,
+        usageRecords = [{ card_count: 550 }],
+        usageError = null,
+      } = options ?? {};
+
+      return {
+        from: vi.fn((table: string) => {
+          if (table === 'users') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn(() =>
+                    Promise.resolve({
+                      data: userError ? null : userData,
+                      error: userError,
+                    }),
+                  ),
+                })),
+              })),
+            };
+          }
+          if (table === 'usage_records') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    gte: vi.fn(() =>
+                      Promise.resolve({
+                        data: usageError ? null : usageRecords,
+                        error: usageError,
+                      }),
+                    ),
+                  })),
+                })),
+              })),
+            };
+          }
+          return {};
+        }),
+      };
+    }
+
+    function createMockStripeClient() {
+      return {
+        billing: {
+          meterEvents: {
+            create: vi.fn().mockResolvedValue({ identifier: 'test' }),
+          },
+        },
+      };
+    }
+
+    it('reports overage meter event when cards exceed limit (plus tier)', async () => {
+      const supabase = createOverageMockSupabase({
+        usageRecords: [{ card_count: 550 }], // 500 limit → 50 overage
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).toHaveBeenCalledWith({
+        event_name: METER_EVENT_NAME,
+        payload: {
+          stripe_customer_id: 'cus_test_456',
+          value: '50',
+        },
+        identifier: 'overage_sub_test_789_in_test_abc',
+      });
+    });
+
+    it('reports correct overage for pro tier', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: 'cus_test_456',
+          subscription_tier: 'pro',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 2000,
+          overage_rate_cents: 2,
+        },
+        usageRecords: [{ card_count: 2100 }], // 2000 limit → 100 overage
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ value: '100' }),
+        }),
+      );
+    });
+
+    it('does nothing when no overage (under limit)', async () => {
+      const supabase = createOverageMockSupabase({
+        usageRecords: [{ card_count: 300 }], // 500 limit → 0 overage
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for free tier', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: 'cus_test_456',
+          subscription_tier: 'free',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 50,
+          overage_rate_cents: 0,
+        },
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for non-subscription invoice', async () => {
+      const supabase = createOverageMockSupabase();
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice({
+        parent: { subscription_details: null, quote_details: null, type: 'quote_details' },
+      });
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(supabase.from).not.toHaveBeenCalled();
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when user not found by subscription ID', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: null,
+        userError: null,
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('user not found'),
+        expect.any(Object),
+      );
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when no stripe_customer_id on user', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: null,
+          subscription_tier: 'plus',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 500,
+          overage_rate_cents: 2,
+        },
+      });
+      const stripe = createMockStripeClient();
+      // Invoice also has no customer
+      const invoice = makeInvoice({ customer: null });
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('no stripe_customer_id'),
+        expect.any(Object),
+      );
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when no subscription_period_start', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: 'cus_test_456',
+          subscription_tier: 'plus',
+          subscription_period_start: null,
+          cards_limit_monthly: 500,
+          overage_rate_cents: 2,
+        },
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('no subscription_period_start'),
+        expect.any(Object),
+      );
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('does not throw on Stripe API failure', async () => {
+      const supabase = createOverageMockSupabase({
+        usageRecords: [{ card_count: 600 }],
+      });
+      const stripe = createMockStripeClient();
+      stripe.billing.meterEvents.create.mockRejectedValue(new Error('Stripe API error'));
+      const invoice = makeInvoice();
+
+      // Should not throw
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('failed to report meter event'),
+        expect.any(Object),
+      );
+    });
+
+    it('does not throw on DB usage query failure', async () => {
+      const supabase = createOverageMockSupabase({
+        usageError: { message: 'DB error' },
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      // Should not throw
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('failed to query usage records'),
+        expect.any(Object),
+      );
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
+    });
+
+    it('passes correct identifier for idempotency', async () => {
+      const supabase = createOverageMockSupabase({
+        usageRecords: [{ card_count: 600 }],
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          identifier: 'overage_sub_test_789_in_test_abc',
+        }),
+      );
+    });
+
+    it('uses correct event_name from METER_EVENT_NAME', async () => {
+      const supabase = createOverageMockSupabase({
+        usageRecords: [{ card_count: 600 }],
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event_name: METER_EVENT_NAME,
+        }),
+      );
+    });
+
+    it('falls back to invoice customer when user has no stripe_customer_id', async () => {
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: null,
+          subscription_tier: 'plus',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 500,
+          overage_rate_cents: 2,
+        },
+        usageRecords: [{ card_count: 600 }],
+      });
+      const stripe = createMockStripeClient();
+      // Invoice has customer — falls back to this
+      const invoice = makeInvoice({ customer: 'cus_from_invoice' });
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ stripe_customer_id: 'cus_from_invoice' }),
+        }),
+      );
+    });
+
+    it('does nothing when downgraded to free tier mid-period', async () => {
+      // User was plus, downgraded to free — overage_rate_cents becomes 0
+      const supabase = createOverageMockSupabase({
+        userData: {
+          id: 'user-1',
+          stripe_customer_id: 'cus_test_456',
+          subscription_tier: 'free',
+          subscription_period_start: '2026-02-01T00:00:00Z',
+          cards_limit_monthly: 50,
+          overage_rate_cents: 0,
+        },
+        usageRecords: [{ card_count: 450 }], // Had lots of usage on old plan
+      });
+      const stripe = createMockStripeClient();
+      const invoice = makeInvoice();
+
+      await handleInvoiceCreated(invoice, supabase as never, stripe as never);
+
+      expect(stripe.billing.meterEvents.create).not.toHaveBeenCalled();
     });
   });
 });

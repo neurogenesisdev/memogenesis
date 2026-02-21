@@ -225,6 +225,7 @@ These are done in the Stripe Dashboard or CLI, not by Claude Code:
 | `customer.subscription.created` | Set tier, status, period dates, limits |
 | `customer.subscription.updated` | Update tier (upgrade/downgrade), status, period dates |
 | `customer.subscription.deleted` | Reset to free tier |
+| `invoice.created` | Report overage via Billing Meters API |
 | `invoice.paid` | Confirm status = active, update period dates |
 | `invoice.payment_failed` | Set status = past_due |
 
@@ -253,20 +254,31 @@ await supabase.from('users').update({
 
 ### Overage Reporting
 
-At the end of each billing period (triggered by `invoice.created`), report overage usage to Stripe:
+At the end of each billing period (triggered by `invoice.created`), report overage usage to Stripe via the **Billing Meters API** (`stripe.billing.meterEvents.create()`):
 
 ```typescript
 // Count cards generated beyond the included limit
 const overageCards = Math.max(0, totalCardsGenerated - cardsLimit);
 if (overageCards > 0) {
-  await stripe.subscriptionItems.createUsageRecord(
-    subscriptionItemId,
-    { quantity: overageCards, action: 'set' }
-  );
+  await stripe.billing.meterEvents.create({
+    event_name: METER_EVENT_NAME,
+    payload: {
+      stripe_customer_id: customerId,
+      value: String(overageCards),
+    },
+    identifier: `overage_${subscriptionId}_${invoiceId}`,  // 24h idempotency
+  });
 }
 ```
 
-This can be triggered by the `invoice.created` webhook (Stripe creates the invoice ~1 hour before charging, giving time to report usage).
+**Note**: Stripe v20 (`2026-01-28.clover`) replaced `subscriptionItems.createUsageRecord()` with the Billing Meters API. The `identifier` field provides built-in 24-hour uniqueness — no manual deduplication needed.
+
+Stripe creates the invoice ~1 hour before charging, giving time to report usage. The handler is **non-throwing**: Stripe API errors are logged but not rethrown, preventing retry-induced duplicate meter events.
+
+**Prerequisites** (manual, one-time in Stripe Dashboard):
+1. Create a Billing Meter with event name matching `METER_EVENT_NAME`
+2. Create metered prices per tier (referenced in `OVERAGE_PRICE_IDS`)
+3. Both metered prices attached to checkout as second line items
 
 ## Environment Variables
 

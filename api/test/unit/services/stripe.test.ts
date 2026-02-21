@@ -6,6 +6,8 @@ import {
   createPortalSession,
   StripeServiceError,
   PRICE_IDS,
+  OVERAGE_PRICE_IDS,
+  METER_EVENT_NAME,
 } from '../../../src/services/stripe';
 import type { Env } from '../../../src/types';
 
@@ -53,6 +55,15 @@ describe('stripe service', () => {
     it('PRICE_IDS contains exactly plus and pro', () => {
       expect(Object.keys(PRICE_IDS)).toEqual(['plus', 'pro']);
     });
+
+    it('OVERAGE_PRICE_IDS contains exactly plus and pro', () => {
+      expect(Object.keys(OVERAGE_PRICE_IDS)).toEqual(['plus', 'pro']);
+    });
+
+    it('METER_EVENT_NAME is a non-empty string', () => {
+      expect(typeof METER_EVENT_NAME).toBe('string');
+      expect(METER_EVENT_NAME.length).toBeGreaterThan(0);
+    });
   });
 
   describe('createCheckoutSession', () => {
@@ -85,7 +96,8 @@ describe('stripe service', () => {
       expect(createCall.customer_email).toBe('test@example.com');
       expect(createCall.customer).toBeUndefined();
       expect(createCall.line_items).toEqual([
-        { price: 'price_1T36QUAN8DCenR0Oa8l2D8yQ', quantity: 1 },
+        { price: PRICE_IDS.plus, quantity: 1 },
+        { price: OVERAGE_PRICE_IDS.plus },
       ]);
       expect(createCall.subscription_data.metadata.user_id).toBe('user-1');
       expect(createCall.metadata.user_id).toBe('user-1');
@@ -111,7 +123,9 @@ describe('stripe service', () => {
       const createCall = mockStripe.checkout.sessions.create.mock.calls[0]![0];
       expect(createCall.customer).toBe('cus_existing');
       expect(createCall.customer_email).toBeUndefined();
-      expect(createCall.line_items[0].price).toBe('price_1T36RNAN8DCenR0OW7hTl3H3');
+      expect(createCall.line_items[0].price).toBe(PRICE_IDS.pro);
+      expect(createCall.line_items[1].price).toBe(OVERAGE_PRICE_IDS.pro);
+      expect(createCall.line_items[1].quantity).toBeUndefined();
     });
 
     it('throws StripeServiceError when session has no URL', async () => {

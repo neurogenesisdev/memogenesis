@@ -2,14 +2,15 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 5 complete + Phase 7 Sessions 1-3 (subscription DB + types + usage service + Stripe SDK + billing routes + usage endpoint + tier rename)
+- **Phase**: 5 complete + Phase 7 complete (subscription DB + types + usage service + Stripe SDK + billing routes + usage endpoint + tier rename + overage reporting)
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Phase 7 Session 4** — Overage reporting (`invoice.created` webhook handler)
-2. **Apply SQL migration** — Supabase staging first, then production
-3. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
+1. **Apply SQL migration** — Supabase staging first, then production
+2. **Replace placeholder IDs** — `METER_EVENT_NAME`, `OVERAGE_PRICE_IDS` in `stripe.ts` with real Stripe Dashboard values
+3. **Deploy to staging** — verify webhook handling with `stripe listen --forward-to`
+4. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)

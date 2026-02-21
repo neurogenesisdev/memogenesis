@@ -27,6 +27,15 @@ export const PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
   pro: 'price_1T36RNAN8DCenR0OW7hTl3H3',
 };
 
+/** Billing Meter event name configured in the Stripe Dashboard. */
+export const METER_EVENT_NAME = 'card_overage_placeholder'; // Replace with real meter event_name
+
+/** Metered overage price IDs — one per paid tier. */
+export const OVERAGE_PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
+  plus: 'price_plus_overage_placeholder',   // Replace with real metered price ID
+  pro: 'price_pro_overage_placeholder',     // Replace with real metered price ID
+};
+
 /**
  * Returns the Stripe price ID for a subscription tier.
  */
@@ -77,10 +86,8 @@ export async function createCheckoutSession(
   const sessionParams: Stripe.Checkout.SessionCreateParams = {
     mode: 'subscription',
     line_items: [
-      {
-        price: getPriceIdForTier(tier),
-        quantity: 1,
-      },
+      { price: getPriceIdForTier(tier), quantity: 1 },
+      { price: OVERAGE_PRICE_IDS[tier] },  // metered price — no quantity
     ],
     success_url: successUrl,
     cancel_url: cancelUrl,

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import type { SubscriptionTier } from '../types';
-import { PRICE_IDS } from './stripe';
+import { PRICE_IDS, METER_EVENT_NAME } from './stripe';
 
 // ---------------------------------------------------------------------------
 // Tier mapping
@@ -268,5 +268,141 @@ export async function handleInvoicePaymentFailed(
       invoiceId: invoice.id,
       error: error.message,
     });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// invoice.created — overage reporting via Billing Meters
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracts the customer ID string from invoice.customer union.
+ */
+function getCustomerIdFromInvoice(
+  customer: string | Stripe.Customer | Stripe.DeletedCustomer | null,
+): string | undefined {
+  if (!customer) return undefined;
+  return typeof customer === 'string' ? customer : customer.id;
+}
+
+/**
+ * Handles `invoice.created` events.
+ *
+ * When Stripe creates an invoice for a subscription renewal, this handler
+ * checks if the user generated cards above their included quota and reports
+ * the overage via the Billing Meters API so Stripe adds it to the invoice.
+ *
+ * Non-throwing: logs errors but never rethrows to prevent retry-induced
+ * duplicate meter events (the `identifier` field provides 24h idempotency).
+ */
+export async function handleInvoiceCreated(
+  invoice: Stripe.Invoice,
+  supabase: SupabaseClient,
+  stripe: Stripe,
+): Promise<void> {
+  const subscriptionId = getSubscriptionIdFromInvoice(invoice);
+  if (!subscriptionId) {
+    return; // Not a subscription invoice
+  }
+
+  // Look up user by stripe_subscription_id
+  const { data: userData, error: userError } = await supabase
+    .from('users')
+    .select('id, stripe_customer_id, subscription_tier, subscription_period_start, cards_limit_monthly, overage_rate_cents')
+    .eq('stripe_subscription_id', subscriptionId)
+    .single();
+
+  if (userError || !userData) {
+    console.warn('[billing] invoice.created: user not found for subscription', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      error: userError?.message,
+    });
+    return;
+  }
+
+  // Free tier or no overage rate — nothing to report
+  if (userData.subscription_tier === 'free' || userData.overage_rate_cents === 0) {
+    return;
+  }
+
+  const customerId = userData.stripe_customer_id ?? getCustomerIdFromInvoice(invoice.customer);
+  if (!customerId) {
+    console.warn('[billing] invoice.created: no stripe_customer_id', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      userId: userData.id,
+    });
+    return;
+  }
+
+  if (!userData.subscription_period_start) {
+    console.warn('[billing] invoice.created: no subscription_period_start', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      userId: userData.id,
+    });
+    return;
+  }
+
+  // Count cards generated in the current billing period
+  const { data: usageRecords, error: usageError } = await supabase
+    .from('usage_records')
+    .select('card_count')
+    .eq('user_id', userData.id)
+    .eq('action_type', 'generate')
+    .gte('created_at', userData.subscription_period_start);
+
+  if (usageError) {
+    console.error('[billing] invoice.created: failed to query usage records', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      userId: userData.id,
+      error: usageError.message,
+    });
+    return;
+  }
+
+  const cardsGenerated = (usageRecords ?? []).reduce(
+    (sum: number, r: { card_count: number }) => sum + r.card_count,
+    0,
+  );
+  const overageCards = Math.max(0, cardsGenerated - userData.cards_limit_monthly);
+
+  if (overageCards === 0) {
+    // No overage — nothing to report (warn-level per project convention)
+    console.warn('[billing] invoice.created: no overage', {
+      subscriptionId,
+      cardsGenerated,
+      limit: userData.cards_limit_monthly,
+    });
+    return;
+  }
+
+  // Report overage via Billing Meters API
+  try {
+    await stripe.billing.meterEvents.create({
+      event_name: METER_EVENT_NAME,
+      payload: {
+        stripe_customer_id: customerId,
+        value: String(overageCards),
+      },
+      identifier: `overage_${subscriptionId}_${invoice.id}`,
+    });
+
+    console.warn('[billing] invoice.created: reported overage', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      overageCards,
+      customerId,
+    });
+  } catch (error) {
+    console.error('[billing] invoice.created: failed to report meter event', {
+      subscriptionId,
+      invoiceId: invoice.id,
+      overageCards,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    // Non-throwing: don't rethrow to prevent Stripe retry duplicates
   }
 }
