@@ -161,7 +161,7 @@ flashcard-anki/
 - Python 3.9+ syntax (no walrus operator reliance, keep compatible with Anki's bundled Python)
 - Type hints on all function signatures
 - Use `TypedDict` for structured data, `dataclass` for internal models
-- No `Any` — use `Unknown` or specific types with runtime narrowing
+- No `Any` — use specific types with runtime narrowing
 
 ### Naming
 - Files: `snake_case.py`
