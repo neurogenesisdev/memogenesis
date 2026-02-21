@@ -28,12 +28,12 @@ export const PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
 };
 
 /** Billing Meter event name configured in the Stripe Dashboard. */
-export const METER_EVENT_NAME = 'card_overage_placeholder'; // Replace with real meter event_name
+export const METER_EVENT_NAME = 'memogenesis_overage'; // Replace with real meter event_name
 
 /** Metered overage price IDs — one per paid tier. */
 export const OVERAGE_PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
-  plus: 'price_plus_overage_placeholder',   // Replace with real metered price ID
-  pro: 'price_pro_overage_placeholder',     // Replace with real metered price ID
+  plus: 'price_1T36q4AN8DCenR0OvTqheCgf',   // Replace with real metered price ID
+  pro: 'price_1T36quAN8DCenR0OT1glUyKr',     // Replace with real metered price ID
 };
 
 /**

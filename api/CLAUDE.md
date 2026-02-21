@@ -7,9 +7,9 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Apply SQL migration** — Supabase staging first, then production
-2. **Replace placeholder IDs** — `METER_EVENT_NAME`, `OVERAGE_PRICE_IDS` in `stripe.ts` with real Stripe Dashboard values
-3. **Deploy to staging** — verify webhook handling with `stripe listen --forward-to`
+1. **End-to-end webhook testing** — Create test checkout session, verify webhook events fire correctly against staging
+2. **Apply SQL migration to production** — After staging verification
+3. **Deploy to production** — After production migration
 4. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
