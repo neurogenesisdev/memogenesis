@@ -26,9 +26,8 @@ from ...api.client import (
     FlashcardApiClient,
     NetworkError,
 )
-from ...api.enhance import EnhanceResult, enhance_cards
 from ...api.worker import ApiWorker
-from ...enhance.processor import build_cards_payload
+from ...enhance.processor import build_cards_payload, enhance_and_download
 from ...utils.config import AddonConfig
 from ...utils.logging import logger
 from ..constants import DOMAINS
@@ -55,7 +54,7 @@ class EnhanceDialog(QDialog):
         self._note_ids = note_ids
         self._mw = mw_ref
         self._worker: Optional[ApiWorker] = None
-        self.result: Optional[EnhanceResult] = None
+        self.result: Optional[tuple] = None
 
         self.setWindowTitle("Flashcard Tools - Enhance Cards")
         self.setMinimumWidth(self.MIN_WIDTH)
@@ -223,7 +222,7 @@ class EnhanceDialog(QDialog):
         domain = str(self._domain_combo.currentData())
 
         self._worker = ApiWorker(
-            enhance_cards,
+            enhance_and_download,
             self._client,
             cards_payload,
             enhancements,

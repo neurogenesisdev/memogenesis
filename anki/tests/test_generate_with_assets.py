@@ -69,7 +69,6 @@ class TestGenerateWithAssets:
             "tags": ["test"],
             "notes": "",
             "tts_front_url": "/assets/tts/front-abc",
-            "tts_back_url": "/assets/tts/back-abc",
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -84,11 +83,6 @@ class TestGenerateWithAssets:
                 f"{BASE_URL}/assets/tts/front-abc",
                 content=b"fake-mp3-front",
             )
-            m.get(
-                f"{BASE_URL}/assets/tts/back-abc",
-                content=b"fake-mp3-back",
-            )
-
             result = generate_with_assets(
                 api_client_authed,
                 "Content.",
@@ -102,7 +96,6 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert isinstance(media, CardMedia)
             assert media.tts_front_data == b"fake-mp3-front"
-            assert media.tts_back_data == b"fake-mp3-back"
 
             # Verify enhance request body
             enhance_body = m.request_history[1].json()
@@ -128,7 +121,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": None,
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": "https://images.unsplash.com/photo-test.jpg",
@@ -179,7 +171,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": "/assets/tts/front-x",
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": "https://images.unsplash.com/photo.jpg",
@@ -211,7 +202,6 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data == b"tts-data"
-            assert media.tts_back_data is None
             assert media.image_data == b"img-data"
 
     def test_enhance_failure_preserves_cards(
@@ -301,7 +291,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": "/assets/tts/fail",
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -348,7 +337,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": None,
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -391,7 +379,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": None,
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -433,7 +420,6 @@ class TestGenerateWithAssets:
             "tags": ["lang", "direction::recognition"],
             "notes": "",
             "tts_front_url": "/assets/tts/front-ja",
-            "tts_back_url": "/assets/tts/back-en",
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -447,10 +433,6 @@ class TestGenerateWithAssets:
             m.get(
                 f"{BASE_URL}/assets/tts/front-ja",
                 content=b"ja-front-audio",
-            )
-            m.get(
-                f"{BASE_URL}/assets/tts/back-en",
-                content=b"en-back-audio",
             )
 
             result = generate_with_assets(
@@ -466,7 +448,6 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data == b"ja-front-audio"
-            assert media.tts_back_data is None
 
     def test_tts_filtered_production_card(
         self, api_client_authed: FlashcardApiClient,
@@ -486,7 +467,6 @@ class TestGenerateWithAssets:
             "tags": ["lang", "direction::production"],
             "notes": "",
             "tts_front_url": "/assets/tts/front-en",
-            "tts_back_url": "/assets/tts/back-ja",
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -500,10 +480,6 @@ class TestGenerateWithAssets:
             m.get(
                 f"{BASE_URL}/assets/tts/front-en",
                 content=b"en-front-audio",
-            )
-            m.get(
-                f"{BASE_URL}/assets/tts/back-ja",
-                content=b"ja-back-audio",
             )
 
             result = generate_with_assets(
@@ -519,12 +495,11 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data is None
-            assert media.tts_back_data == b"ja-back-audio"
 
     def test_tts_not_filtered_non_lang_domain(
         self, api_client_authed: FlashcardApiClient,
     ) -> None:
-        """Non-lang domain → both TTS sides preserved."""
+        """Non-lang domain → front TTS preserved."""
         gen_resp = make_generate_response(cards=[{
             "front": "Q1?",
             "back": "A1",
@@ -539,7 +514,6 @@ class TestGenerateWithAssets:
             "tags": [],
             "notes": "",
             "tts_front_url": "/assets/tts/front-gen",
-            "tts_back_url": "/assets/tts/back-gen",
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -554,10 +528,6 @@ class TestGenerateWithAssets:
                 f"{BASE_URL}/assets/tts/front-gen",
                 content=b"front-audio",
             )
-            m.get(
-                f"{BASE_URL}/assets/tts/back-gen",
-                content=b"back-audio",
-            )
 
             result = generate_with_assets(
                 api_client_authed,
@@ -570,7 +540,6 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data == b"front-audio"
-            assert media.tts_back_data == b"back-audio"
 
     def test_cloze_card_type_passed_to_enhance(
         self, api_client_authed: FlashcardApiClient,
@@ -590,7 +559,6 @@ class TestGenerateWithAssets:
             "tags": ["biology"],
             "notes": "",
             "tts_front_url": None,
-            "tts_back_url": None,
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -631,7 +599,6 @@ class TestGenerateWithAssets:
             "tags": ["lang"],
             "notes": "",
             "tts_front_url": "/assets/tts/front-en",
-            "tts_back_url": "/assets/tts/back-en",
             "tts_answer_url": None,
             "tts_example_url": None,
             "image_url": None,
@@ -645,10 +612,6 @@ class TestGenerateWithAssets:
             m.get(
                 f"{BASE_URL}/assets/tts/front-en",
                 content=b"en-front",
-            )
-            m.get(
-                f"{BASE_URL}/assets/tts/back-en",
-                content=b"en-back",
             )
 
             result = generate_with_assets(
@@ -664,4 +627,3 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data == b"en-front"
-            assert media.tts_back_data == b"en-back"

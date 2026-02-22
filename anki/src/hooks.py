@@ -267,8 +267,9 @@ def _on_enhance_from_browser(browser: Any) -> None:
     if dialog.exec() and dialog.result is not None:
         from .enhance.processor import apply_enhancements
 
+        enhance_result, downloaded_media = dialog.result
         enhanced, unchanged, failed = apply_enhancements(
-            mw, dialog.result, selected, _client
+            mw, enhance_result, selected, downloaded_media
         )
 
         if enhanced == 0 and unchanged > 0 and not failed:

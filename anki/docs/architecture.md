@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-22 (Session 23 — audit fix: security, reliability, cleanup)*
+*Last updated: 2026-02-22 (Session 24 — audit fix: dead code, main thread, temp file)*
 
 ---
 
@@ -121,14 +121,15 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Media module | ✅ Done | `src/enhance/media.py` — `download_tts()`, `download_image()`, `save_media_file()`, `generate_filename()`, `get_image_extension()` |
+| Media module | ✅ Done | `src/enhance/media.py` — `download_tts()`, `download_image()`, `save_media_file()`, `generate_filename()`, `get_image_extension()`, `DownloadedEnhanceMedia` dataclass, `download_enhance_media()` orchestrator |
 | TTS download | ✅ Done | Authenticated GET via client session to `/assets/tts/{cacheKey}`, returns raw MP3 bytes |
-| TTS integration | ✅ Done | `_apply_tts_at_end()` + `_apply_tts_after_section()` in processor — inserts `<audio controls>` per-section (front, answer after fc-meaning, example after fc-example) |
+| TTS integration | ✅ Done | `_apply_tts_at_end()` + `_apply_tts_after_section()` in processor — inserts `<audio controls>` per-section (front, answer after fc-meaning, example after fc-example); accepts pre-downloaded bytes |
 | Image download | ✅ Done | Direct GET to Unsplash URL (no auth), returns raw image bytes |
-| Image integration | ✅ Done | `_apply_image_to_field()` in processor — appends `<img>` + attribution to back field |
-| Media conflict handling | ✅ Done | `col.media.have()` check — skips download if file exists |
-| Dedup in fields | ✅ Done | `src="filename"` / `<img src="filename">` presence check before download |
+| Image integration | ✅ Done | `_apply_image_to_field()` in processor — appends `<img>` + attribution to back field; accepts pre-downloaded bytes |
+| Media conflict handling | ✅ Done | `col.media.have()` check — skips save if file exists |
+| Dedup in fields | ✅ Done | `src="filename"` / `<img src="filename">` presence check before save |
 | Error resilience | ✅ Done | All download failures return None, logged as warnings, card still gets text enhancements |
+| Thread safety | ✅ Done | Downloads on background thread (`enhance_and_download()`), only `save_media_file()` + `col.update_note()` on main thread |
 | Tests | ✅ Done | Run `pytest tests/test_media.py -v` for current count |
 
 ### Phase 6: Settings & Polish (Complete)
@@ -235,9 +236,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
    │
 4. User clicks "Enhance"
    │
-5. mw.checkpoint("Enhance Cards")  ← Undo point
-   │
-6. For each card (or batch):
+5. [Background thread] enhance_and_download():
    │
    ├─► POST /cards/enhance
    │   Body: { cards: [...], product_source: "anki_addon",
@@ -245,19 +244,29 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
    │
    ├─► Response: { enhanced_cards: [...], failed_cards: [...] }
    │
+   ├─► download_enhance_media():
+   │   ├── For each enhanced card with TTS URLs:
+   │   │   GET /assets/tts/{cacheKey} → bytes (front, answer, example)
+   │   └── For each enhanced card with image URL:
+   │       GET image URL → bytes
+   │
+   └─► Returns (EnhanceResult, Dict[str, DownloadedEnhanceMedia])
+   │
+6. [Main thread] apply_enhancements():
+   │
+   ├─► mw.checkpoint("Enhance Cards")  ← Undo point
+   │
    ├─► For each enhanced card:
    │   ├── Update notes field (append context)
    │   ├── Merge tags (existing + suggested)
    │   ├── Update front/back (if formatting fixed)
    │   │
-   │   ├── If TTS URLs present (front/answer/example):
-   │   │   ├── GET /assets/tts/{cacheKey} for each section
-   │   │   ├── Save to Anki media folder
-   │   │   └── Insert <audio controls> (front: end of field, answer: after fc-meaning, example: after fc-example)
+   │   ├── If pre-downloaded TTS bytes present:
+   │   │   ├── save_media_file() to Anki media folder
+   │   │   └── Insert <audio controls> (front: end, answer: after fc-meaning, example: after fc-example)
    │   │
-   │   └── If image URL present:
-   │       ├── Download image
-   │       ├── Save to Anki media folder
+   │   └── If pre-downloaded image bytes present:
+   │       ├── save_media_file() to Anki media folder
    │       └── Add <img> HTML to field
    │
 7. Show results summary

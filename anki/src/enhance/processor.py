@@ -3,7 +3,7 @@ Enhancement processor for the Flashcard Tools add-on.
 
 Applies enhancement results to existing Anki notes.
 Reads note fields for building API payloads.
-Downloads and integrates TTS audio and images.
+Saves pre-downloaded TTS audio and images to Anki media.
 Runs on the main thread because it touches mw.col.
 """
 
@@ -11,11 +11,13 @@ import html
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..api.client import FlashcardApiClient
-from ..api.enhance import EnhanceResult, EnhancedCard, FailedCard
+from ..api.enhance import (
+    EnhanceResult, EnhancedCard, FailedCard, enhance_cards,
+)
 from ..utils.logging import logger
 from .media import (
-    download_image,
-    download_tts,
+    DownloadedEnhanceMedia,
+    download_enhance_media,
     generate_filename,
     get_image_extension,
     save_media_file,
@@ -153,17 +155,16 @@ def _make_audio_div(filename: str) -> str:
 def _apply_tts_at_end(
     note: Any,
     field_name: str,
-    tts_url: Optional[str],
+    tts_data: Optional[bytes],
     card_id: str,
     label: str,
-    client: FlashcardApiClient,
     col: Any,
 ) -> bool:
-    """Download TTS audio and append <audio controls> at end of field.
+    """Save pre-downloaded TTS and append <audio controls> at end of field.
 
     Returns True if the field was modified.
     """
-    if not tts_url or not field_name:
+    if not tts_data or not field_name:
         return False
 
     filename = generate_filename(card_id, label, "mp3")
@@ -172,11 +173,7 @@ def _apply_tts_at_end(
     if f'src="{filename}"' in note[field_name]:
         return False
 
-    data = download_tts(client, tts_url)
-    if data is None:
-        return False
-
-    saved = save_media_file(col, data, filename)
+    saved = save_media_file(col, tts_data, filename)
     if saved is None:
         return False
 
@@ -187,19 +184,18 @@ def _apply_tts_at_end(
 def _apply_tts_after_section(
     note: Any,
     field_name: str,
-    tts_url: Optional[str],
+    tts_data: Optional[bytes],
     card_id: str,
     label: str,
     section_class: str,
-    client: FlashcardApiClient,
     col: Any,
 ) -> bool:
-    """Download TTS audio and insert <audio controls> after an fc-section.
+    """Save pre-downloaded TTS and insert <audio controls> after fc-section.
 
     Falls back to appending at end if section not found.
     Returns True if the field was modified.
     """
-    if not tts_url or not field_name:
+    if not tts_data or not field_name:
         return False
 
     filename = generate_filename(card_id, label, "mp3")
@@ -208,11 +204,7 @@ def _apply_tts_after_section(
     if f'src="{filename}"' in note[field_name]:
         return False
 
-    data = download_tts(client, tts_url)
-    if data is None:
-        return False
-
-    saved = save_media_file(col, data, filename)
+    saved = save_media_file(col, tts_data, filename)
     if saved is None:
         return False
 
@@ -232,17 +224,18 @@ def _apply_tts_after_section(
 def _apply_image_to_field(
     note: Any,
     field_name: str,
-    enhanced_card: EnhancedCard,
+    image_data: Optional[bytes],
+    image_url: str,
+    image_attribution: str,
     card_id: str,
     col: Any,
 ) -> bool:
     """
-    Download an image and add <img> HTML to a note field.
+    Save pre-downloaded image and add <img> HTML to a note field.
 
     Returns True if the field was modified.
     """
-    image_url = enhanced_card.image_url
-    if not image_url or not field_name:
+    if not image_data or not image_url or not field_name:
         return False
 
     ext = get_image_extension(image_url)
@@ -253,17 +246,13 @@ def _apply_image_to_field(
     if img_tag in note[field_name]:
         return False
 
-    data = download_image(image_url)
-    if data is None:
-        return False
-
-    saved = save_media_file(col, data, filename)
+    saved = save_media_file(col, image_data, filename)
     if saved is None:
         return False
 
     img_html = f"<br><br>{img_tag}"
-    if enhanced_card.image_attribution:
-        escaped_attr = html.escape(enhanced_card.image_attribution)
+    if image_attribution:
+        escaped_attr = html.escape(image_attribution)
         img_html += (
             f'<br><small>{escaped_attr}</small>'
         )
@@ -271,11 +260,37 @@ def _apply_image_to_field(
     return True
 
 
+def enhance_and_download(
+    client: FlashcardApiClient,
+    cards: List[Dict[str, Any]],
+    enhancements: Dict[str, Any],
+    domain: str = "general",
+) -> Tuple[EnhanceResult, Dict[str, DownloadedEnhanceMedia]]:
+    """
+    Enhance cards then download all referenced media.
+
+    Runs entirely on a background thread. Chains enhance_cards()
+    with download_enhance_media().
+
+    Args:
+        client: Authenticated API client.
+        cards: Card dicts for the enhance API.
+        enhancements: Enhancement flags dict.
+        domain: Domain hint.
+
+    Returns:
+        Tuple of (EnhanceResult, media dict).
+    """
+    result = enhance_cards(client, cards, enhancements, domain)
+    media = download_enhance_media(client, result)
+    return (result, media)
+
+
 def apply_enhancements(
     mw: Any,
     result: EnhanceResult,
     note_ids: List[int],
-    client: Optional[FlashcardApiClient] = None,
+    media: Optional[Dict[str, DownloadedEnhanceMedia]] = None,
 ) -> Tuple[int, int, List[FailedCard]]:
     """
     Apply enhancement results to existing Anki notes.
@@ -287,8 +302,8 @@ def apply_enhancements(
         mw: Anki main window reference.
         result: EnhanceResult from the API.
         note_ids: Original note IDs that were enhanced.
-        client: API client for authenticated TTS downloads.
-                Optional for backwards compatibility.
+        media: Pre-downloaded media dict from download_enhance_media().
+               Optional — if None, media enhancements are skipped.
 
     Returns:
         Tuple of (enhanced_count, skipped_count, failed_cards).
@@ -357,34 +372,38 @@ def apply_enhancements(
                 )
                 changed = True
 
-        # Download and apply TTS audio
-        if client is not None:
+        # Apply pre-downloaded TTS audio
+        card_media = media.get(card_id) if media else None
+        if card_media is not None:
             # Front TTS (at end of front field)
             if _apply_tts_at_end(
-                note, front_field, enhanced_card.tts_front_url,
-                card_id, "front", client, col,
+                note, front_field, card_media.tts_front_data,
+                card_id, "front", col,
             ):
                 changed = True
 
             # Answer TTS (after fc-meaning section in back field)
             if _apply_tts_after_section(
-                note, back_field, enhanced_card.tts_answer_url,
-                card_id, "answer", "meaning", client, col,
+                note, back_field, card_media.tts_answer_data,
+                card_id, "answer", "meaning", col,
             ):
                 changed = True
 
             # Example TTS (after fc-example section in back field)
             if _apply_tts_after_section(
-                note, back_field, enhanced_card.tts_example_url,
-                card_id, "example", "example", client, col,
+                note, back_field, card_media.tts_example_data,
+                card_id, "example", "example", col,
             ):
                 changed = True
 
-        # Download and apply image
-        if _apply_image_to_field(
-            note, back_field, enhanced_card, card_id, col,
-        ):
-            changed = True
+        # Apply pre-downloaded image
+        if card_media is not None:
+            if _apply_image_to_field(
+                note, back_field, card_media.image_data,
+                card_media.image_url, card_media.image_attribution,
+                card_id, col,
+            ):
+                changed = True
 
         if changed:
             col.update_note(note)

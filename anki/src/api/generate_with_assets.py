@@ -19,7 +19,6 @@ from ..utils.logging import logger
 class CardMedia:
     """Downloaded media assets for a single card."""
     tts_front_data: Optional[bytes] = None
-    tts_back_data: Optional[bytes] = None
     tts_answer_data: Optional[bytes] = None
     tts_example_data: Optional[bytes] = None
     image_data: Optional[bytes] = None
@@ -53,12 +52,8 @@ def _filter_tts_by_direction(
     """
     if domain != "lang" or tts_language == "en":
         return
-    is_recognition = "direction::recognition" in tags
     is_production = "direction::production" in tags
-    if is_recognition:
-        # JP front, EN back: keep front TTS, clear legacy back
-        media.tts_back_data = None
-    elif is_production:
+    if is_production:
         # EN front, JP back: drop front TTS (it's English)
         media.tts_front_data = None
 
@@ -166,12 +161,6 @@ def generate_with_assets(
         if ecard.tts_front_url:
             card_media.tts_front_data = download_tts(
                 client, ecard.tts_front_url
-            )
-
-        # Download TTS back (legacy, usually null now)
-        if ecard.tts_back_url:
-            card_media.tts_back_data = download_tts(
-                client, ecard.tts_back_url
             )
 
         # Download TTS answer

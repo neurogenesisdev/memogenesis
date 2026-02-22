@@ -70,7 +70,6 @@ def make_enhance_response(
                     "Mnemonic: Mighty Mitochondria Makes energy."
                 ),
                 "tts_front_url": None,
-                "tts_back_url": None,
                 "tts_answer_url": None,
                 "tts_example_url": None,
                 "image_url": None,
@@ -107,7 +106,6 @@ def make_enhance_asset_response(
                 "tags": ["biology", "cell-biology"],
                 "notes": "Key organelle for ATP production.",
                 "tts_front_url": "/assets/tts/cache-front-0",
-                "tts_back_url": "/assets/tts/cache-back-0",
                 "tts_answer_url": None,
                 "tts_example_url": None,
                 "image_url": "https://images.unsplash.com/photo-cell",

@@ -5,18 +5,31 @@ Downloads TTS audio and images from enhancement responses,
 saves them to Anki's media folder, and returns filenames for
 field injection.
 
-All functions are blocking — called from the main thread after
-the API worker finishes.
+download_tts/download_image are blocking — called from background threads.
+save_media_file is fast (local disk) — called from the main thread.
 """
 
 import os
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any, Dict, Optional
 
 import requests
 
 from ..api.client import FlashcardApiClient
+from ..api.enhance import EnhanceResult
 from ..api.endpoints import TIMEOUT_IMAGE, TIMEOUT_TTS
 from ..utils.logging import logger
+
+
+@dataclass
+class DownloadedEnhanceMedia:
+    """Pre-downloaded media for a single enhanced card."""
+    tts_front_data: Optional[bytes] = None
+    tts_answer_data: Optional[bytes] = None
+    tts_example_data: Optional[bytes] = None
+    image_data: Optional[bytes] = None
+    image_url: str = ""
+    image_attribution: str = ""
 
 
 def download_tts(
@@ -137,3 +150,55 @@ def save_media_file(
     except Exception as exc:
         logger.warning("Failed to save media file %s: %s", filename, exc)
         return None
+
+
+def download_enhance_media(
+    client: FlashcardApiClient,
+    result: EnhanceResult,
+) -> Dict[str, DownloadedEnhanceMedia]:
+    """Download all media referenced in enhancement results.
+
+    Runs on background thread. All downloads are non-fatal —
+    failures are logged and that media slot is left as None.
+
+    Args:
+        client: Authenticated API client.
+        result: EnhanceResult with enhanced cards containing URLs.
+
+    Returns:
+        Dict mapping card ID to DownloadedEnhanceMedia.
+    """
+    media_map: Dict[str, DownloadedEnhanceMedia] = {}
+
+    for ecard in result.enhanced_cards:
+        media = DownloadedEnhanceMedia()
+        has_any = False
+
+        if ecard.tts_front_url:
+            media.tts_front_data = download_tts(client, ecard.tts_front_url)
+            has_any = True
+
+        if ecard.tts_answer_url:
+            media.tts_answer_data = download_tts(client, ecard.tts_answer_url)
+            has_any = True
+
+        if ecard.tts_example_url:
+            media.tts_example_data = download_tts(
+                client, ecard.tts_example_url
+            )
+            has_any = True
+
+        if ecard.image_url:
+            media.image_data = download_image(ecard.image_url)
+            media.image_url = ecard.image_url
+            media.image_attribution = ecard.image_attribution or ""
+            has_any = True
+
+        if has_any:
+            media_map[ecard.id] = media
+
+    logger.info(
+        "Downloaded enhance media for %d/%d cards",
+        len(media_map), len(result.enhanced_cards),
+    )
+    return media_map

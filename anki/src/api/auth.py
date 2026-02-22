@@ -48,7 +48,6 @@ def login(
         timeout=endpoints.TIMEOUT_AUTH,
         authenticated=False,
         retry_on_401=False,
-        inject_product_source=False,
     )
 
     user = response.get("user", {})

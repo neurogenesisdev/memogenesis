@@ -8,6 +8,7 @@ is available from the generation pipeline.
 """
 
 import html
+import os
 import tempfile
 from typing import Any, List, Optional
 
@@ -57,11 +58,12 @@ class _TtsPlayButton(QPushButton):
         self._playing = False
         self._player: Optional[Any] = None
         self._audio_output: Optional[Any] = None
-        self._temp_file: Optional[Any] = None
+        self._temp_path: Optional[str] = None
         self.setMinimumWidth(60)
         self.setAutoDefault(False)
         self.setStyleSheet("font-size: 11px;")
         qconnect(self.clicked, self._toggle)
+        self.destroyed.connect(self._cleanup_temp)
 
     def _toggle(self) -> None:
         if self._playing:
@@ -74,17 +76,20 @@ class _TtsPlayButton(QPushButton):
             return
         try:
             from PyQt6.QtCore import QUrl
-            self._temp_file = tempfile.NamedTemporaryFile(
+            self._cleanup_temp()
+            tmp = tempfile.NamedTemporaryFile(
                 suffix=".mp3", delete=False
             )
-            self._temp_file.write(self._audio_data)
-            self._temp_file.flush()
-            path = self._temp_file.name
+            try:
+                tmp.write(self._audio_data)
+            finally:
+                tmp.close()
+            self._temp_path = tmp.name
 
             self._audio_output = QAudioOutput()
             self._player = QMediaPlayer()
             self._player.setAudioOutput(self._audio_output)
-            self._player.setSource(QUrl.fromLocalFile(path))
+            self._player.setSource(QUrl.fromLocalFile(self._temp_path))
             self._player.mediaStatusChanged.connect(
                 self._on_status_changed
             )
@@ -102,6 +107,15 @@ class _TtsPlayButton(QPushButton):
                 pass
         self._playing = False
         self.setText(self._default_label)
+        self._cleanup_temp()
+
+    def _cleanup_temp(self) -> None:
+        if self._temp_path:
+            try:
+                os.unlink(self._temp_path)
+            except OSError:
+                pass
+            self._temp_path = None
 
     def _on_status_changed(self, status: Any) -> None:
         if _HAS_MEDIA_PLAYER:
@@ -124,10 +138,9 @@ class _CardWidget(QWidget):
         self._card = card
 
         logger.debug(
-            "Card %d media: tts_front=%s, tts_back=%s, image=%s",
+            "Card %d media: tts_front=%s, image=%s",
             index,
             bool(media and media.tts_front_data),
-            bool(media and media.tts_back_data),
             bool(media and media.image_data),
         )
 
@@ -176,15 +189,6 @@ class _CardWidget(QWidget):
         self.back_edit.setFixedHeight(3 * line_height + 10)
         back_row = QHBoxLayout()
         back_row.addWidget(self.back_edit)
-        if media and media.tts_back_data:
-            if _HAS_MEDIA_PLAYER:
-                btn = _TtsPlayButton(media.tts_back_data, "Back")
-                back_row.addWidget(btn)
-            else:
-                lbl = QLabel("\U0001f50a")
-                lbl.setToolTip("TTS audio attached")
-                lbl.setStyleSheet("font-size: 14px;")
-                back_row.addWidget(lbl)
         layout.addLayout(back_row)
 
         # Image thumbnail

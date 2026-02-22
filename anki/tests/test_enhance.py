@@ -114,7 +114,6 @@ class TestEnhanceCards:
                 "tags": ["t1"],
                 "notes": "Context 1.",
                 "tts_front_url": None,
-                "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
                 "skipped_enhancements": [],
@@ -126,7 +125,6 @@ class TestEnhanceCards:
                 "tags": ["t2"],
                 "notes": "Context 2.",
                 "tts_front_url": None,
-                "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
                 "skipped_enhancements": [],
@@ -345,7 +343,6 @@ class TestEnhanceCards:
                 "tags": [],
                 "notes": "",
                 "tts_front_url": None,
-                "tts_back_url": None,
                 "image_url": None,
                 "image_attribution": None,
                 "skipped_enhancements": [
@@ -389,7 +386,6 @@ class TestEnhanceDataclasses:
             tags=["science", "ai-enhanced"],
             notes="Mnemonic: X marks the spot.",
             tts_front_url="https://example.com/tts/front.mp3",
-            tts_back_url=None,
             tts_answer_url=None,
             tts_example_url=None,
             image_url="https://example.com/img.jpg",
@@ -402,7 +398,6 @@ class TestEnhanceDataclasses:
         assert card.notes == "Mnemonic: X marks the spot."
         assert card.tts_front_url is not None
         assert card.tts_front_url.endswith(".mp3")
-        assert card.tts_back_url is None
         assert card.image_attribution == "Photo by Test"
 
     def test_enhance_usage_info(self) -> None:
@@ -421,11 +416,11 @@ class TestEnhanceDataclasses:
         cards = [
             EnhancedCard(
                 "1", "Q1", "A1", [], "",
-                None, None, None, None, None, None, [],
+                None, None, None, None, None, [],
             ),
             EnhancedCard(
                 "2", "Q2", "A2", [], "",
-                None, None, None, None, None, None, [],
+                None, None, None, None, None, [],
             ),
         ]
         result = EnhanceResult(
@@ -446,7 +441,6 @@ class TestEnhanceDataclasses:
             "tags": [],
             "notes": "",
             "tts_front_url": None,
-            "tts_back_url": None,
             "image_url": None,
             "image_attribution": None,
             "skipped_enhancements": [],
@@ -458,7 +452,6 @@ class TestEnhanceDataclasses:
             tags=list(raw.get("tags", [])),
             notes=str(raw.get("notes", "")),
             tts_front_url=raw.get("tts_front_url") or None,
-            tts_back_url=raw.get("tts_back_url") or None,
             tts_answer_url=raw.get("tts_answer_url") or None,
             tts_example_url=raw.get("tts_example_url") or None,
             image_url=raw.get("image_url") or None,
@@ -528,7 +521,7 @@ class TestFailedCards:
             {
                 "id": "1001", "front": "Q?", "back": "A.",
                 "tags": ["t1"], "notes": "",
-                "tts_front_url": None, "tts_back_url": None,
+                "tts_front_url": None,
                 "image_url": None, "image_attribution": None,
                 "skipped_enhancements": [],
             },
@@ -571,7 +564,7 @@ class TestFailedCards:
         card = EnhancedCard(
             id="1001", front="Q?", back="A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, tts_answer_url=None,
+            tts_answer_url=None,
             tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
@@ -716,7 +709,6 @@ class TestSecurityHardening:
             tags=["security"],
             notes=malicious_notes,
             tts_front_url=None,
-            tts_back_url=None,
             tts_answer_url=None,
             tts_example_url=None,
             image_url=None,
@@ -743,7 +735,6 @@ class TestSecurityHardening:
     def test_image_attribution_html_escaped(self) -> None:
         """Image attribution with HTML is escaped."""
         from src.enhance.processor import _apply_image_to_field
-        from src.api.enhance import EnhancedCard
 
         mock_note = MagicMock()
         mock_note.__getitem__ = lambda self, k: ""
@@ -754,30 +745,14 @@ class TestSecurityHardening:
         mock_col.media.write_data.return_value = None
 
         malicious_attr = 'Photo <img src=x onerror=alert(1)>'
-        card = EnhancedCard(
-            id="2001",
-            front="Q?",
-            back="A.",
-            tags=[],
-            notes="",
-            tts_front_url=None,
-            tts_back_url=None,
-            tts_answer_url=None,
-            tts_example_url=None,
-            image_url="https://images.unsplash.com/photo-test",
-            image_attribution=malicious_attr,
-            skipped_enhancements=[],
-        )
 
-        with rm.Mocker() as m:
-            m.get(
-                "https://images.unsplash.com/photo-test",
-                content=b"\x89PNG\r\n" * 10,
-                status_code=200,
-            )
-            changed = _apply_image_to_field(
-                mock_note, "Back", card, "2001", mock_col,
-            )
+        changed = _apply_image_to_field(
+            mock_note, "Back",
+            b"\x89PNG\r\n" * 10,
+            "https://images.unsplash.com/photo-test",
+            malicious_attr,
+            "2001", mock_col,
+        )
 
         assert changed is True
         calls = mock_note.__setitem__.call_args_list
@@ -807,22 +782,19 @@ class TestSecurityHardening:
 
 
 class TestApplyTtsAtEnd:
-    """Tests for _apply_tts_at_end() TTS download and injection."""
+    """Tests for _apply_tts_at_end() TTS save and injection."""
 
     @patch("src.enhance.processor.save_media_file")
     @patch("src.enhance.processor.generate_filename")
-    @patch("src.enhance.processor.download_tts")
     def test_success(
         self,
-        mock_dl: MagicMock,
         mock_fn: MagicMock,
         mock_save: MagicMock,
     ) -> None:
-        """Successful TTS download appends <audio controls> to field."""
+        """Pre-downloaded TTS bytes saved and <audio controls> appended."""
         from src.enhance.processor import _apply_tts_at_end
 
         mock_fn.return_value = "flashcard-tools-1001-front.mp3"
-        mock_dl.return_value = b"mp3-bytes"
         mock_save.return_value = "flashcard-tools-1001-front.mp3"
 
         mock_note = MagicMock()
@@ -830,13 +802,12 @@ class TestApplyTtsAtEnd:
             return_value="existing content"
         )
         mock_note.__setitem__ = MagicMock()
-        mock_client = MagicMock()
         mock_col = MagicMock()
 
         result = _apply_tts_at_end(
             mock_note, "Front",
-            "/assets/tts/cache-123", "1001", "front",
-            mock_client, mock_col,
+            b"mp3-bytes", "1001", "front",
+            mock_col,
         )
 
         assert result is True
@@ -845,15 +816,15 @@ class TestApplyTtsAtEnd:
         assert "<audio controls" in written
         assert 'src="flashcard-tools-1001-front.mp3"' in written
 
-    def test_none_url_returns_false(self) -> None:
-        """None TTS URL returns False without downloading."""
+    def test_none_data_returns_false(self) -> None:
+        """None TTS data returns False without saving."""
         from src.enhance.processor import _apply_tts_at_end
 
         mock_note = MagicMock()
         result = _apply_tts_at_end(
             mock_note, "Front",
             None, "1001", "front",
-            MagicMock(), MagicMock(),
+            MagicMock(),
         )
         assert result is False
 
@@ -875,23 +846,23 @@ class TestApplyTtsAtEnd:
 
         result = _apply_tts_at_end(
             mock_note, "Front",
-            "/assets/tts/cache-123", "1001", "front",
-            MagicMock(), MagicMock(),
+            b"mp3-bytes", "1001", "front",
+            MagicMock(),
         )
         assert result is False
 
+    @patch("src.enhance.processor.save_media_file")
     @patch("src.enhance.processor.generate_filename")
-    @patch("src.enhance.processor.download_tts")
-    def test_download_failure_returns_false(
+    def test_save_failure_returns_false(
         self,
-        mock_dl: MagicMock,
         mock_fn: MagicMock,
+        mock_save: MagicMock,
     ) -> None:
-        """Failed TTS download returns False."""
+        """Failed media save returns False."""
         from src.enhance.processor import _apply_tts_at_end
 
         mock_fn.return_value = "flashcard-tools-1001-front.mp3"
-        mock_dl.return_value = None
+        mock_save.return_value = None
 
         mock_note = MagicMock()
         mock_note.__getitem__ = MagicMock(return_value="content")
@@ -899,8 +870,8 @@ class TestApplyTtsAtEnd:
 
         result = _apply_tts_at_end(
             mock_note, "Front",
-            "/assets/tts/cache-123", "1001", "front",
-            MagicMock(), MagicMock(),
+            b"mp3-bytes", "1001", "front",
+            MagicMock(),
         )
         assert result is False
         mock_note.__setitem__.assert_not_called()
@@ -938,7 +909,7 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="New Q?", back="New A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, tts_answer_url=None,
+            tts_answer_url=None,
             tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
@@ -983,7 +954,7 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="Q?", back="A.",
             tags=["a", "b"], notes="",
-            tts_front_url=None, tts_back_url=None,
+            tts_front_url=None,
             tts_answer_url=None, tts_example_url=None,
             image_url=None, image_attribution=None,
             skipped_enhancements=[],
@@ -1025,7 +996,7 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="Q?", back="Original back.",
             tags=[], notes="helpful context",
-            tts_front_url=None, tts_back_url=None,
+            tts_front_url=None,
             tts_answer_url=None, tts_example_url=None,
             image_url=None, image_attribution=None,
             skipped_enhancements=[],
@@ -1061,7 +1032,7 @@ class TestApplyEnhancements:
         card = EnhancedCard(
             id="1001", front="Q?", back="A.",
             tags=[], notes="", tts_front_url=None,
-            tts_back_url=None, tts_answer_url=None,
+            tts_answer_url=None,
             tts_example_url=None, image_url=None,
             image_attribution=None, skipped_enhancements=[],
         )
@@ -1078,3 +1049,133 @@ class TestApplyEnhancements:
         assert enhanced == 0
         assert skipped == 1
         assert failed == []
+
+
+# ===================================================================
+# TestEnhanceAndDownload — orchestration function
+# ===================================================================
+
+
+class TestEnhanceAndDownload:
+    """Tests for enhance_and_download() background thread orchestration."""
+
+    def test_returns_tuple(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """enhance_and_download returns (EnhanceResult, media dict)."""
+        from src.enhance.processor import enhance_and_download
+
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/enhance",
+                json=make_enhance_response(),
+            )
+            result, media = enhance_and_download(
+                api_client_authed,
+                [{"id": "1001", "front": "Q?", "back": "A.",
+                  "existing_tags": [], "existing_notes": ""}],
+                {"add_context": True, "add_tags": False,
+                 "fix_formatting": False, "add_tts": False,
+                 "add_images": False},
+            )
+
+            assert isinstance(result, EnhanceResult)
+            assert isinstance(media, dict)
+            assert len(result.enhanced_cards) == 1
+
+
+# ===================================================================
+# TestDownloadEnhanceMedia — media download orchestration
+# ===================================================================
+
+
+class TestDownloadEnhanceMedia:
+    """Tests for download_enhance_media() background download."""
+
+    def test_downloads_tts_and_image(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Downloads TTS and image bytes for enhanced cards."""
+        from src.enhance.media import (
+            DownloadedEnhanceMedia, download_enhance_media,
+        )
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="A.",
+            tags=[], notes="",
+            tts_front_url="/assets/tts/front-abc",
+            tts_answer_url=None,
+            tts_example_url=None,
+            image_url="https://images.unsplash.com/photo-test",
+            image_attribution="Photo by Test",
+            skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 100, 5),
+        )
+
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}/assets/tts/front-abc",
+                content=b"tts-front-bytes",
+            )
+            m.get(
+                "https://images.unsplash.com/photo-test",
+                content=b"image-bytes",
+            )
+
+            media_map = download_enhance_media(
+                api_client_authed, result,
+            )
+
+        assert "1001" in media_map
+        media = media_map["1001"]
+        assert isinstance(media, DownloadedEnhanceMedia)
+        assert media.tts_front_data == b"tts-front-bytes"
+        assert media.image_data == b"image-bytes"
+        assert media.image_attribution == "Photo by Test"
+
+    def test_empty_enhanced_cards(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """No enhanced cards → empty media dict."""
+        from src.enhance.media import download_enhance_media
+
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(0, 0, 0),
+        )
+
+        media_map = download_enhance_media(api_client_authed, result)
+        assert media_map == {}
+
+    def test_no_urls_no_media_entry(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Card with no media URLs → not in media dict."""
+        from src.enhance.media import download_enhance_media
+
+        card = EnhancedCard(
+            id="1001", front="Q?", back="A.",
+            tags=[], notes="",
+            tts_front_url=None,
+            tts_answer_url=None,
+            tts_example_url=None,
+            image_url=None,
+            image_attribution=None,
+            skipped_enhancements=[],
+        )
+        result = EnhanceResult(
+            request_id="req-test",
+            enhanced_cards=[card],
+            failed_cards=[],
+            usage=EnhanceUsageInfo(1, 0, 0),
+        )
+
+        media_map = download_enhance_media(api_client_authed, result)
+        assert "1001" not in media_map
