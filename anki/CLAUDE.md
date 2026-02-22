@@ -133,7 +133,8 @@ flashcard-anki/
 │   ├── hooks.py             # Anki hook registrations
 │   └── utils/
 │       ├── config.py        # Configuration management
-│       └── logging.py       # Logging utilities
+│       ├── logging.py       # Logging utilities
+│       └── sync_guard.py    # Sync-in-progress flag (prevents API during sync)
 ├── tests/
 │   ├── conftest.py
 │   ├── helpers.py           # Test factories
@@ -161,7 +162,7 @@ flashcard-anki/
 - Python 3.9+ syntax (no walrus operator reliance, keep compatible with Anki's bundled Python)
 - Type hints on all function signatures
 - Use `TypedDict` for structured data, `dataclass` for internal models
-- No `Any` — use specific types with runtime narrowing
+- No `Any` except Anki runtime types (`mw`, `Note`, `Collection`, `Editor`) which lack type stubs. Use `# type: ignore[...]` comments on these lines.
 
 ### Naming
 - Files: `snake_case.py`

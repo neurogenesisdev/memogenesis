@@ -26,7 +26,7 @@ from tests.helpers import BASE_URL
 
 
 class TestDownloadTts:
-    """Tests for download_tts()."""
+    """Tests for download_tts() via client.download()."""
 
     def test_download_tts_success(
         self, api_client_authed: FlashcardApiClient,

@@ -9,6 +9,8 @@ from typing import Any, Callable
 
 from aqt.qt import QThread, pyqtSignal
 
+from ..utils.sync_guard import is_sync_in_progress
+
 
 class ApiWorker(QThread):
     """
@@ -41,6 +43,15 @@ class ApiWorker(QThread):
         self._args = args
 
     def run(self) -> None:
+        if is_sync_in_progress():
+            self.error.emit(
+                RuntimeError(
+                    "Please wait until sync completes before "
+                    "using Flashcard Tools."
+                )
+            )
+            self.finished.emit()
+            return
         try:
             result = self._fn(*self._args)
             self.success.emit(result)

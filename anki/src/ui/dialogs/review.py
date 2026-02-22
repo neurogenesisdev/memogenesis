@@ -7,6 +7,7 @@ Optionally shows TTS play buttons and image thumbnails when media
 is available from the generation pipeline.
 """
 
+import html
 import tempfile
 from typing import Any, List, Optional
 
@@ -198,7 +199,9 @@ class _CardWidget(QWidget):
                 image_label.setPixmap(scaled)
                 layout.addWidget(image_label)
                 if media.image_attribution:
-                    attr_label = QLabel(media.image_attribution)
+                    attr_label = QLabel(
+                        html.escape(media.image_attribution)
+                    )
                     attr_label.setStyleSheet(
                         "color: #888; font-size: 10px;"
                     )

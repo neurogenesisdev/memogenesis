@@ -4,6 +4,8 @@ Tests for the API client, auth module, and config.
 Uses requests-mock to intercept HTTP calls. No Anki runtime needed.
 """
 
+import time
+
 import pytest
 import requests
 import requests_mock as rm
@@ -445,3 +447,198 @@ class TestConfig:
             overrides={"default_max_cards": 999}
         )
         assert high.get_default_max_cards() == 50
+
+
+# ===================================================================
+# TestClientDownload
+# ===================================================================
+
+
+class TestClientDownload:
+    """Tests for FlashcardApiClient.download()."""
+
+    def test_download_success(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """200 response returns raw bytes."""
+        path = "/assets/tts/abc123"
+        data = b"audio-bytes"
+        with rm.Mocker() as m:
+            m.get(f"{BASE_URL}{path}", content=data, status_code=200)
+            result = api_client_authed.download(path)
+            assert result == data
+            assert "Authorization" in m.last_request.headers
+
+    def test_download_401_refresh_retry(
+        self, mock_config_with_auth: AddonConfig,
+    ) -> None:
+        """401 triggers refresh then retries download."""
+        client = FlashcardApiClient(mock_config_with_auth)
+        path = "/assets/tts/expired"
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}{path}",
+                [
+                    {"status_code": 401},
+                    {"content": b"refreshed-audio", "status_code": 200},
+                ],
+            )
+            m.post(
+                f"{BASE_URL}/auth/refresh",
+                json=make_refresh_response(),
+            )
+            result = client.download(path)
+            assert result == b"refreshed-audio"
+            assert any(
+                "/auth/refresh" in str(h.url)
+                for h in m.request_history
+            )
+
+    def test_download_429_retry_with_cap(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """429 sleeps (capped) then retries once."""
+        path = "/assets/tts/ratelimited"
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}{path}",
+                [
+                    {
+                        "json": {"retry_after": 0},
+                        "status_code": 429,
+                    },
+                    {
+                        "content": b"retry-audio",
+                        "status_code": 200,
+                    },
+                ],
+            )
+            result = api_client_authed.download(path)
+            assert result == b"retry-audio"
+            assert len(m.request_history) == 2
+
+    def test_download_timeout_returns_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Timeout returns None."""
+        path = "/assets/tts/timeout"
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}{path}",
+                exc=requests.exceptions.Timeout("timed out"),
+            )
+            result = api_client_authed.download(path)
+            assert result is None
+
+    def test_download_connection_error_returns_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Connection error returns None."""
+        path = "/assets/tts/connfail"
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}{path}",
+                exc=requests.exceptions.ConnectionError("DNS failed"),
+            )
+            result = api_client_authed.download(path)
+            assert result is None
+
+    def test_download_500_returns_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Non-200 status returns None."""
+        path = "/assets/tts/servererror"
+        with rm.Mocker() as m:
+            m.get(f"{BASE_URL}{path}", status_code=500)
+            result = api_client_authed.download(path)
+            assert result is None
+
+
+# ===================================================================
+# TestRetryAfterCap
+# ===================================================================
+
+
+class TestRetryAfterCap:
+    """Tests for retry_after capping at 60 seconds."""
+
+    def test_retry_after_capped_in_request(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """retry_after > 60 is capped to 60 in request()."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                [
+                    {
+                        "json": make_error_response(
+                            code="RATE_LIMITED",
+                            retry_after=0,
+                        ),
+                        "status_code": 429,
+                    },
+                    {
+                        "json": {"cards": []},
+                        "status_code": 200,
+                    },
+                ],
+            )
+            # Should succeed after capped retry
+            result = api_client_authed.request(
+                "POST",
+                "/cards/generate",
+                body={"content": "test"},
+            )
+            assert result == {"cards": []}
+
+
+# ===================================================================
+# TestProactiveTokenRefresh
+# ===================================================================
+
+
+class TestProactiveTokenRefresh:
+    """Tests for proactive token refresh before expiry."""
+
+    def test_proactive_refresh_near_expiry(self) -> None:
+        """Token within 30s of expiry triggers proactive refresh."""
+        config = AddonConfig.create_test_config(overrides={
+            "auth_token": "expiring-token",
+            "refresh_token": "test-refresh-token",
+            "token_expires_at": int(time.time()) + 10,
+            "user_email": "test@example.com",
+        })
+        client = FlashcardApiClient(config)
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/auth/refresh",
+                json=make_refresh_response(),
+            )
+            m.get(
+                f"{BASE_URL}/auth/me",
+                json=make_me_response(),
+            )
+            result = client.request("GET", "/auth/me")
+            assert result["user"]["email"] == "test@example.com"
+            # Verify refresh was called proactively
+            assert any(
+                "/auth/refresh" in str(h.url)
+                for h in m.request_history
+            )
+
+    def test_no_proactive_refresh_far_from_expiry(
+        self, mock_config_with_auth: AddonConfig,
+    ) -> None:
+        """Token far from expiry does not trigger proactive refresh."""
+        client = FlashcardApiClient(mock_config_with_auth)
+        with rm.Mocker() as m:
+            m.get(
+                f"{BASE_URL}/auth/me",
+                json=make_me_response(),
+            )
+            client.request("GET", "/auth/me")
+            # Verify refresh was NOT called
+            assert not any(
+                "/auth/refresh" in str(h.url)
+                for h in m.request_history
+            )

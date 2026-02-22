@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-16 (Session 20 — per-section TTS with HTML5 audio controls)*
+*Last updated: 2026-02-22 (Session 23 — audit fix: security, reliability, cleanup)*
 
 ---
 

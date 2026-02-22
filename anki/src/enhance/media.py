@@ -26,8 +26,10 @@ def download_tts(
     """
     Download TTS audio from the backend.
 
+    Delegates to client.download() for auth refresh and retry logic.
+
     Args:
-        client: Authenticated API client (provides base_url + token).
+        client: Authenticated API client.
         tts_url: Relative URL like "/assets/tts/{cacheKey}".
 
     Returns:
@@ -35,34 +37,7 @@ def download_tts(
     """
     if not tts_url:
         return None
-
-    full_url = f"{client.base_url}{tts_url}"
-    token = client._config.get_auth_token()
-    headers = {}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    try:
-        response = client._session.get(
-            full_url,
-            headers=headers,
-            timeout=TIMEOUT_TTS,
-        )
-        if response.status_code == 200:
-            return response.content
-        logger.warning(
-            "TTS download failed: %d %s", response.status_code, tts_url
-        )
-        return None
-    except requests.exceptions.Timeout:
-        logger.warning("TTS download timed out: %s", tts_url)
-        return None
-    except requests.exceptions.ConnectionError:
-        logger.warning("TTS download connection error: %s", tts_url)
-        return None
-    except requests.exceptions.RequestException as exc:
-        logger.warning("TTS download error: %s — %s", tts_url, exc)
-        return None
+    return client.download(tts_url, timeout=TIMEOUT_TTS)
 
 
 def download_image(image_url: str) -> Optional[bytes]:

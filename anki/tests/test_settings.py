@@ -4,6 +4,8 @@ Tests for config setters and settings dialog helpers.
 No Anki runtime needed — uses AddonConfig.create_test_config().
 """
 
+import time
+
 from src.utils.config import AddonConfig
 
 
@@ -171,3 +173,27 @@ class TestConfigSetters:
             "styled_note_types", "auto_prompt_styles",
         }
         assert expected_keys == set(defaults.keys())
+
+    def test_has_stored_auth_expired_token(self) -> None:
+        """has_stored_auth() returns False when token is expired."""
+        config = AddonConfig.create_test_config(overrides={
+            "auth_token": "expired-token",
+            "token_expires_at": int(time.time()) - 100,
+        })
+        assert config.has_stored_auth() is False
+
+    def test_has_stored_auth_valid_token(self) -> None:
+        """has_stored_auth() returns True when token is valid."""
+        config = AddonConfig.create_test_config(overrides={
+            "auth_token": "valid-token",
+            "token_expires_at": int(time.time()) + 3600,
+        })
+        assert config.has_stored_auth() is True
+
+    def test_has_stored_auth_no_expiry_still_valid(self) -> None:
+        """has_stored_auth() returns True with token but no expiry."""
+        config = AddonConfig.create_test_config(overrides={
+            "auth_token": "legacy-token",
+            "token_expires_at": 0,
+        })
+        assert config.has_stored_auth() is True

@@ -8,6 +8,7 @@ created by the controller and passed as constructor args.
 In tests, use AddonConfig.create_test_config() to avoid Anki deps.
 """
 
+import time
 from typing import Any, Dict, List, Optional
 
 from ..ui.constants import (
@@ -162,7 +163,13 @@ class AddonConfig:
         self._write(config)
 
     def has_stored_auth(self) -> bool:
-        return bool(self.get_auth_token())
+        token = self.get_auth_token()
+        if not token:
+            return False
+        expires_at = self.get_token_expires_at()
+        if expires_at and time.time() > expires_at:
+            return False
+        return True
 
     # --- Enhancement defaults ---
 

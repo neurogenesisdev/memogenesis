@@ -134,6 +134,7 @@ def generate_with_assets(
         enhance_result = enhance_cards(
             client, cards_payload, enhancements, domain
         )
+    # Intentionally broad — asset failure must never lose generated cards
     except Exception as exc:
         logger.warning("Asset enrichment failed: %s", exc)
         return GenerateWithAssetsResult(
@@ -163,60 +164,33 @@ def generate_with_assets(
 
         # Download TTS front
         if ecard.tts_front_url:
-            try:
-                card_media.tts_front_data = download_tts(
-                    client, ecard.tts_front_url
-                )
-            except Exception as exc:
-                logger.warning(
-                    "TTS front download failed for gen-%d: %s", idx, exc
-                )
+            card_media.tts_front_data = download_tts(
+                client, ecard.tts_front_url
+            )
 
         # Download TTS back (legacy, usually null now)
         if ecard.tts_back_url:
-            try:
-                card_media.tts_back_data = download_tts(
-                    client, ecard.tts_back_url
-                )
-            except Exception as exc:
-                logger.warning(
-                    "TTS back download failed for gen-%d: %s", idx, exc
-                )
+            card_media.tts_back_data = download_tts(
+                client, ecard.tts_back_url
+            )
 
         # Download TTS answer
         if ecard.tts_answer_url:
-            try:
-                card_media.tts_answer_data = download_tts(
-                    client, ecard.tts_answer_url
-                )
-            except Exception as exc:
-                logger.warning(
-                    "TTS answer download failed for gen-%d: %s", idx, exc
-                )
+            card_media.tts_answer_data = download_tts(
+                client, ecard.tts_answer_url
+            )
 
         # Download TTS example
         if ecard.tts_example_url:
-            try:
-                card_media.tts_example_data = download_tts(
-                    client, ecard.tts_example_url
-                )
-            except Exception as exc:
-                logger.warning(
-                    "TTS example download failed for gen-%d: %s", idx, exc
-                )
+            card_media.tts_example_data = download_tts(
+                client, ecard.tts_example_url
+            )
 
         # Download image
         if ecard.image_url:
-            card_media.image_url = ecard.image_url or ""
+            card_media.image_url = ecard.image_url
             card_media.image_attribution = ecard.image_attribution or ""
-            try:
-                card_media.image_data = download_image(ecard.image_url)
-            except Exception as exc:
-                logger.warning(
-                    "Image download failed for gen-%d: %s", idx, exc
-                )
-
-        media_list[idx] = card_media
+            card_media.image_data = download_image(ecard.image_url)
 
         # Filter TTS to target-language side only
         if add_tts:
@@ -224,6 +198,8 @@ def generate_with_assets(
             _filter_tts_by_direction(
                 card_media, gen_card.tags, domain, tts_language
             )
+
+        media_list[idx] = card_media
 
     logger.info(
         "Generation + assets complete: %d cards, %d with media",

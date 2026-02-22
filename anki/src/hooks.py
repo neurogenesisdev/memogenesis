@@ -18,6 +18,7 @@ from .styles.stylesheet import (
 )
 from .utils.config import AddonConfig
 from .utils.logging import logger
+from .utils.sync_guard import set_sync_in_progress
 
 
 # Module-level references to menu actions (prevent GC, allow updates)
@@ -105,6 +106,14 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
         _on_browser_context_menu
     )
     gui_hooks.browser_menus_did_init.append(_on_browser_menus_init)
+
+    # Sync guard — prevent API calls during Anki sync
+    gui_hooks.sync_will_start.append(
+        lambda: set_sync_in_progress(True)
+    )
+    gui_hooks.sync_did_finish.append(
+        lambda: set_sync_in_progress(False)
+    )
 
     _update_menu_state()
     logger.info("Flashcard Tools hooks enabled")

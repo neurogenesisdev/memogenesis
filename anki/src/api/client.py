@@ -52,6 +52,7 @@ class NetworkError(ApiError):
 # ---------------------------------------------------------------------------
 
 _MAX_RATE_LIMIT_RETRIES = 2
+_MAX_RETRY_AFTER = 60
 
 
 class FlashcardApiClient:
@@ -98,6 +99,14 @@ class FlashcardApiClient:
         url = f"{self.base_url}{path}"
         headers = self._build_headers(authenticated)
 
+        # Proactively refresh token if near expiry (within 30s)
+        if authenticated:
+            expires_at = self._config.get_token_expires_at()
+            if expires_at and time.time() > expires_at - 30:
+                logger.info("Token near expiry, refreshing proactively")
+                if self._try_refresh():
+                    headers = self._build_headers(authenticated)
+
         rate_limit_retries = 0
 
         while True:
@@ -125,9 +134,15 @@ class FlashcardApiClient:
             # 429 → retry with backoff
             if (status_code == 429
                     and rate_limit_retries < _MAX_RATE_LIMIT_RETRIES):
-                retry_after = int(
+                raw_retry = int(
                     response_body.get("retry_after", 1)
                 )
+                retry_after = min(raw_retry, _MAX_RETRY_AFTER)
+                if raw_retry > _MAX_RETRY_AFTER:
+                    logger.warning(
+                        "Server retry_after %ds exceeds cap, "
+                        "using %ds", raw_retry, _MAX_RETRY_AFTER,
+                    )
                 logger.info(
                     "Rate limited, retrying after %ds", retry_after
                 )
@@ -137,6 +152,87 @@ class FlashcardApiClient:
 
             # Map to exception and raise
             self._raise_for_status(status_code, response_body)
+
+    def download(
+        self,
+        path: str,
+        *,
+        timeout: int = endpoints.TIMEOUT_TTS,
+    ) -> Optional[bytes]:
+        """Download raw bytes from a backend path with auth/retry.
+
+        Provides 401→refresh→retry and 429→sleep(capped)→retry,
+        matching the resilience of request() but returning bytes
+        instead of parsed JSON.
+
+        Returns raw bytes on success, None on any failure.
+        """
+        url = f"{self.base_url}{path}"
+        token = self._config.get_auth_token()
+        headers: Dict[str, str] = {}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
+        try:
+            response = self._session.get(
+                url, headers=headers, timeout=timeout,
+            )
+        except requests.exceptions.RequestException as exc:
+            logger.warning("Download failed: %s — %s", path, exc)
+            return None
+
+        # 401 → refresh → retry once
+        if response.status_code == 401:
+            logger.info("Download got 401, attempting token refresh")
+            if self._try_refresh():
+                new_token = self._config.get_auth_token()
+                if new_token:
+                    headers["Authorization"] = f"Bearer {new_token}"
+                try:
+                    response = self._session.get(
+                        url, headers=headers, timeout=timeout,
+                    )
+                except requests.exceptions.RequestException as exc:
+                    logger.warning(
+                        "Download retry failed: %s — %s", path, exc,
+                    )
+                    return None
+
+        # 429 → sleep(capped) → retry once
+        if response.status_code == 429:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            raw_retry = int(body.get("retry_after", 1))
+            retry_after = min(raw_retry, _MAX_RETRY_AFTER)
+            if raw_retry > _MAX_RETRY_AFTER:
+                logger.warning(
+                    "Download retry_after %ds exceeds cap, "
+                    "using %ds", raw_retry, _MAX_RETRY_AFTER,
+                )
+            logger.info(
+                "Download rate limited, retrying after %ds",
+                retry_after,
+            )
+            time.sleep(retry_after)
+            try:
+                response = self._session.get(
+                    url, headers=headers, timeout=timeout,
+                )
+            except requests.exceptions.RequestException as exc:
+                logger.warning(
+                    "Download retry failed: %s — %s", path, exc,
+                )
+                return None
+
+        if response.status_code == 200:
+            return response.content
+
+        logger.warning(
+            "Download failed: %d %s", response.status_code, path,
+        )
+        return None
 
     def _try_refresh(self) -> bool:
         """
@@ -244,7 +340,10 @@ class FlashcardApiClient:
         """Map HTTP error to typed exception. Always raises."""
         request_id = str(response_body.get("request_id", ""))
         error_msg = str(response_body.get("error", "Unknown error"))
-        retry_after = int(response_body.get("retry_after", 0))
+        retry_after = min(
+            int(response_body.get("retry_after", 0)),
+            _MAX_RETRY_AFTER,
+        )
 
         if status_code == 401:
             raise AuthenticationError(
