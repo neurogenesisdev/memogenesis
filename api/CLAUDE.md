@@ -163,7 +163,7 @@ All generation and enhancement prompts must output structured HTML with `fc-*` C
 - Group routes by domain in `routes/{domain}.ts`
 
 ### Error Codes
-`VALIDATION_ERROR` | `CONTENT_TOO_LARGE` | `RATE_LIMITED` | `USAGE_EXCEEDED` | `UNAUTHORIZED` | `INTERNAL_ERROR`
+`VALIDATION_ERROR` | `CONTENT_TOO_LARGE` | `RATE_LIMITED` | `USAGE_EXCEEDED` | `UNAUTHORIZED` | `CONFLICT` | `INTERNAL_ERROR`
 
 ## External API Patterns
 
@@ -171,7 +171,7 @@ All generation and enhancement prompts must output structured HTML with `fc-*` C
 |---------|---------|-------|-------|
 | Claude API | 60s | Once on 5xx (2s sleep on 529) | Primary: `claude-sonnet-4-5-20250929` |
 | OpenAI TTS | 15s | None | Cache in R2 first |
-| Stripe | Default | Idempotency keys | Format: `{user_id}:{action}:{day}` |
+| Stripe | 25s | Idempotency keys, maxNetworkRetries: 1 | Format: `{user_id}:{action}:{day}` |
 | Unsplash | 10s | None | Always include `image_attribution` |
 
 ### R2 TTS Cache Pattern
