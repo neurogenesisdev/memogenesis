@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-22 (Session 41 — Audit fix Session 2: Rate limiting & usage integrity)*
+*Last updated: 2026-02-22 (Session 42 — Audit fix Sessions 3-5: Contracts, reliability, cleanup)*
 
 ---
 
@@ -106,7 +106,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — All 10 domain schemas |
-| Claude API service | ✅ Created | `src/services/claude.ts` — 30s timeout, retry on 5xx, observability logging |
+| Claude API service | ✅ Created | `src/services/claude.ts` — 60s timeout, retry on 5xx (2s backoff on 529), observability logging |
 | Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — KV-backed fixed-window counter, X-RateLimit headers, per-handler separation |
 | Tiered rate limits | ✅ Created | `src/middleware/tieredRateLimit.ts` — tier-based hourly/daily caps (free/plus/pro) |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |

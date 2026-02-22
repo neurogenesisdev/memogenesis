@@ -15,6 +15,8 @@ import type { Env, SubscriptionTier } from '../types';
 export function createStripeClient(env: Env): Stripe {
   return new Stripe(env.STRIPE_SECRET_KEY, {
     apiVersion: '2026-01-28.clover',
+    timeout: 25_000,
+    maxNetworkRetries: 1,
   });
 }
 
@@ -28,7 +30,7 @@ export const PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
 };
 
 /** Billing Meter event name configured in the Stripe Dashboard. */
-export const METER_EVENT_NAME = 'memogenesis_overage'; // Replace with real meter event_name
+export const METER_EVENT_NAME = 'memogenesis_overage';
 
 /** Metered overage price IDs — one per paid tier. */
 export const OVERAGE_PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string> = {
@@ -36,9 +38,7 @@ export const OVERAGE_PRICE_IDS: Record<Exclude<SubscriptionTier, 'free'>, string
   pro: 'price_1T3GdIALd6l7U7J9DtOmQciu',
 };
 
-/**
- * Returns the Stripe price ID for a subscription tier.
- */
+/** Abstraction point for tier-to-price mapping — keep as named function. */
 export function getPriceIdForTier(tier: Exclude<SubscriptionTier, 'free'>): string {
   return PRICE_IDS[tier];
 }

@@ -45,6 +45,9 @@ function getCalendarMonthStart(): Date {
  */
 function parseSubscriptionTier(raw: string | null | undefined): SubscriptionTier {
   if (raw === 'plus' || raw === 'pro') return raw;
+  if (raw != null && raw !== 'free') {
+    console.warn('[usage] Unknown subscription tier, defaulting to free', { raw });
+  }
   return 'free';
 }
 
@@ -322,11 +325,11 @@ export async function recordUsage(
   });
 
   if (error) {
-    console.error('Failed to record usage:', {
+    console.warn('[usage] Failed to record usage', {
       userId,
       action,
       productSource,
-      error: error.message,
+      timestamp: new Date().toISOString(),
     });
     // Non-fatal: don't block the request if usage recording fails
   }

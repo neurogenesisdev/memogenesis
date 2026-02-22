@@ -82,11 +82,8 @@ export async function handleCheckoutCompleted(
     .eq('id', userId);
 
   if (error) {
-    console.error('[billing] Failed to update stripe_customer_id', {
-      userId,
-      customerId,
-      error: error.message,
-    });
+    console.debug('[billing] handleCheckoutCompleted full error:', { error }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleCheckoutCompleted: database update failed', { userId, customerId });
     throw error; // Rethrow so Stripe retries
   }
 }
@@ -136,10 +133,10 @@ export async function handleSubscriptionCreatedOrUpdated(
     .eq('id', userId);
 
   if (error) {
-    console.error('[billing] Failed to update subscription state', {
+    console.debug('[billing] handleSubscriptionCreatedOrUpdated full error:', { error }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleSubscriptionCreatedOrUpdated: database update failed', {
       userId,
       subscriptionId: subscription.id,
-      error: error.message,
     });
     throw error; // Rethrow so Stripe retries
   }
@@ -179,10 +176,10 @@ export async function handleSubscriptionDeleted(
     .eq('id', userId);
 
   if (error) {
-    console.error('[billing] Failed to reset subscription state', {
+    console.debug('[billing] handleSubscriptionDeleted full error:', { error }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleSubscriptionDeleted: database update failed', {
       userId,
       subscriptionId: subscription.id,
-      error: error.message,
     });
     throw error;
   }
@@ -232,10 +229,10 @@ export async function handleInvoicePaid(
     .eq('stripe_subscription_id', subscriptionId);
 
   if (error) {
-    console.error('[billing] Failed to update invoice.paid state', {
+    console.debug('[billing] handleInvoicePaid full error:', { error }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleInvoicePaid: database update failed', {
       subscriptionId,
       invoiceId: invoice.id,
-      error: error.message,
     });
     // Don't throw for invoice events — they're less critical than subscription events
   }
@@ -263,10 +260,10 @@ export async function handleInvoicePaymentFailed(
     .eq('stripe_subscription_id', subscriptionId);
 
   if (error) {
-    console.error('[billing] Failed to update invoice.payment_failed state', {
+    console.debug('[billing] handleInvoicePaymentFailed full error:', { error }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleInvoicePaymentFailed: database update failed', {
       subscriptionId,
       invoiceId: invoice.id,
-      error: error.message,
     });
   }
 }
@@ -354,11 +351,11 @@ export async function handleInvoiceCreated(
     .gte('created_at', userData.subscription_period_start);
 
   if (usageError) {
-    console.error('[billing] invoice.created: failed to query usage records', {
+    console.debug('[billing] handleInvoiceCreated usage query full error:', { error: usageError }); // eslint-disable-line no-console -- dev-only detail
+    console.error('[billing] handleInvoiceCreated: failed to query usage records', {
       subscriptionId,
       invoiceId: invoice.id,
       userId: userData.id,
-      error: usageError.message,
     });
     return;
   }

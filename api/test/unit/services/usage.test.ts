@@ -469,8 +469,8 @@ describe('recordUsage', () => {
     );
   });
 
-  it('logs error but does not throw on insert failure', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('logs warning but does not throw on insert failure', async () => {
+    const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const supabase = createMockSupabase({
       insertError: { message: 'Database error' },
     });

@@ -78,6 +78,8 @@ function httpStatusToErrorCode(status: number): ErrorCode {
       return 'NOT_FOUND';
     case 413:
       return 'CONTENT_TOO_LARGE';
+    case 409:
+      return 'CONFLICT';
     case 429:
       return 'RATE_LIMITED';
     default:

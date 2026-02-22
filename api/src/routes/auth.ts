@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
-import type { Env, Variables } from '../types';
+import type { Env, Variables, ErrorCode } from '../types';
 import {
   SignupRequestSchema,
   LoginRequestSchema,
   RefreshRequestSchema,
 } from '../lib/validation/auth';
-import { createSupabaseClient } from '../lib/supabase';
+import { createSupabaseClient, createSupabaseAdminClient } from '../lib/supabase';
+import { getUserUsageStatus } from '../services/usage';
 import { auth } from '../middleware/auth';
 
 export const authRoutes = new Hono<{
@@ -47,7 +48,7 @@ authRoutes.post('/signup', async (c) => {
         {
           request_id: c.get('requestId'),
           error: 'Email already registered',
-          code: 'CONFLICT',
+          code: 'CONFLICT' satisfies ErrorCode,
         },
         409
       );
@@ -272,11 +273,26 @@ authRoutes.post('/refresh', async (c) => {
  * Requires valid Bearer token.
  */
 authRoutes.get('/me', auth(), async (c) => {
-  return c.json({
+  const userId = c.get('userId')!;
+  const response: Record<string, unknown> = {
     request_id: c.get('requestId'),
     user: {
-      id: c.get('userId'),
+      id: userId,
       email: c.get('userEmail'),
     },
-  });
+  };
+
+  // Best-effort: attach subscription + usage data (graceful degradation)
+  try {
+    const supabase = createSupabaseAdminClient(c.env);
+    const usageStatus = await getUserUsageStatus(userId, supabase);
+    response['subscription_tier'] = usageStatus.tier;
+    response['subscription_status'] = usageStatus.status;
+    response['cards_used'] = usageStatus.cardsUsedThisPeriod;
+    response['cards_limit'] = usageStatus.cardsLimit;
+  } catch {
+    // Usage query failed — return basic user data without subscription info
+  }
+
+  return c.json(response);
 });

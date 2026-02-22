@@ -24,26 +24,15 @@ import type { LangHook } from '../lib/prompts/hooks/types';
 import {
   getGenerationConfig,
   type FilterResult,
+  type GenerationPromptConfig,
 } from '../lib/prompts/generation';
 import { rateLimit } from '../middleware/rateLimit';
 import { tieredRateLimit } from '../middleware/tieredRateLimit';
 
 /**
- * Domain configuration type for type-safe dispatch
- */
-interface DomainConfig {
-  buildSystemPrompt: () => string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildUserMessage: (content: string, options: any) => string;
-  promptVersion: string;
-  zodSchema: { safeParse: (data: unknown) => { success: boolean; data?: unknown; error?: { issues: unknown[] } } };
-  validateAndFilter: (output: unknown) => FilterResult;
-}
-
-/**
  * Build domain config for LANG (hook system) — special case
  */
-function getLangDomainConfig(hookKey?: string): DomainConfig {
+function getLangGenerationPromptConfig(hookKey?: string): GenerationPromptConfig {
   const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
   const schema = buildLangOutputSchema(subHook);
   return {
@@ -124,10 +113,10 @@ generateRoutes.post('/generate', async (c) => {
   const { content, domain, product_source, options, hook_key } = parsed.data;
 
   // 2. Get domain configuration
-  let domainConfig: DomainConfig;
+  let domainConfig: GenerationPromptConfig;
   if (domain === 'lang') {
     try {
-      domainConfig = getLangDomainConfig(hook_key);
+      domainConfig = getLangGenerationPromptConfig(hook_key);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Hook not found')) {
         return c.json(
@@ -153,7 +142,7 @@ generateRoutes.post('/generate', async (c) => {
         400,
       );
     }
-    domainConfig = config as DomainConfig;
+    domainConfig = config;
   }
 
   // 3. Check usage allowance (atomic check + reserve)
@@ -312,7 +301,7 @@ generateRoutes.post('/generate', async (c) => {
 
   // 9. Finalize or record usage
   const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
-  const validCount = (valid as unknown[]).length;
+  const validCount = valid.length;
 
   if (reservation?.reservationId) {
     // Atomic path: update reservation with actual count + tokens

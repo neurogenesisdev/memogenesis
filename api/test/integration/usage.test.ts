@@ -269,24 +269,24 @@ describe('GET /usage/current', () => {
     expect(json.period.end).toBe(periodEnd);
   });
 
-  it('returns 503 when usage service fails', async () => {
+  it('returns 500 when usage service fails', async () => {
     const app = await createTestApp();
     setupDefaultMocks({ userQueryError: true });
 
     const res = await getUsageCurrent(app);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(500);
 
     const json = (await res.json()) as UsageResponse;
     expect(json.code).toBe('INTERNAL_ERROR');
     expect(json.request_id).toBeDefined();
   });
 
-  it('returns 503 when action breakdown query fails', async () => {
+  it('returns 500 when action breakdown query fails', async () => {
     const app = await createTestApp();
     setupDefaultMocks({ actionQueryError: true });
 
     const res = await getUsageCurrent(app);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(500);
 
     const json = (await res.json()) as UsageResponse;
     expect(json.code).toBe('INTERNAL_ERROR');

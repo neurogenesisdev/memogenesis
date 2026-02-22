@@ -64,8 +64,12 @@ export async function generateCompletion(
   // First attempt
   const result = await attemptRequest(body, headers, request);
 
-  // Retry once on 5xx
-  if (result.type === 'server_error') {
+  // Retry once on 5xx / 529
+  if (result.type === 'server_error' || result.type === 'overloaded') {
+    // 529 (overloaded): sleep 2s before retry to let the API recover
+    if (result.type === 'overloaded') {
+      await sleep(2_000);
+    }
     const retryResult = await attemptRequest(body, headers, request);
     if (retryResult.type === 'success') {
       return retryResult.response;
@@ -119,11 +123,14 @@ export async function generateCompletion(
 
 // --- Internal helpers ---
 
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
 type AttemptResult =
   | { type: 'success'; response: ClaudeResponse; latencyMs: number }
   | { type: 'timeout'; latencyMs: number }
   | { type: 'client_error'; latencyMs: number }
-  | { type: 'server_error'; latencyMs: number };
+  | { type: 'server_error'; latencyMs: number }
+  | { type: 'overloaded'; latencyMs: number };
 
 async function attemptRequest(
   body: string,
@@ -143,6 +150,10 @@ async function attemptRequest(
     });
 
     const latencyMs = Date.now() - start;
+
+    if (res.status === 529) {
+      return { type: 'overloaded', latencyMs };
+    }
 
     if (res.status >= 500) {
       return { type: 'server_error', latencyMs };

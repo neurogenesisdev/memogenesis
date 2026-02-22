@@ -56,6 +56,7 @@ export type ErrorCode =
   | 'USAGE_EXCEEDED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'CONTENT_TOO_LARGE'
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR';

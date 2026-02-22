@@ -13,6 +13,24 @@ import {
 } from '../services/billing';
 import { createSupabaseAdminClient } from '../lib/supabase';
 
+// ---------------------------------------------------------------------------
+// Origin validation helpers (open-redirect prevention)
+// ---------------------------------------------------------------------------
+
+function parseAllowedOrigins(env: Env): string[] {
+  const raw = env.ALLOWED_ORIGINS ?? '';
+  return raw ? raw.split(',').map((o) => o.trim()).filter(Boolean) : [];
+}
+
+function isAllowedOrigin(url: string, allowedOrigins: string[]): boolean {
+  try {
+    const origin = new URL(url).origin;
+    return allowedOrigins.includes(origin);
+  } catch {
+    return false;
+  }
+}
+
 export const billingRoutes = new Hono<{
   Bindings: Env;
   Variables: Variables;
@@ -59,6 +77,19 @@ billingRoutes.post('/checkout', async (c) => {
   }
 
   const { tier, success_url, cancel_url } = parsed.data;
+
+  // Validate redirect URL origins against allowlist (open-redirect prevention)
+  const allowedOrigins = parseAllowedOrigins(c.env);
+  if (!isAllowedOrigin(success_url, allowedOrigins) || !isAllowedOrigin(cancel_url, allowedOrigins)) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'success_url and cancel_url must match allowed origins',
+        code: 'VALIDATION_ERROR',
+      },
+      400,
+    );
+  }
 
   // Look up existing Stripe customer ID
   const supabase = createSupabaseAdminClient(c.env);
@@ -130,9 +161,15 @@ billingRoutes.get('/portal', async (c) => {
     );
   }
 
-  // Determine return URL from query param or Origin header
-  const returnUrl =
-    c.req.query('return_url') || c.req.header('Origin') || c.req.header('Referer') || '/';
+  // Determine return URL — validate against allowlist (open-redirect prevention)
+  const allowedOrigins = parseAllowedOrigins(c.env);
+  const candidateUrls = [
+    c.req.query('return_url'),
+    c.req.header('Origin'),
+    c.req.header('Referer'),
+  ].filter(Boolean) as string[];
+
+  const returnUrl = candidateUrls.find((url) => isAllowedOrigin(url, allowedOrigins)) ?? '/';
 
   const stripe = createStripeClient(c.env);
 

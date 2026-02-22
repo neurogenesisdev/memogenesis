@@ -42,7 +42,7 @@ usageRoutes.get('/current', async (c) => {
       });
       return c.json(
         { request_id: requestId, error: 'Failed to read usage data', code: 'INTERNAL_ERROR' },
-        503,
+        500,
       );
     }
 
@@ -80,7 +80,7 @@ usageRoutes.get('/current', async (c) => {
     if (error instanceof UsageServiceError) {
       return c.json(
         { request_id: requestId, error: 'Failed to read usage data', code: 'INTERNAL_ERROR' },
-        503,
+        500,
       );
     }
     throw error;
