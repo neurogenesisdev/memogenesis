@@ -2,13 +2,14 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: 7c+ — TTS & image generation flow
+- **Phase**: Feature-complete + audit hardened
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-5 complete)
+- **Audit**: All 14 findings resolved (8 sessions). See `../../docs/audit-findings.md` for details.
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Manual smoke test** — Generate cloze cards with TTS → verify backend skips front TTS for cloze
-2. **Manual smoke test** — Generate with TTS + Images → review `<audio controls>` play buttons + thumbnails → verify per-section audio (front, answer, example) and `<img>` in created notes
+1. **Manual smoke test** — Enhance cards with TTS + images → verify no UI freeze during downloads
+2. **Manual smoke test** — Generate with TTS → verify TTS preview temp files cleaned up
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
@@ -171,9 +172,11 @@ flashcard-anki/
 - Constants: `UPPER_SNAKE_CASE`
 
 ### API Client
-- All requests go through `src/api/client.py`
+- All requests go through `src/api/client.py` (JSON via `request()`, binary via `download()`)
 - Include `product_source: 'anki_addon'` in every request body
 - Handle token refresh transparently (401 → refresh → retry)
+- Proactive token refresh when within 30s of expiry (avoids guaranteed-failure round trip)
+- `retry_after` capped at 60s (`_MAX_RETRY_AFTER`) — prevents server-controlled indefinite sleep
 - Timeouts: 10s for auth, 60s for generate, 120s for enhance, 15s for TTS, 10s for images
 
 ### Anki Patterns
@@ -182,6 +185,9 @@ flashcard-anki/
 - Register hooks in `hooks.py` — keep `__init__.py` minimal
 - Use `mw.checkpoint("Generate Cards")` / `mw.checkpoint("Enhance Cards")` before modifications for undo support
 - Access config via `mw.addonManager.getConfig(__name__)`
+- Sync guard: `ApiWorker` checks `sync_guard.is_sync_in_progress()` before API calls — prevents conflicts with Anki sync
+- Media downloads on background thread, `save_media_file()` + `col.update_note()` on main thread (see `enhance_and_download()` and `generate_with_assets()`)
+- Temp file cleanup: use `destroyed` signal for QObject cleanup (e.g., `_TtsPlayButton._cleanup_temp()`)
 
 ### HTML & CSS Output
 The add-on generates and processes structured HTML with semantic CSS classes. Both the backend prompts and the add-on's stylesheet must stay aligned.
