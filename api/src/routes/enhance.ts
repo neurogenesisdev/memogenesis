@@ -12,6 +12,7 @@ import { processEnhancementOutput } from '../services/enhancementProcessor';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import { getEnhancementConfig } from '../lib/prompts/enhancement';
 import { rateLimit } from '../middleware/rateLimit';
+import { tieredRateLimit } from '../middleware/tieredRateLimit';
 import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
@@ -71,7 +72,9 @@ export const enhanceRoutes = new Hono<{
 }>();
 
 // Rate limit: 10 requests per minute for card enhancement
-enhanceRoutes.use('/enhance', rateLimit({ maxRequests: 10, windowMs: 60_000 }));
+enhanceRoutes.use('/enhance', rateLimit({ maxRequests: 10, windowMs: 60_000, handler: 'enhance' }));
+// Tiered rate limit: daily operation cap
+enhanceRoutes.use('/enhance', tieredRateLimit({ type: 'operation' }));
 
 /**
  * POST /cards/enhance

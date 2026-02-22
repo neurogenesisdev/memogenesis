@@ -78,7 +78,7 @@ src/
 │   ├── generate.ts       # POST /cards/generate handler
 │   ├── enhance.ts        # POST /cards/enhance handler
 │   ├── auth.ts, assets.ts, health.ts
-├── middleware/           # auth, rateLimit, contentSize, requestId, errorHandler
+├── middleware/           # auth, rateLimit, tieredRateLimit, contentSize, requestId, errorHandler
 ├── services/             # claude, tts, unsplash, usage, cardValidator, enhancementProcessor, imageQueryExtractor
 ├── lib/
 │   ├── supabase.ts       # Database client
@@ -197,12 +197,14 @@ All generation and enhancement prompts must output structured HTML with `fc-*` C
 - Skip validation for "trusted" sources
 
 ## Environment Behavior
-| Setting | Staging | Production |
-|---------|---------|------------|
-| Rate limits | Disabled | Enforced (10 req/min) |
-| Free tier | Bypassed | Enforced (50 cards/month) |
-| Log level | debug | info |
-| Stripe | Test mode | Live mode |
+| Setting | Local Dev | Staging | Production |
+|---------|-----------|---------|------------|
+| Rate limits | Disabled | Disabled | Enforced (10 req/min per handler) |
+| Tiered limits | Disabled | Disabled | Enforced (hourly gen + daily ops per tier) |
+| Free tier | Bypassed | Bypassed | Enforced (50 cards/month) |
+| RATE_LIMIT_KV | Absent (in-memory fallback) | KV namespace | KV namespace |
+| Log level | debug | debug | info |
+| Stripe | N/A | Test mode | Live mode |
 
 ## Test Fixtures
 Location: `test/fixtures/`

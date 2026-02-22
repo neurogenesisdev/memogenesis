@@ -7,6 +7,7 @@ import type { Env, Variables } from '../../src/types';
 const mockSupabase = {
   from: vi.fn(),
   auth: { getUser: vi.fn() },
+  rpc: vi.fn(),
 };
 
 vi.mock('../../src/lib/supabase', () => ({
@@ -74,6 +75,17 @@ const DEFAULT_MOCK_USER = {
 };
 
 function setupDefaultMocks() {
+  // RPC mock: atomic usage check + reserve (returns allowed by default)
+  mockSupabase.rpc.mockResolvedValue({
+    data: {
+      allowed: true,
+      is_overage: false,
+      cards_remaining: 45,
+      reservation_id: 'mock-reservation-id',
+    },
+    error: null,
+  });
+
   // Usage check: user with no prior usage
   mockSupabase.from.mockImplementation((table: string) => {
     if (table === 'users') {
@@ -96,6 +108,12 @@ function setupDefaultMocks() {
           }),
         }),
         insert: () => Promise.resolve({ error: null }),
+        update: () => ({
+          eq: () => Promise.resolve({ error: null }),
+        }),
+        delete: () => ({
+          eq: () => Promise.resolve({ error: null }),
+        }),
       };
     }
     return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
@@ -315,35 +333,14 @@ describe('POST /cards/generate', () => {
 
   describe('usage enforcement', () => {
     it('returns 402 when free tier exceeded and enforcement enabled', async () => {
-      // Override: user has exhausted free tier
-      mockSupabase.from.mockImplementation((table: string) => {
-        if (table === 'users') {
-          return {
-            select: () => ({
-              eq: () => ({
-                single: () =>
-                  Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
-              }),
-            }),
-          };
-        }
-        if (table === 'usage_records') {
-          return {
-            select: () => ({
-              eq: (_col: string, _val: string) => ({
-                eq: (_col2: string, _val2: string) => ({
-                  gte: () =>
-                    Promise.resolve({
-                      data: [{ card_count: 50 }],
-                      error: null,
-                    }),
-                }),
-              }),
-            }),
-            insert: () => Promise.resolve({ error: null }),
-          };
-        }
-        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      // Override: RPC returns denied (limit reached)
+      mockSupabase.rpc.mockResolvedValue({
+        data: {
+          allowed: false,
+          reason: 'limit_reached',
+          cards_remaining: 0,
+        },
+        error: null,
       });
 
       const app = await createTestApp();
@@ -385,33 +382,10 @@ describe('POST /cards/generate', () => {
     });
 
     it('returns 503 when usage lookup fails while free tier is enabled', async () => {
-      mockSupabase.from.mockImplementation((table: string) => {
-        if (table === 'users') {
-          return {
-            select: () => ({
-              eq: () => ({
-                single: () =>
-                  Promise.resolve({
-                    data: null,
-                    error: { message: 'database unavailable' },
-                  }),
-              }),
-            }),
-          };
-        }
-        if (table === 'usage_records') {
-          return {
-            select: () => ({
-              eq: (_col: string, _val: string) => ({
-                eq: (_col2: string, _val2: string) => ({
-                  gte: () => Promise.resolve({ data: [], error: null }),
-                }),
-              }),
-            }),
-            insert: () => Promise.resolve({ error: null }),
-          };
-        }
-        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      // Override: RPC call fails
+      mockSupabase.rpc.mockResolvedValue({
+        data: null,
+        error: { message: 'function does not exist' },
       });
 
       const app = await createTestApp();
@@ -436,24 +410,20 @@ describe('POST /cards/generate', () => {
       const claudeContent = makeClaudeOutput([makeValidCardOutput()]);
       mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
 
-      // First call (pre-generation check): succeed
-      // Second call (post-generation read): fail
-      let usersCallCount = 0;
+      // RPC succeeds (pre-generation reservation)
+      mockSupabase.rpc.mockResolvedValue({
+        data: {
+          allowed: true,
+          is_overage: false,
+          cards_remaining: 45,
+          reservation_id: 'mock-reservation-id',
+        },
+        error: null,
+      });
+
+      // Post-generation getUserUsageStatus fails (users query fails)
       mockSupabase.from.mockImplementation((table: string) => {
         if (table === 'users') {
-          usersCallCount++;
-          if (usersCallCount <= 1) {
-            // Pre-generation: succeed
-            return {
-              select: () => ({
-                eq: () => ({
-                  single: () =>
-                    Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
-                }),
-              }),
-            };
-          }
-          // Post-generation: fail
           return {
             select: () => ({
               eq: () => ({
@@ -473,6 +443,12 @@ describe('POST /cards/generate', () => {
               }),
             }),
             insert: () => Promise.resolve({ error: null }),
+            update: () => ({
+              eq: () => Promise.resolve({ error: null }),
+            }),
+            delete: () => ({
+              eq: () => Promise.resolve({ error: null }),
+            }),
           };
         }
         return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };

@@ -4,7 +4,7 @@ import type { ProductSource, ActionType, SubscriptionTier, SubscriptionStatus } 
 export class UsageServiceError extends Error {
   constructor(
     message: string,
-    public readonly code: 'USAGE_READ_FAILED',
+    public readonly code: 'USAGE_READ_FAILED' | 'RESERVATION_FAILED',
   ) {
     super(message);
     this.name = 'UsageServiceError';
@@ -187,6 +187,118 @@ export async function canGenerateCards(
     reason: 'limit_reached',
     cardsRemaining: usageStatus.cardsRemaining,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Atomic usage check + reservation (replaces canGenerateCards in generate route)
+// ---------------------------------------------------------------------------
+
+export interface ReservationResult {
+  allowed: boolean;
+  reason?: 'limit_reached' | 'subscription_inactive' | 'user_not_found';
+  isOverage?: boolean;
+  cardsRemaining?: number;
+  reservationId?: string;
+}
+
+/**
+ * Atomically checks usage allowance and reserves card slots.
+ *
+ * Calls the `check_and_reserve_usage` Supabase RPC function which uses
+ * SELECT ... FOR UPDATE to serialize concurrent requests for the same user,
+ * eliminating the TOCTOU race between checking usage and recording it.
+ *
+ * On success, inserts a reservation record in `usage_records` with the
+ * requested card count. The caller must either:
+ * - Call `finalizeReservation()` to update with actual count + tokens (success)
+ * - Call `cancelReservation()` to delete the record (failure)
+ */
+export async function checkAndReserveUsage(
+  userId: string,
+  requestedCount: number,
+  productSource: ProductSource,
+  supabase: SupabaseClient,
+): Promise<ReservationResult> {
+  const { data, error } = await supabase.rpc('check_and_reserve_usage', {
+    p_user_id: userId,
+    p_requested_count: requestedCount,
+    p_product_source: productSource,
+  });
+
+  if (error) {
+    throw new UsageServiceError(
+      'Failed to check and reserve usage',
+      'RESERVATION_FAILED',
+    );
+  }
+
+  const result = data as {
+    allowed: boolean;
+    reason?: string;
+    is_overage?: boolean;
+    cards_remaining?: number;
+    reservation_id?: string;
+  };
+
+  return {
+    allowed: result.allowed,
+    reason: result.reason as ReservationResult['reason'],
+    isOverage: result.is_overage,
+    cardsRemaining: result.cards_remaining,
+    reservationId: result.reservation_id,
+  };
+}
+
+/**
+ * Updates a reservation record with actual card count and tokens used.
+ * Called after Claude returns successfully.
+ */
+export async function finalizeReservation(
+  reservationId: string,
+  actualCardCount: number,
+  tokensUsed: number,
+  supabase: SupabaseClient,
+): Promise<void> {
+  const { error } = await supabase
+    .from('usage_records')
+    .update({
+      card_count: actualCardCount,
+      tokens_used: tokensUsed,
+    })
+    .eq('id', reservationId);
+
+  if (error) {
+    console.error('Failed to finalize reservation:', {
+      reservationId,
+      actualCardCount,
+      tokensUsed,
+      error: error.message,
+    });
+    // Non-fatal: the reservation record already exists with the estimated count
+  }
+}
+
+/**
+ * Deletes a reservation record when generation fails.
+ * Non-fatal — if deletion fails, the reservation record remains
+ * (slightly inflates usage count, but is the safer direction).
+ */
+export async function cancelReservation(
+  reservationId: string,
+  supabase: SupabaseClient,
+): Promise<void> {
+  const { error } = await supabase
+    .from('usage_records')
+    .delete()
+    .eq('id', reservationId);
+
+  if (error) {
+    console.error('Failed to cancel reservation:', {
+      reservationId,
+      error: error.message,
+    });
+    // Non-fatal: slightly inflates usage count (safe direction)
+  }
 }
 
 /**

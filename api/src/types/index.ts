@@ -28,6 +28,9 @@ export interface Env {
   // Stripe (Phase 7)
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
+
+  // KV namespace for rate limiting (optional — absent in local dev, uses in-memory fallback)
+  RATE_LIMIT_KV?: KVNamespace;
 }
 
 // Hono context variables

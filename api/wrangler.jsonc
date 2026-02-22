@@ -1,76 +1,79 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "flashcard-backend",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-01-26",
-  "compatibility_flags": ["nodejs_compat"],
-
-  // Default vars for local development
-  "vars": {
-    "LOG_LEVEL": "debug",
-    "RATE_LIMIT_ENABLED": "false",
-    "FREE_TIER_ENABLED": "false",
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
-  },
-
-  // R2 bucket for TTS cache
-  "r2_buckets": [
-    {
-      "binding": "TTS_CACHE",
-      "bucket_name": "flashcard-tts-cache"
-    }
-  ],
-
-  "env": {
-    "staging": {
-      "name": "flashcard-backend-staging",
-      "vars": {
-        "LOG_LEVEL": "debug",
-        "STRIPE_MODE": "test",
-        "RATE_LIMIT_ENABLED": "false",
-        "FREE_TIER_ENABLED": "false",
-        "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
-      },
-      "r2_buckets": [
-        {
-          "binding": "TTS_CACHE",
-          "bucket_name": "flashcard-tts-cache"
-        }
-      ]
-    },
-    "production": {
-      "name": "flashcard-backend",
-      "vars": {
-        "LOG_LEVEL": "info",
-        "STRIPE_MODE": "live",
-        "RATE_LIMIT_ENABLED": "true",
-        "FREE_TIER_ENABLED": "true",
-        "ALLOWED_ORIGINS": ""
-      },
-      "r2_buckets": [
-        {
-          "binding": "TTS_CACHE",
-          "bucket_name": "flashcard-tts-cache"
-        }
-      ]
-    }
-  }
-
-  // KV namespace for rate limiting (Phase 2 - configure after creating namespace)
-  // "kv_namespaces": [
-  //   {
-  //     "binding": "RATE_LIMIT",
-  //     "id": "<your-kv-namespace-id>"
-  //   }
-  // ]
-
-  // Secrets (set via `wrangler secret put <NAME>`):
-  // - SUPABASE_URL
-  // - SUPABASE_ANON_KEY
-  // - SUPABASE_SERVICE_ROLE_KEY
-  // - ANTHROPIC_API_KEY
-  // - OPENAI_API_KEY (Phase 4)
-  // - UNSPLASH_ACCESS_KEY (Phase 4)
-  // - STRIPE_SECRET_KEY (Phase 5b)
-  // - STRIPE_WEBHOOK_SECRET (Phase 5b)
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "flashcard-backend",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-01-26",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	// Default vars for local development
+	// Note: RATE_LIMIT_KV is NOT bound here — local dev uses in-memory fallback
+	"vars": {
+		"LOG_LEVEL": "debug",
+		"RATE_LIMIT_ENABLED": "false",
+		"FREE_TIER_ENABLED": "false",
+		"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
+	},
+	// R2 bucket for TTS cache
+	"r2_buckets": [
+		{
+			"binding": "TTS_CACHE",
+			"bucket_name": "flashcard-tts-cache"
+		}
+	],
+	"env": {
+		"staging": {
+			"name": "flashcard-backend-staging",
+			"vars": {
+				"LOG_LEVEL": "debug",
+				"STRIPE_MODE": "test",
+				"RATE_LIMIT_ENABLED": "false",
+				"FREE_TIER_ENABLED": "false",
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
+			},
+			"r2_buckets": [
+				{
+					"binding": "TTS_CACHE",
+					"bucket_name": "flashcard-tts-cache"
+				}
+			],
+			"kv_namespaces": [
+				{
+					"binding": "RATE_LIMIT_KV",
+					"id": "2ec4f707e4824bc3916f1c0be981e9da"
+				}
+			]
+		},
+		"production": {
+			"name": "flashcard-backend",
+			"vars": {
+				"LOG_LEVEL": "info",
+				"STRIPE_MODE": "live",
+				"RATE_LIMIT_ENABLED": "true",
+				"FREE_TIER_ENABLED": "true",
+				"ALLOWED_ORIGINS": ""
+			},
+			"r2_buckets": [
+				{
+					"binding": "TTS_CACHE",
+					"bucket_name": "flashcard-tts-cache"
+				}
+			],
+			"kv_namespaces": [
+				{
+					"binding": "RATE_LIMIT_KV",
+					"id": "2ec4f707e4824bc3916f1c0be981e9da"
+				}
+			]
+		}
+	}
+	// Secrets (set via `wrangler secret put <NAME>`):
+	// - SUPABASE_URL
+	// - SUPABASE_ANON_KEY
+	// - SUPABASE_SERVICE_ROLE_KEY
+	// - ANTHROPIC_API_KEY
+	// - OPENAI_API_KEY (Phase 4)
+	// - UNSPLASH_ACCESS_KEY (Phase 4)
+	// - STRIPE_SECRET_KEY (Phase 5b)
+	// - STRIPE_WEBHOOK_SECRET (Phase 5b)
 }

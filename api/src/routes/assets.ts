@@ -7,6 +7,7 @@ import { extractSearchQuery } from '../services/imageQueryExtractor';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import { recordUsage } from '../services/usage';
 import { rateLimit } from '../middleware/rateLimit';
+import { tieredRateLimit } from '../middleware/tieredRateLimit';
 
 export const assetsRoutes = new Hono<{
   Bindings: Env;
@@ -14,8 +15,11 @@ export const assetsRoutes = new Hono<{
 }>();
 
 // Rate limit: 30 requests per minute for asset operations (higher due to caching)
-assetsRoutes.use('/tts', rateLimit({ maxRequests: 30, windowMs: 60_000 }));
-assetsRoutes.use('/image', rateLimit({ maxRequests: 30, windowMs: 60_000 }));
+assetsRoutes.use('/tts', rateLimit({ maxRequests: 30, windowMs: 60_000, handler: 'tts' }));
+assetsRoutes.use('/image', rateLimit({ maxRequests: 30, windowMs: 60_000, handler: 'image' }));
+// Tiered rate limit: daily operation cap
+assetsRoutes.use('/tts', tieredRateLimit({ type: 'operation' }));
+assetsRoutes.use('/image', tieredRateLimit({ type: 'operation' }));
 
 /**
  * POST /assets/tts

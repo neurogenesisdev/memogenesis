@@ -45,11 +45,11 @@ describe('stripe service', () => {
 
   describe('getPriceIdForTier', () => {
     it('returns correct price ID for plus', () => {
-      expect(getPriceIdForTier('plus')).toBe('price_1T36QUAN8DCenR0Oa8l2D8yQ');
+      expect(getPriceIdForTier('plus')).toBe(PRICE_IDS.plus);
     });
 
     it('returns correct price ID for pro', () => {
-      expect(getPriceIdForTier('pro')).toBe('price_1T36RNAN8DCenR0OW7hTl3H3');
+      expect(getPriceIdForTier('pro')).toBe(PRICE_IDS.pro);
     });
 
     it('PRICE_IDS contains exactly plus and pro', () => {

@@ -3,10 +3,13 @@ import type { Env, Variables } from '../types';
 import { GenerateRequestSchema, LANGv2GenerateOutputSchema } from '../lib/validation/cards';
 import { generateCompletion, ClaudeError } from '../services/claude';
 import {
-  canGenerateCards,
+  checkAndReserveUsage,
+  finalizeReservation,
+  cancelReservation,
   getUserUsageStatus,
   recordUsage,
   UsageServiceError,
+  type ReservationResult,
 } from '../services/usage';
 import { filterAndValidateLANGv2Cards } from '../services/cardValidator';
 import { createSupabaseAdminClient } from '../lib/supabase';
@@ -23,6 +26,7 @@ import {
   type FilterResult,
 } from '../lib/prompts/generation';
 import { rateLimit } from '../middleware/rateLimit';
+import { tieredRateLimit } from '../middleware/tieredRateLimit';
 
 /**
  * Domain configuration type for type-safe dispatch
@@ -63,7 +67,10 @@ export const generateRoutes = new Hono<{
 }>();
 
 // Rate limit: 10 requests per minute for card generation
-generateRoutes.use('/generate', rateLimit({ maxRequests: 10, windowMs: 60_000 }));
+generateRoutes.use('/generate', rateLimit({ maxRequests: 10, windowMs: 60_000, handler: 'generate' }));
+// Tiered rate limits: hourly generation cap + daily operation cap
+generateRoutes.use('/generate', tieredRateLimit({ type: 'generation' }));
+generateRoutes.use('/generate', tieredRateLimit({ type: 'operation' }));
 
 /**
  * POST /cards/generate
@@ -149,14 +156,19 @@ generateRoutes.post('/generate', async (c) => {
     domainConfig = config as DomainConfig;
   }
 
-  // 3. Check usage allowance
+  // 3. Check usage allowance (atomic check + reserve)
   const supabase = createSupabaseAdminClient(c.env);
   const freeTierEnabled = c.env.FREE_TIER_ENABLED === 'true';
+  let reservation: ReservationResult | undefined;
 
   if (freeTierEnabled) {
-    let usageCheck;
     try {
-      usageCheck = await canGenerateCards(userId, options.max_cards, supabase);
+      reservation = await checkAndReserveUsage(
+        userId,
+        options.max_cards,
+        product_source,
+        supabase,
+      );
     } catch (error) {
       if (error instanceof UsageServiceError) {
         return c.json(
@@ -171,19 +183,19 @@ generateRoutes.post('/generate', async (c) => {
       throw error;
     }
 
-    if (!usageCheck.allowed) {
+    if (!reservation.allowed) {
       const errorMessage =
-        usageCheck.reason === 'subscription_inactive'
+        reservation.reason === 'subscription_inactive'
           ? 'Your subscription is inactive. Please update your payment method or resubscribe.'
-          : `Card generation limit reached (${usageCheck.cardsRemaining ?? 0} cards remaining). Upgrade to continue.`;
+          : `Card generation limit reached (${reservation.cardsRemaining ?? 0} cards remaining). Upgrade to continue.`;
       return c.json(
         {
           request_id: requestId,
           error: errorMessage,
           code: 'USAGE_EXCEEDED',
           details: {
-            cards_remaining: usageCheck.cardsRemaining ?? 0,
-            reason: usageCheck.reason,
+            cards_remaining: reservation.cardsRemaining ?? 0,
+            reason: reservation.reason,
           },
         },
         402,
@@ -209,6 +221,10 @@ generateRoutes.post('/generate', async (c) => {
       c.env,
     );
   } catch (error) {
+    // Cancel reservation on Claude failure
+    if (reservation?.reservationId) {
+      await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+    }
     if (error instanceof ClaudeError) {
       const statusMap: Record<string, number> = {
         CLAUDE_TIMEOUT: 504,
@@ -240,6 +256,10 @@ generateRoutes.post('/generate', async (c) => {
     }
     rawOutput = JSON.parse(responseContent);
   } catch {
+    // Cancel reservation on parse failure
+    if (reservation?.reservationId) {
+      await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+    }
     console.error(
       JSON.stringify({
         event: 'malformed_claude_output',
@@ -263,6 +283,10 @@ generateRoutes.post('/generate', async (c) => {
   // 7. Validate with domain-specific Zod schema
   const zodResult = domainConfig.zodSchema.safeParse(rawOutput);
   if (!zodResult.success) {
+    // Cancel reservation on validation failure
+    if (reservation?.reservationId) {
+      await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+    }
     console.error(
       JSON.stringify({
         event: 'claude_output_validation_failed',
@@ -286,16 +310,17 @@ generateRoutes.post('/generate', async (c) => {
   const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
     domainConfig.validateAndFilter(zodResult.data);
 
-  // 9. Record usage (only count valid cards, non-fatal)
+  // 9. Finalize or record usage
   const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
-  await recordUsage(
-    userId,
-    'generate',
-    product_source,
-    (valid as unknown[]).length,
-    totalTokens,
-    supabase,
-  );
+  const validCount = (valid as unknown[]).length;
+
+  if (reservation?.reservationId) {
+    // Atomic path: update reservation with actual count + tokens
+    await finalizeReservation(reservation.reservationId, validCount, totalTokens, supabase);
+  } else {
+    // Non-atomic path (free tier disabled): record usage directly
+    await recordUsage(userId, 'generate', product_source, validCount, totalTokens, supabase);
+  }
 
   // 10. Get updated usage status (best-effort — don't discard generated cards on failure)
   let cardsRemaining: number | null = null;
@@ -316,7 +341,7 @@ generateRoutes.post('/generate', async (c) => {
     ...(rejected.length > 0 ? { rejected } : {}),
     ...(unsuitable.length > 0 ? { unsuitable_content: unsuitable } : {}),
     usage: {
-      cards_generated: (valid as unknown[]).length,
+      cards_generated: validCount,
       cards_rejected: rejected.length,
       cards_remaining: cardsRemaining,
       tokens_used: totalTokens,

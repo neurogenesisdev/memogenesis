@@ -29,7 +29,7 @@ const TEST_ENV: Env = {
 
 // --- Helpers ---
 
-function createTestApp(config: { maxRequests: number; windowMs: number }) {
+function createTestApp(config: { maxRequests: number; windowMs: number; handler: string }) {
   const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
   // Simulate requestId and userId middleware
@@ -39,7 +39,7 @@ function createTestApp(config: { maxRequests: number; windowMs: number }) {
     await next();
   });
 
-  app.use('*', rateLimit({ maxRequests: config.maxRequests, windowMs: config.windowMs }));
+  app.use('*', rateLimit(config));
 
   app.get('/test', (c) => {
     return c.json({ ok: true });
@@ -73,7 +73,7 @@ beforeEach(() => {
 
 describe('rateLimit middleware', () => {
   it('allows requests within limit', async () => {
-    const app = createTestApp({ maxRequests: 5, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 5, windowMs: 60_000, handler: 'generate' });
 
     const res = await makeRequest(app);
     expect(res.status).toBe(200);
@@ -83,7 +83,7 @@ describe('rateLimit middleware', () => {
   });
 
   it('includes rate limit headers on success', async () => {
-    const app = createTestApp({ maxRequests: 10, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 10, windowMs: 60_000, handler: 'generate' });
 
     const res = await makeRequest(app);
     expect(res.status).toBe(200);
@@ -97,9 +97,9 @@ describe('rateLimit middleware', () => {
   });
 
   it('returns 429 when limit exceeded and enforcement enabled', async () => {
-    const app = createTestApp({ maxRequests: 2, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 2, windowMs: 60_000, handler: 'generate' });
 
-    // Use up the bucket
+    // Use up the allowance
     await makeRequest(app);
     await makeRequest(app);
 
@@ -115,9 +115,9 @@ describe('rateLimit middleware', () => {
   });
 
   it('allows requests beyond limit when enforcement disabled', async () => {
-    const app = createTestApp({ maxRequests: 2, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 2, windowMs: 60_000, handler: 'generate' });
 
-    // Use up the bucket
+    // Use up the allowance
     await makeRequest(app, { RATE_LIMIT_ENABLED: 'false' });
     await makeRequest(app, { RATE_LIMIT_ENABLED: 'false' });
 
@@ -127,7 +127,7 @@ describe('rateLimit middleware', () => {
   });
 
   it('includes 429 headers on rate limit response', async () => {
-    const app = createTestApp({ maxRequests: 1, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 1, windowMs: 60_000, handler: 'generate' });
 
     await makeRequest(app);
     const res = await makeRequest(app);
@@ -139,7 +139,7 @@ describe('rateLimit middleware', () => {
   });
 
   it('decrements remaining count with each request', async () => {
-    const app = createTestApp({ maxRequests: 5, windowMs: 60_000 });
+    const app = createTestApp({ maxRequests: 5, windowMs: 60_000, handler: 'generate' });
 
     const res1 = await makeRequest(app);
     const remaining1 = Number(res1.headers.get('X-RateLimit-Remaining'));
@@ -159,7 +159,7 @@ describe('rateLimit middleware', () => {
       await next();
     });
 
-    app.use('*', rateLimit({ maxRequests: 1, windowMs: 60_000 }));
+    app.use('*', rateLimit({ maxRequests: 1, windowMs: 60_000, handler: 'generate' }));
 
     app.get('/test', (c) => {
       return c.json({ ok: true });
@@ -174,5 +174,70 @@ describe('rateLimit middleware', () => {
 
     expect(res1.status).toBe(200);
     expect(res2.status).toBe(200);
+  });
+
+  it('tracks different handlers separately', async () => {
+    const generateApp = createTestApp({ maxRequests: 1, windowMs: 60_000, handler: 'generate' });
+    const enhanceApp = createTestApp({ maxRequests: 1, windowMs: 60_000, handler: 'enhance' });
+
+    // Exhaust generate limit
+    await makeRequest(generateApp);
+    const genRes = await makeRequest(generateApp);
+    expect(genRes.status).toBe(429);
+
+    // Enhance should still work (separate handler counter)
+    const enhanceRes = await makeRequest(enhanceApp);
+    expect(enhanceRes.status).toBe(200);
+  });
+
+  it('uses KV backend when RATE_LIMIT_KV is available', async () => {
+    const mockKV = {
+      get: vi.fn().mockResolvedValue('1'),
+      put: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const app = createTestApp({ maxRequests: 5, windowMs: 60_000, handler: 'generate' });
+
+    const res = await makeRequest(app, {
+      RATE_LIMIT_KV: mockKV as unknown as KVNamespace,
+    });
+
+    expect(res.status).toBe(200);
+    expect(mockKV.get).toHaveBeenCalled();
+    expect(mockKV.put).toHaveBeenCalled();
+
+    // Verify KV put was called with expiration TTL
+    const putCall = mockKV.put.mock.calls[0];
+    expect(putCall?.[2]).toHaveProperty('expirationTtl');
+  });
+
+  it('returns 429 via KV when count exceeds limit', async () => {
+    const mockKV = {
+      get: vi.fn().mockResolvedValue('5'),
+      put: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const app = createTestApp({ maxRequests: 5, windowMs: 60_000, handler: 'generate' });
+
+    const res = await makeRequest(app, {
+      RATE_LIMIT_KV: mockKV as unknown as KVNamespace,
+    });
+
+    expect(res.status).toBe(429);
+    // Should NOT have called put (request was denied)
+    expect(mockKV.put).not.toHaveBeenCalled();
+  });
+
+  it('falls back to in-memory when KV is undefined', async () => {
+    const app = createTestApp({ maxRequests: 2, windowMs: 60_000, handler: 'generate' });
+
+    // No RATE_LIMIT_KV in env — uses in-memory fallback
+    const res1 = await makeRequest(app);
+    const res2 = await makeRequest(app);
+    const res3 = await makeRequest(app);
+
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    expect(res3.status).toBe(429);
   });
 });

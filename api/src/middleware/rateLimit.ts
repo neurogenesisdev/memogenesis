@@ -4,21 +4,21 @@ import type { Env, Variables } from '../types';
 export interface RateLimitConfig {
   windowMs: number;
   maxRequests: number;
+  handler: string;
 }
 
-interface BucketEntry {
-  tokens: number;
-  lastRefill: number;
-}
-
-// TODO: Replace with KV for production (in-memory resets on worker restart)
-const buckets = new Map<string, BucketEntry>();
+// In-memory fallback when KV is not available (local dev, tests)
+const counters = new Map<string, number>();
 
 /**
- * Token bucket rate limiting middleware.
+ * Fixed-window rate limiting middleware with KV backend.
  *
  * Requires auth middleware to have run first (uses `c.get('userId')`).
  * Skips enforcement when RATE_LIMIT_ENABLED !== "true".
+ *
+ * Uses Cloudflare KV for distributed state in production.
+ * Falls back to in-memory Map when RATE_LIMIT_KV binding is absent
+ * (local dev, tests).
  *
  * Adds X-RateLimit-Remaining and X-RateLimit-Reset headers to all responses.
  * Returns 429 with standard error format when limit exceeded.
@@ -38,51 +38,55 @@ export function rateLimit(config: RateLimitConfig): MiddlewareHandler<{
 
     const enabled = c.env.RATE_LIMIT_ENABLED === 'true';
     const now = Date.now();
-    const key = `rate:${userId}`;
+    const windowId = Math.floor(now / config.windowMs);
+    const key = `ratelimit:${userId}:${config.handler}:${windowId}`;
+    const nextWindowStart = (windowId + 1) * config.windowMs;
+    const resetTimestamp = Math.ceil(nextWindowStart / 1000);
 
-    let bucket = buckets.get(key);
+    // Read current count
+    const kv = c.env.RATE_LIMIT_KV;
+    let count: number;
 
-    if (!bucket) {
-      bucket = { tokens: config.maxRequests, lastRefill: now };
-      buckets.set(key, bucket);
+    if (kv) {
+      const raw = await kv.get(key);
+      count = raw !== null ? parseInt(raw, 10) : 0;
+    } else {
+      count = counters.get(key) ?? 0;
     }
 
-    // Refill tokens based on elapsed time
-    const elapsed = now - bucket.lastRefill;
-    const refillRate = config.maxRequests / config.windowMs;
-    const tokensToAdd = elapsed * refillRate;
-    bucket.tokens = Math.min(config.maxRequests, bucket.tokens + tokensToAdd);
-    bucket.lastRefill = now;
-
-    const resetMs = bucket.tokens < 1
-      ? Math.ceil((1 - bucket.tokens) / refillRate)
-      : 0;
-    const resetTimestamp = Math.ceil((now + resetMs) / 1000);
-
-    if (enabled && bucket.tokens < 1) {
+    // Check limit
+    if (enabled && count >= config.maxRequests) {
       const requestId = c.get('requestId');
-      const retryAfter = Math.ceil((1 - bucket.tokens) / refillRate / 1000);
+      const retryAfter = Math.ceil((nextWindowStart - now) / 1000);
 
       c.header('X-RateLimit-Remaining', '0');
       c.header('X-RateLimit-Reset', String(resetTimestamp));
-      c.header('Retry-After', String(retryAfter));
+      c.header('Retry-After', String(Math.max(1, retryAfter)));
 
       return c.json(
         {
           request_id: requestId,
           error: 'Rate limit exceeded',
           code: 'RATE_LIMITED',
-          retry_after: retryAfter,
+          retry_after: Math.max(1, retryAfter),
         },
         429,
       );
     }
 
-    // Consume a token
-    bucket.tokens -= 1;
+    // Increment counter
+    const newCount = count + 1;
+    const ttlSeconds = Math.ceil(config.windowMs / 1000);
+
+    if (kv) {
+      await kv.put(key, String(newCount), { expirationTtl: ttlSeconds });
+    } else {
+      counters.set(key, newCount);
+    }
 
     // Set headers before proceeding
-    c.header('X-RateLimit-Remaining', String(Math.max(0, Math.floor(bucket.tokens))));
+    const remaining = Math.max(0, config.maxRequests - newCount);
+    c.header('X-RateLimit-Remaining', String(remaining));
     c.header('X-RateLimit-Reset', String(resetTimestamp));
 
     await next();
@@ -90,9 +94,9 @@ export function rateLimit(config: RateLimitConfig): MiddlewareHandler<{
 }
 
 /**
- * Clears the in-memory rate limit buckets.
+ * Clears the in-memory rate limit counters.
  * Exposed for testing only.
  */
 export function _resetBuckets(): void {
-  buckets.clear();
+  counters.clear();
 }

@@ -3,6 +3,9 @@ import {
   getUserUsageStatus,
   canGenerateCards,
   recordUsage,
+  checkAndReserveUsage,
+  finalizeReservation,
+  cancelReservation,
   UsageServiceError,
 } from '../../../src/services/usage';
 import type { SubscriptionTier, SubscriptionStatus } from '../../../src/types';
@@ -475,6 +478,177 @@ describe('recordUsage', () => {
     // Should not throw
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await recordUsage(TEST_USER_ID, 'generate', 'api', 5, 200, supabase as any);
+
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Atomic reservation functions (TOCTOU fix)
+// ---------------------------------------------------------------------------
+
+describe('checkAndReserveUsage', () => {
+  function createRpcMock(response: {
+    allowed: boolean;
+    reason?: string;
+    is_overage?: boolean;
+    cards_remaining?: number;
+    reservation_id?: string;
+  }) {
+    return {
+      rpc: vi.fn().mockResolvedValue({ data: response, error: null }),
+    };
+  }
+
+  it('returns allowed result with reservation ID when usage is within limits', async () => {
+    const supabase = createRpcMock({
+      allowed: true,
+      is_overage: false,
+      cards_remaining: 45,
+      reservation_id: 'res-123',
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await checkAndReserveUsage(TEST_USER_ID, 5, 'anki_addon', supabase as any);
+
+    expect(result.allowed).toBe(true);
+    expect(result.isOverage).toBe(false);
+    expect(result.cardsRemaining).toBe(45);
+    expect(result.reservationId).toBe('res-123');
+
+    expect(supabase.rpc).toHaveBeenCalledWith('check_and_reserve_usage', {
+      p_user_id: TEST_USER_ID,
+      p_requested_count: 5,
+      p_product_source: 'anki_addon',
+    });
+  });
+
+  it('returns denied result when subscription is inactive', async () => {
+    const supabase = createRpcMock({
+      allowed: false,
+      reason: 'subscription_inactive',
+      cards_remaining: 0,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await checkAndReserveUsage(TEST_USER_ID, 5, 'web_app', supabase as any);
+
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toBe('subscription_inactive');
+    expect(result.reservationId).toBeUndefined();
+  });
+
+  it('returns denied result when free tier limit reached', async () => {
+    const supabase = createRpcMock({
+      allowed: false,
+      reason: 'limit_reached',
+      cards_remaining: 0,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await checkAndReserveUsage(TEST_USER_ID, 10, 'anki_addon', supabase as any);
+
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toBe('limit_reached');
+  });
+
+  it('returns allowed with overage flag for paid tier at limit', async () => {
+    const supabase = createRpcMock({
+      allowed: true,
+      is_overage: true,
+      cards_remaining: 0,
+      reservation_id: 'res-456',
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await checkAndReserveUsage(TEST_USER_ID, 10, 'web_app', supabase as any);
+
+    expect(result.allowed).toBe(true);
+    expect(result.isOverage).toBe(true);
+    expect(result.reservationId).toBe('res-456');
+  });
+
+  it('throws UsageServiceError when RPC fails', async () => {
+    const supabase = {
+      rpc: vi.fn().mockResolvedValue({
+        data: null,
+        error: { message: 'function does not exist' },
+      }),
+    };
+
+    await expect(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      checkAndReserveUsage(TEST_USER_ID, 5, 'anki_addon', supabase as any),
+    ).rejects.toBeInstanceOf(UsageServiceError);
+  });
+});
+
+describe('finalizeReservation', () => {
+  it('updates reservation with actual card count and tokens', async () => {
+    const mockUpdate = vi.fn().mockReturnValue({
+      eq: vi.fn().mockResolvedValue({ error: null }),
+    });
+    const supabase = {
+      from: vi.fn().mockReturnValue({ update: mockUpdate }),
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await finalizeReservation('res-123', 8, 750, supabase as any);
+
+    expect(supabase.from).toHaveBeenCalledWith('usage_records');
+    expect(mockUpdate).toHaveBeenCalledWith({
+      card_count: 8,
+      tokens_used: 750,
+    });
+  });
+
+  it('logs error but does not throw on update failure', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mockUpdate = vi.fn().mockReturnValue({
+      eq: vi.fn().mockResolvedValue({ error: { message: 'update failed' } }),
+    });
+    const supabase = {
+      from: vi.fn().mockReturnValue({ update: mockUpdate }),
+    };
+
+    // Should not throw
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await finalizeReservation('res-123', 8, 750, supabase as any);
+
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+});
+
+describe('cancelReservation', () => {
+  it('deletes reservation record', async () => {
+    const mockDelete = vi.fn().mockReturnValue({
+      eq: vi.fn().mockResolvedValue({ error: null }),
+    });
+    const supabase = {
+      from: vi.fn().mockReturnValue({ delete: mockDelete }),
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await cancelReservation('res-123', supabase as any);
+
+    expect(supabase.from).toHaveBeenCalledWith('usage_records');
+    expect(mockDelete).toHaveBeenCalled();
+  });
+
+  it('logs error but does not throw on delete failure', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mockDelete = vi.fn().mockReturnValue({
+      eq: vi.fn().mockResolvedValue({ error: { message: 'delete failed' } }),
+    });
+    const supabase = {
+      from: vi.fn().mockReturnValue({ delete: mockDelete }),
+    };
+
+    // Should not throw
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await cancelReservation('res-123', supabase as any);
 
     expect(consoleSpy).toHaveBeenCalled();
     consoleSpy.mockRestore();

@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-21 (Session 40 — Audit fix Session 1: CORS & request validation)*
+*Last updated: 2026-02-22 (Session 41 — Audit fix Session 2: Rate limiting & usage integrity)*
 
 ---
 
@@ -59,8 +59,9 @@ Serverless API for AI flashcard generation, enhancement, TTS/images, and billing
 - **`requestId`**: Validates client-supplied `X-Request-ID` (1-128 chars, `/^[a-zA-Z0-9._-]+$/`). Invalid IDs silently replaced with `crypto.randomUUID()`.
 - **`contentSize`**: Validates `Content-Length` when present. Missing `Content-Length` passes through (Cloudflare enforces at edge). Only `application/pdf` gets 10MB limit; all others 100KB.
 - **`auth`** is route-specific — applied per route group (e.g., `/cards/*`, `/assets/*`)
-- **`rateLimit`** is per-handler — called inside individual route handlers
-- **`usage`** is a service call (`src/services/usage.ts`), not middleware
+- **`rateLimit`** is per-handler — fixed-window counter backed by Cloudflare KV (production) or in-memory Map (local dev). Keyed by `ratelimit:{userId}:{handler}:{windowId}`.
+- **`tieredRateLimit`** is per-handler — tier-based hourly generation caps and daily operation caps. Tier lookup cached in KV (5min TTL) → in-memory → Supabase.
+- **`usage`** is a service call (`src/services/usage.ts`), not middleware. Generate route uses atomic `check_and_reserve_usage` Supabase RPC (SELECT ... FOR UPDATE) to eliminate TOCTOU race.
 
 ## Implemented Components
 
@@ -106,7 +107,8 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 |-----------|--------|-------|
 | Card validation schemas | ✅ Created | `src/lib/validation/cards.ts` — All 10 domain schemas |
 | Claude API service | ✅ Created | `src/services/claude.ts` — 30s timeout, retry on 5xx, observability logging |
-| Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — in-memory token bucket, X-RateLimit headers |
+| Rate limit middleware | ✅ Created | `src/middleware/rateLimit.ts` — KV-backed fixed-window counter, X-RateLimit headers, per-handler separation |
+| Tiered rate limits | ✅ Created | `src/middleware/tieredRateLimit.ts` — tier-based hourly/daily caps (free/plus/pro) |
 | Usage service | ✅ Created | `src/services/usage.ts` — free tier (50/month), paid user bypass, recordUsage |
 | Usage tables migration | ✅ Created | `supabase/migrations/20260127000002_create_usage_tables.sql` |
 | Domain prompts (v1.0.0) | 🗑️ Deleted | Superseded by v1.2.0; removed in structural refactor (Session 20) |
@@ -342,6 +344,7 @@ CREATE TABLE public.generation_requests (
 | STRIPE_SECRET_KEY | Yes | 7 | Stripe secret key |
 | STRIPE_WEBHOOK_SECRET | Yes | 7 | Stripe webhook signing secret |
 | ALLOWED_ORIGINS | Yes | 1 | CORS origin allowlist (comma-separated) |
+| RATE_LIMIT_KV | No | 2 | KV namespace for rate limiting (absent in local dev — uses in-memory fallback) |
 
 ## Security Considerations
 
@@ -350,7 +353,9 @@ CREATE TABLE public.generation_requests (
 - JWT validation on all protected routes
 - X-Request-ID validated (1-128 chars, alphanumeric + dots/underscores/hyphens)
 - Content size limits enforced before processing (Content-Length when present)
-- Rate limiting per user (10 req/min)
+- Rate limiting per user: 10 req/min per handler (KV-backed fixed window)
+- Tiered rate limits: hourly generation caps + daily operation caps per subscription tier
+- Atomic usage check + reservation via Supabase RPC (eliminates TOCTOU race)
 - No internal error details exposed to clients
 - Parameterized queries for all database operations
 
