@@ -1194,3 +1194,36 @@ export const GenerateUsageSchema = z.object({
 });
 
 export type GenerateUsage = z.infer<typeof GenerateUsageSchema>;
+
+// ---------------------------------------------------------------------------
+// Library query / delete schemas
+// ---------------------------------------------------------------------------
+
+/**
+ * Query params for GET /cards (library).
+ * Accepts string values from query params and coerces to proper types.
+ */
+export const LibraryQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  domain: CardDomainSchema.optional(),
+  search: z.string().max(200).optional(),
+  sort: z.enum(['created_at', 'updated_at', 'domain']).default('created_at'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export type LibraryQuery = z.infer<typeof LibraryQuerySchema>;
+
+/**
+ * Path params for DELETE /cards/:id.
+ */
+export const DeleteCardParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+/**
+ * Body for DELETE /cards (bulk delete).
+ */
+export const BulkDeleteRequestSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+});

@@ -26,6 +26,7 @@ import {
   type FilterResult,
   type GenerationPromptConfig,
 } from '../lib/prompts/generation';
+import { persistGeneratedCards } from '../services/cards';
 import { rateLimit } from '../middleware/rateLimit';
 import { tieredRateLimit } from '../middleware/tieredRateLimit';
 
@@ -323,7 +324,12 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 11. Return response
+  // 11. Persist cards asynchronously (after response is sent)
+  c.executionCtx.waitUntil(
+    persistGeneratedCards(supabase, userId, requestId, domain, valid),
+  );
+
+  // 12. Return response
   return c.json({
     request_id: requestId,
     cards: valid,
