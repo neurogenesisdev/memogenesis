@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
+import { createMockExecutionContext } from '../helpers/mock-ctx';
 
 // --- Mocks ---
 
@@ -173,7 +174,7 @@ async function postEnhance(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return app.fetch(req, { ...TEST_ENV, ...envOverrides });
+  return app.fetch(req, { ...TEST_ENV, ...envOverrides }, createMockExecutionContext());
 }
 
 interface EnhanceResponseBody {
@@ -363,7 +364,7 @@ describe('POST /cards/enhance', () => {
         headers: { 'Content-Type': 'application/json' },
         body: 'not json',
       });
-      const res = await app.fetch(req, TEST_ENV);
+      const res = await app.fetch(req, TEST_ENV, createMockExecutionContext());
 
       expect(res.status).toBe(400);
       const json = (await res.json()) as EnhanceResponseBody;

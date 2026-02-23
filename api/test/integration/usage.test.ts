@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
+import { createMockExecutionContext } from '../helpers/mock-ctx';
 
 // --- Mocks ---
 
@@ -151,7 +152,7 @@ async function createTestApp() {
 
 async function getUsageCurrent(app: Hono<{ Bindings: Env; Variables: Variables }>) {
   const req = new Request('http://localhost/usage/current', { method: 'GET' });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 // Response body type for cleaner assertions

@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { ZodError, ZodIssueCode } from 'zod';
 import { errorHandler } from '../../../src/middleware/errorHandler';
 import type { Env, Variables } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Test env ---
 
@@ -58,7 +59,7 @@ function createTestApp(throwFn: () => never) {
 
 function makeRequest(app: ReturnType<typeof createTestApp>) {
   const req = new Request('http://localhost/test', { method: 'GET' });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 // --- Tests ---
@@ -178,7 +179,7 @@ describe('errorHandler middleware', () => {
       app.onError(errorHandler());
 
       const req = new Request('http://localhost/test', { method: 'GET' });
-      const res = await app.fetch(req, TEST_ENV);
+      const res = await app.fetch(req, TEST_ENV, createMockExecutionContext());
       expect(res.status).toBe(400);
       const json = (await res.json()) as ErrorResponse;
       expect(json.request_id).toBe('unknown');

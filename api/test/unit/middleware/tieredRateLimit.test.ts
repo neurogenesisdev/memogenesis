@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import { tieredRateLimit, _resetTierCache } from '../../../src/middleware/tieredRateLimit';
 import type { Env, Variables } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Mock Supabase ---
 
@@ -77,7 +78,7 @@ function makeRequest(
 ) {
   const req = new Request('http://localhost/test', { method: 'GET' });
   const env = { ...TEST_ENV, ...envOverrides };
-  return app.fetch(req, env);
+  return app.fetch(req, env, createMockExecutionContext());
 }
 
 interface TieredResponse {
@@ -121,7 +122,7 @@ describe('tieredRateLimit middleware', () => {
       app.get('/test', (c) => c.json({ ok: true }));
 
       const req = new Request('http://localhost/test', { method: 'GET' });
-      const res = await app.fetch(req, TEST_ENV);
+      const res = await app.fetch(req, TEST_ENV, createMockExecutionContext());
 
       expect(res.status).toBe(200);
     });

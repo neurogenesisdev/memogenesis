@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { requestId, isValidRequestId } from '../../../src/middleware/requestId';
 import type { Env, Variables } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Helpers ---
 
@@ -19,7 +20,7 @@ async function fetchWithRequestId(app: ReturnType<typeof createTestApp>, headerV
   if (headerValue !== undefined) headers['X-Request-ID'] = headerValue;
 
   const req = new Request('http://localhost/test', { headers });
-  return app.fetch(req, {} as Env);
+  return app.fetch(req, {} as Env, createMockExecutionContext());
 }
 
 // --- Tests ---

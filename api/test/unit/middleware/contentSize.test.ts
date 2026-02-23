@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import { contentSize } from '../../../src/middleware/contentSize';
 import type { Env, Variables } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Test env ---
 
@@ -83,7 +84,7 @@ function makeRequest(
     headers,
     body: method !== 'GET' && method !== 'HEAD' ? '{}' : undefined,
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 // --- Tests ---
@@ -99,7 +100,7 @@ describe('contentSize middleware', () => {
     it('allows HEAD requests without Content-Length', async () => {
       const app = createTestApp();
       const req = new Request('http://localhost/test', { method: 'HEAD' });
-      const res = await app.fetch(req, TEST_ENV);
+      const res = await app.fetch(req, TEST_ENV, createMockExecutionContext());
       // HEAD may return 404 since we didn't register a HEAD route, but it should NOT be 411
       expect(res.status).not.toBe(411);
       expect(res.status).not.toBe(413);

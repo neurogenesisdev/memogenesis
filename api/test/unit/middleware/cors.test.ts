@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import app from '../../../src/index';
 import type { Env } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Test env ---
 
@@ -44,6 +45,7 @@ function makeRequest(options: {
   return app.fetch(
     new Request(`http://localhost${path}`, { method, headers }),
     TEST_ENV,
+    createMockExecutionContext(),
   );
 }
 
@@ -104,6 +106,7 @@ describe('CORS middleware', () => {
         headers: { Origin: 'http://localhost:5173' },
       }),
       emptyEnv,
+      createMockExecutionContext(),
     );
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });

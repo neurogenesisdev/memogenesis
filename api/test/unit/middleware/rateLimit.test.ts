@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import { rateLimit, _resetBuckets } from '../../../src/middleware/rateLimit';
 import type { Env, Variables } from '../../../src/types';
+import { createMockExecutionContext } from '../../helpers/mock-ctx';
 
 // --- Test env ---
 
@@ -54,7 +55,7 @@ function makeRequest(
 ) {
   const req = new Request('http://localhost/test', { method: 'GET' });
   const env = { ...TEST_ENV, ...envOverrides };
-  return app.fetch(req, env);
+  return app.fetch(req, env, createMockExecutionContext());
 }
 
 interface RateLimitResponse {
@@ -167,10 +168,10 @@ describe('rateLimit middleware', () => {
 
     // Should pass even with maxRequests=1 since no userId
     const req1 = new Request('http://localhost/test', { method: 'GET' });
-    const res1 = await app.fetch(req1, TEST_ENV);
+    const res1 = await app.fetch(req1, TEST_ENV, createMockExecutionContext());
 
     const req2 = new Request('http://localhost/test', { method: 'GET' });
-    const res2 = await app.fetch(req2, TEST_ENV);
+    const res2 = await app.fetch(req2, TEST_ENV, createMockExecutionContext());
 
     expect(res1.status).toBe(200);
     expect(res2.status).toBe(200);

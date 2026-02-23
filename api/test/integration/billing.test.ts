@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
 import { PRICE_IDS } from '../../src/services/stripe';
+import { createMockExecutionContext } from '../helpers/mock-ctx';
 
 // --- Mocks ---
 
@@ -233,7 +234,7 @@ async function postCheckout(app: Hono<{ Bindings: Env; Variables: Variables }>, 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 async function getPortal(app: Hono<{ Bindings: Env; Variables: Variables }>, query?: string) {
@@ -241,7 +242,7 @@ async function getPortal(app: Hono<{ Bindings: Env; Variables: Variables }>, que
     ? `http://localhost/billing/portal?${query}`
     : 'http://localhost/billing/portal';
   const req = new Request(url, { method: 'GET' });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 async function postWebhook(
@@ -257,7 +258,7 @@ async function postWebhook(
     headers,
     body,
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 // --- Tests ---

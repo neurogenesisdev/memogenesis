@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
+import { createMockExecutionContext } from '../helpers/mock-ctx';
 
 // --- Mocks ---
 
@@ -150,6 +151,7 @@ describe('GET /cards — library', () => {
     const res = await app.fetch(
       new Request('http://localhost/cards'),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(200);
@@ -167,6 +169,7 @@ describe('GET /cards — library', () => {
     const res = await app.fetch(
       new Request('http://localhost/cards?domain=lang'),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(200);
@@ -180,6 +183,7 @@ describe('GET /cards — library', () => {
     const res = await app.fetch(
       new Request('http://localhost/cards?domain=invalid'),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(400);
@@ -194,6 +198,7 @@ describe('GET /cards — library', () => {
     const res = await app.fetch(
       new Request('http://localhost/cards'),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(200);
@@ -222,6 +227,7 @@ describe('DELETE /cards/:id — single delete', () => {
         method: 'DELETE',
       }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(200);
@@ -246,6 +252,7 @@ describe('DELETE /cards/:id — single delete', () => {
         method: 'DELETE',
       }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(404);
@@ -258,6 +265,7 @@ describe('DELETE /cards/:id — single delete', () => {
     const res = await app.fetch(
       new Request('http://localhost/cards/not-a-uuid', { method: 'DELETE' }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(400);
@@ -291,6 +299,7 @@ describe('DELETE /cards — bulk delete', () => {
         }),
       }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(200);
@@ -308,6 +317,7 @@ describe('DELETE /cards — bulk delete', () => {
         body: JSON.stringify({ ids: [] }),
       }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(400);
@@ -324,6 +334,7 @@ describe('DELETE /cards — bulk delete', () => {
         body: 'not json',
       }),
       TEST_ENV,
+      createMockExecutionContext(),
     );
 
     expect(res.status).toBe(400);

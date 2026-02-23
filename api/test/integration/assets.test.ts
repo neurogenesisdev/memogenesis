@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
+import { createMockExecutionContext } from '../helpers/mock-ctx';
 
 // --- Mocks ---
 
@@ -130,7 +131,7 @@ async function postTTS(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 async function getTTS(
@@ -140,7 +141,7 @@ async function getTTS(
   const req = new Request(`http://localhost/assets/tts/${cacheKey}`, {
     method: 'GET',
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 async function postImage(
@@ -152,7 +153,7 @@ async function postImage(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return app.fetch(req, TEST_ENV);
+  return app.fetch(req, TEST_ENV, createMockExecutionContext());
 }
 
 interface AssetResponseBody {
