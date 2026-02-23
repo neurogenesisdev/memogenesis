@@ -22,3 +22,38 @@ Items specific to the backend. For product context, see the Product Backlog sect
 ## Future Considerations
 - [ ] Structured steering fields: `target_keywords`, `learning_goals`, `exclude_topics` — evaluate after free-text guidance ships
 - [ ] Card count / max_cards contract — decide and document expected behavior
+
+---
+
+## Prompt Architecture: Sub-Hook Backlog
+
+Sub-hooks extend the composable hook architecture by adding new specialization axes to existing domains. Each sub-hook is a new file in `src/lib/prompts/hooks/{domain}/`, registered in `hook-registry.ts`, and follows the same `DomainHook` interface. Before building any sub-hook, verify that `getHookOptionsForUI(domain)` in `hook-registry.ts` already handles the lookup correctly for non-lang domains — if not, fix the registry first.
+
+### Priority 1 — Build before Phase 4
+
+- [ ] `lang:zh` — Chinese Mandarin sub-hook. Distinct from `lang:ja` in every structural axis: annotation system is pinyin-tones (not ruby), proficiency is HSK 1-9 (not JLPT), metadata extensions: `hsk_level`, `traditional_form`, `radical`, `stroke_count`. No `<ruby>` tags. Two variants needed architecturally: `lang:zh-cn` (Simplified) and `lang:zh-tw` (Traditional) — or a single hook with a `script_variant` flag. Decision deferred; start with `lang:zh` using Simplified as default. Tone tagging: `tone::1` through `tone::4`. Chengyu (成語) idioms must use expression card type (non-compositional meaning).
+- [ ] `med:pharmacology` — pharmacology sub-hook. Metadata extensions: `drug_class`, `mechanism`, `adverse_effects_summary`, `contraindications`, `board_relevance`. Card types: `drug_card` (summary), `mechanism_card` (cloze for MOA), `adverse_effect_card`. 3 pharma-specific few-shot examples replacing the current mixed examples. Currently the parent `med` hook has pharmacology, pathology, and anatomy all fighting each other in `cardTypeRules`.
+- [ ] `med:pathology` — pathology sub-hook. Metadata extensions: `system`, `buzzword`, `distinguishing_features`, `classic_presentation`. Card types: `vignette_card`, `finding_card`, `clinical_pearl`. 3 vignette-specific few-shot examples. Pair with `med:pharmacology` — both must ship together to prevent the parent `med` hook from being split mid-domain.
+
+### Priority 2 — Build before browser extension launch
+
+- [ ] `lang:ko` — Korean sub-hook. Korean speech levels (존댓말/반말) require a 6-level register system instead of the current 4-value enum (`formal/neutral/casual/vulgar`). This is a metadata schema extension concern — the parent LANG_DOMAIN_HOOK register enum may need a `speech_level` field separate from `register`. Metadata extensions: `hanja_form`, `speech_level` (formal-polite/informal-polite/casual/written-formal/plain/intimate), `romanization` (Revised Romanization of Korean). Proficiency: TOPIK levels 1-6. No ruby tags — Hangul is phonetic.
+- [ ] `lang:ar` — Arabic sub-hook. Two structural requirements that the default hook cannot handle: (1) RTL rendering — `fc-target` span needs `dir="rtl"` and `lang="ar"` attributes; the default hook's HTML templates are silently broken for Arabic. (2) Root-pattern morphology — triliteral root is a key pedagogical feature; add `root` metadata field with cross-referencing notes. Metadata extensions: `root`, `dialect` (enum: 'msa'|'egyptian'|'levantine'|'gulf'|'moroccan'), `verbal_noun`, `derived_forms`. Proficiency: CEFR (Arabic official standard).
+- [ ] `lang:ru` — Russian sub-hook. Stress marks on every vocab card are mandatory — Russian pronunciation is unpredictable without them. Annotation system: `stressed-vowels` using combining acute accent (е́). Aspect pairs: every verb card must include both imperfective and perfective forms or tag which aspect and cross-reference the pair. Metadata extensions: `aspect` ('imperfective'|'perfective'|null), `aspect_pair`, `case_form`, `gender` ('masculine'|'feminine'|'neuter'). Proficiency: CEFR or TORFL. Romanization in `reading` field using ISO 9.
+- [ ] `arts:music-theory` — music theory sub-hook. Structurally distinct from art history: interval/chord identification, scale degrees, mode cards. Metadata extensions: `notation`, `interval_semitones`, `mode`, `key_signature`. The `reading` field analogy for music is notation or solfège. 3 music-theory-specific few-shot examples (interval identification, scale degree, chord quality).
+
+### Priority 3 — Backlog
+
+- [ ] `med:anatomy` — anatomy sub-hook. Metadata extensions: `structure_type`, `innervation`, `blood_supply`, `clinical_relevance`. Card types: `structure_card` only. Completes the medical domain split started by `med:pharmacology` and `med:pathology`.
+- [ ] `fin:accounting` — accounting sub-hook. Journal entry and T-account cards have a fundamentally different structure from CFA ethics scenarios. Metadata extensions: `account_type` ('asset'|'liability'|'equity'|'revenue'|'expense'), `normal_balance` ('debit'|'credit'), `entry_type`. 3 few-shot examples covering journal entry recall, normal balance rules, and financial statement classification.
+- [ ] `fin:cfa` — CFA sub-hook. LOS (Learning Outcome Statement) structure, ethics scenarios. Metadata extensions: `cfa_level` (1|2|3), `cfa_reading`, `cfa_los`. CFAI topic area tagging.
+- [ ] `stem-cs:algorithms` — algorithms sub-hook. Complexity analysis cards require structured output (time/space complexity side-by-side). Metadata extensions: `time_complexity`, `space_complexity`, `algorithm_class` (sort/search/graph/dp/etc.). 3 few-shot examples: complexity card, recurrence relation card, algorithm selection card.
+- [ ] `law:bar-exam` — bar exam sub-hook. IRAC structure (Issue/Rule/Analysis/Conclusion) requires different card formatting than general case holdings. Metadata extensions: `mbe_subject`, `bar_tested` (boolean), `irac_component` ('issue'|'rule'|'analysis'|'conclusion'). Issue-spotting cards as a distinct type.
+
+### Indefinitely Deferred
+
+- French (`lang:fr`), German (`lang:de`), Spanish (`lang:es`) lang sub-hooks — the default CEFR hook handles these adequately; no structural difference justifies a separate file.
+- `skill:chess` — requires board position rendering (FEN strings) that the current client stack does not support. No value without the UI.
+- `mem` sub-hooks — domain is too niche; fragmentation cost exceeds benefit.
+- `general` sub-hooks — monolithic by design; specificity is the anti-pattern here.
+- `stem-m` sub-hooks beyond statistics — calculus/linear algebra differ in notation conventions, not card structure. `stem-m:statistics` (hypothesis test cards, distribution metadata) is the only candidate; defer until demand is confirmed.
