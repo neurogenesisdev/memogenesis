@@ -12,10 +12,10 @@ Items specific to the backend. For product context, see the Product Backlog sect
 - [ ] Card count behavior — investigate whether quality gate thresholds need tuning. May require prompt changes, not API changes.
 
 ## Planned Endpoints
-- [ ] `GET /cards` — paginated card library (web app Phase 2 prerequisite)
-- [ ] `DELETE /cards/:id` — soft delete single card
-- [ ] `DELETE /cards` — bulk soft delete
-- [ ] `POST /cards/generate` waitUntil() persistence to cards table (web app Phase 2)
+- [x] `GET /cards` — paginated card library (web app Phase 2 prerequisite)
+- [x] `DELETE /cards/:id` — soft delete single card
+- [x] `DELETE /cards` — bulk soft delete
+- [x] `POST /cards/generate` waitUntil() persistence to cards table (web app Phase 2)
 - [ ] `DELETE /account` — GDPR account deletion cascade (web app Phase 5)
 - [ ] `GET /account/export` — GDPR data export (web app Phase 5)
 
