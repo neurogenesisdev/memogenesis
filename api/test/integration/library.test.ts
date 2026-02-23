@@ -229,6 +229,30 @@ describe('DELETE /cards/:id — single delete', () => {
     expect(json.deleted).toBe(true);
   });
 
+  it('returns 404 when card does not exist', async () => {
+    mockSupabase.from.mockReturnValue({
+      update: () => ({
+        eq: () => ({
+          eq: () => ({
+            eq: () => Promise.resolve({ error: null, count: 0 }),
+          }),
+        }),
+      }),
+    });
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/99999999-9999-9999-9999-999999999999', {
+        method: 'DELETE',
+      }),
+      TEST_ENV,
+    );
+
+    expect(res.status).toBe(404);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('NOT_FOUND');
+  });
+
   it('returns 400 for invalid UUID', async () => {
     const app = await createTestApp();
     const res = await app.fetch(

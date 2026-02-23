@@ -113,7 +113,7 @@ libraryRoutes.delete('/:id', async (c) => {
 
   const { error, count } = await supabase
     .from('cards')
-    .update({ is_deleted: true })
+    .update({ is_deleted: true }, { count: 'exact' })
     .eq('id', parsed.data.id)
     .eq('user_id', userId)
     .eq('is_deleted', false);
