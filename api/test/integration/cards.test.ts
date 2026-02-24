@@ -900,4 +900,77 @@ describe('POST /cards/generate', () => {
       expect(json.warnings?.some((w) => w.includes('drug_class'))).toBe(true);
     });
   });
+
+  describe('non-LANG hook_key handling', () => {
+    function makeValidMedCardForHookTest() {
+      return {
+        front: 'What is the mechanism of action of metformin?',
+        back: 'Decreases hepatic gluconeogenesis and increases insulin sensitivity',
+        card_type: 'basic',
+        tags: ['subdomain::pharmacology', 'system::endocrine'],
+        notes: '',
+        source_quote: 'Metformin decreases hepatic gluconeogenesis.',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        med_metadata: {
+          sub_domain: 'pharmacology',
+          card_subtype: 'mechanism_card',
+          drug_class: 'Biguanide',
+        },
+      };
+    }
+
+    it('returns 400 for unknown hook_key on non-LANG domain', async () => {
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Test medical content',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+        hook_key: 'nosuchkey',
+      });
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+      expect(json.error).toContain('nosuchkey');
+      expect(json.error).toContain('med');
+    });
+
+    it('returns 200 when hook_key is omitted (backward compatibility)', async () => {
+      const cardOutput = makeValidMedCardForHookTest();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Metformin decreases hepatic gluconeogenesis.',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+    });
+
+    it('returns 200 when hook_key matches domain name (parent-key passthrough)', async () => {
+      const cardOutput = makeValidMedCardForHookTest();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Metformin decreases hepatic gluconeogenesis.',
+        content_type: 'text',
+        domain: 'med',
+        product_source: 'api',
+        hook_key: 'med',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+    });
+  });
 });

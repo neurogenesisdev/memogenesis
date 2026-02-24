@@ -20,7 +20,7 @@ import {
   buildLangOutputSchema,
   buildLangUserMessage as buildLangHookUserMessage,
 } from '../lib/prompts/hooks/lang/lang-domain-hook';
-import type { LangHook } from '../lib/prompts/hooks/types';
+import type { DomainHook, LangHook } from '../lib/prompts/hooks/types';
 import {
   getGenerationConfig,
   type FilterResult,
@@ -29,6 +29,26 @@ import {
 import { persistGeneratedCards } from '../services/cards';
 import { rateLimit } from '../middleware/rateLimit';
 import { tieredRateLimit } from '../middleware/tieredRateLimit';
+
+/**
+ * Compose a sub-hook with its parent domain config.
+ * Overrides `buildSystemPrompt` to include the sub-hook's rules;
+ * preserves the parent's schema, validator, user message, and version.
+ */
+export function composeWithSubHook(
+  parentConfig: GenerationPromptConfig,
+  subHook: DomainHook,
+): GenerationPromptConfig {
+  const { hookMeta } = parentConfig;
+  if (!hookMeta) {
+    throw new Error('Domain does not support sub-hooks (missing hookMeta)');
+  }
+  return {
+    ...parentConfig,
+    buildSystemPrompt: () =>
+      buildMasterPrompt(hookMeta.domainHook, subHook, hookMeta.buildOutputSchema()),
+  };
+}
 
 /**
  * Build domain config for LANG (hook system) — special case
@@ -116,6 +136,7 @@ generateRoutes.post('/generate', async (c) => {
   // 2. Get domain configuration
   let domainConfig: GenerationPromptConfig;
   if (domain === 'lang') {
+    // LANG: special path — LangHook interface, custom schema/validator/user message
     try {
       domainConfig = getLangGenerationPromptConfig(hook_key);
     } catch (error) {
@@ -132,8 +153,9 @@ generateRoutes.post('/generate', async (c) => {
       throw error;
     }
   } else {
-    const config = getGenerationConfig(domain);
-    if (!config) {
+    // All other domains: registry config, optional sub-hook composition
+    const parentConfig = getGenerationConfig(domain);
+    if (!parentConfig) {
       return c.json(
         {
           request_id: requestId,
@@ -143,7 +165,28 @@ generateRoutes.post('/generate', async (c) => {
         400,
       );
     }
-    domainConfig = config;
+
+    if (hook_key && hook_key !== domain) {
+      // Sub-hook requested — compose with parent
+      try {
+        const subHook = getHook(domain, hook_key);
+        domainConfig = composeWithSubHook(parentConfig, subHook);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('Hook not found')) {
+          return c.json(
+            {
+              request_id: requestId,
+              error: `Unknown hook_key '${hook_key}' for domain '${domain}'. Available: ${getHookOptionsForUI(domain).map((h) => h.key).join(', ')}`,
+              code: 'VALIDATION_ERROR',
+            },
+            400,
+          );
+        }
+        throw error;
+      }
+    } else {
+      domainConfig = parentConfig;
+    }
   }
 
   // 3. Check usage allowance (atomic check + reserve)

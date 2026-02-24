@@ -5,6 +5,7 @@
  * promptVersion, zodSchema, validateAndFilter). LANG is excluded — it uses the hook system.
  */
 import type { z } from 'zod';
+import type { DomainHook } from '../hooks/types';
 import type { CardDomain } from '../../validation/cards';
 import {
   GeneralGenerateOutputSchema,
@@ -90,6 +91,11 @@ export interface GenerationPromptConfig {
   promptVersion: string;
   zodSchema: z.ZodTypeAny;
   validateAndFilter: (output: unknown) => FilterResult;
+  /** Hook metadata for sub-hook composition. Present on all hook-based domains. */
+  hookMeta?: {
+    domainHook: DomainHook;
+    buildOutputSchema: () => Record<string, unknown>;
+  };
 }
 
 const registry = new Map<CardDomain, GenerationPromptConfig>();
@@ -104,6 +110,7 @@ registry.set('general', {
     const result = filterAndValidateGeneralCards(parsed);
     return { ...result, warnings: [] };
   },
+  hookMeta: { domainHook: GENERAL_DOMAIN_HOOK, buildOutputSchema: buildGeneralOutputSchema },
 });
 
 registry.set('med', {
@@ -115,6 +122,7 @@ registry.set('med', {
     const parsed = MedGenerateOutputSchema.parse(output);
     return filterAndValidateMedCards(parsed);
   },
+  hookMeta: { domainHook: MED_DOMAIN_HOOK, buildOutputSchema: buildMedOutputSchema },
 });
 
 registry.set('stem-m', {
@@ -126,6 +134,7 @@ registry.set('stem-m', {
     const parsed = StemMGenerateOutputSchema.parse(output);
     return filterAndValidateStemMCards(parsed);
   },
+  hookMeta: { domainHook: STEM_M_DOMAIN_HOOK, buildOutputSchema: buildStemMOutputSchema },
 });
 
 registry.set('stem-cs', {
@@ -137,6 +146,7 @@ registry.set('stem-cs', {
     const parsed = StemCSGenerateOutputSchema.parse(output);
     return filterAndValidateStemCSCards(parsed);
   },
+  hookMeta: { domainHook: STEM_CS_DOMAIN_HOOK, buildOutputSchema: buildStemCSOutputSchema },
 });
 
 registry.set('fin', {
@@ -148,6 +158,7 @@ registry.set('fin', {
     const parsed = FinGenerateOutputSchema.parse(output);
     return filterAndValidateFinCards(parsed);
   },
+  hookMeta: { domainHook: FIN_DOMAIN_HOOK, buildOutputSchema: buildFinOutputSchema },
 });
 
 registry.set('law', {
@@ -159,6 +170,7 @@ registry.set('law', {
     const parsed = LawGenerateOutputSchema.parse(output);
     return filterAndValidateLawCards(parsed);
   },
+  hookMeta: { domainHook: LAW_DOMAIN_HOOK, buildOutputSchema: buildLawOutputSchema },
 });
 
 registry.set('arts', {
@@ -170,6 +182,7 @@ registry.set('arts', {
     const parsed = ArtsGenerateOutputSchema.parse(output);
     return filterAndValidateArtsCards(parsed);
   },
+  hookMeta: { domainHook: ARTS_DOMAIN_HOOK, buildOutputSchema: buildArtsOutputSchema },
 });
 
 registry.set('skill', {
@@ -181,6 +194,7 @@ registry.set('skill', {
     const parsed = SkillGenerateOutputSchema.parse(output);
     return filterAndValidateSkillCards(parsed);
   },
+  hookMeta: { domainHook: SKILL_DOMAIN_HOOK, buildOutputSchema: buildSkillOutputSchema },
 });
 
 registry.set('mem', {
@@ -192,6 +206,7 @@ registry.set('mem', {
     const parsed = MemGenerateOutputSchema.parse(output);
     return filterAndValidateMemCards(parsed);
   },
+  hookMeta: { domainHook: MEM_DOMAIN_HOOK, buildOutputSchema: buildMemOutputSchema },
 });
 
 /**
