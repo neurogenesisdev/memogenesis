@@ -65,7 +65,12 @@ export const GenerateRequestSchema = z
     content_type: ContentTypeSchema,
     domain: CardDomainSchema,
     product_source: ProductSourceSchema,
-    options: GenerateOptionsSchema.default({}),
+    options: GenerateOptionsSchema.default({
+      max_cards: 10,
+      card_style: 'mixed' as const,
+      difficulty: 'intermediate' as const,
+      include_context: false,
+    }),
     hook_key: z.string().optional(),
   })
   .strict();
@@ -349,7 +354,7 @@ export const StemMMetadataSchema = z.object({
   field: MathFieldSchema,
   difficulty_level: StemMDifficultySchema,
   formula_latex: z.string().optional(),
-  variables: z.record(z.string()).optional(),
+  variables: z.record(z.string(), z.string()).optional(),
   domain_restrictions: z.string().optional(),
   application_context: z.string().optional(),
   related_formulas: z.array(z.string()).optional(),
@@ -629,7 +634,7 @@ export const FinMetadataSchema = z.object({
   standard: FinStandardSchema.optional(),
   certification_focus: CertificationFocusSchema.optional(),
   formula_latex: z.string().optional(),
-  variables: z.record(z.string()).optional(),
+  variables: z.record(z.string(), z.string()).optional(),
   ethical_violation: z.string().optional(),
   gaap_ifrs_difference: z.boolean().optional(),
   related_concepts: z.array(z.string()).optional(),

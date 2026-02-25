@@ -365,13 +365,9 @@ CREATE TABLE public.generation_requests (
 
 ## Future Upgrades
 
-Major-version upgrades intentionally skipped during the 2026-02-10 dependency update. Revisit when migration effort is justified.
+No major-version upgrades are currently deferred. All dependencies are up to date.
 
-| Package | Current | Latest | Migration Notes |
-|---------|---------|--------|-----------------|
-| `zod` | 3.x | 4.x | Schema API changes, `.parse()` behavior differences |
-
-**Note**: Tests and production both use `compatibilityDate: '2026-01-26'`. The vitest/pool-workers/wrangler stack was upgraded on 2026-02-25 (`vitest` 2.x → 3.2.x, `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x, `wrangler` 4.63 → 4.68) to fix Windows `workerd` concurrency failures (`ConnectEx` errors at ~25+ concurrent test files). See `docs/backlog.md` § Testing Infrastructure for details.
+**Note**: Tests and production both use `compatibilityDate: '2026-01-26'`. The vitest/pool-workers/wrangler stack was upgraded on 2026-02-25 (`vitest` 2.x → 3.2.x, `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x, `wrangler` 4.63 → 4.68) to fix Windows `workerd` concurrency failures (`ConnectEx` errors at ~25+ concurrent test files). See `docs/backlog.md` § Testing Infrastructure for details. Zod was upgraded from 3.x to 4.x on 2026-02-25.
 
 ---
 

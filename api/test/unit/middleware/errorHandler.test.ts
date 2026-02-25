@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { ZodError, ZodIssueCode } from 'zod';
+import { z } from 'zod';
 import { errorHandler } from '../../../src/middleware/errorHandler';
 import type { Env, Variables } from '../../../src/types';
 import { createMockExecutionContext } from '../../helpers/mock-ctx';
@@ -131,16 +131,10 @@ describe('errorHandler middleware', () => {
 
   describe('ZodError handling', () => {
     it('returns 400 VALIDATION_ERROR with issues', async () => {
-      const app = createTestApp(() => {
-        throw new ZodError([
-          {
-            code: ZodIssueCode.invalid_type,
-            expected: 'string',
-            received: 'number',
-            path: ['email'],
-            message: 'Expected string, received number',
-          },
-        ]);
+      const app = createTestApp((): never => {
+        // Trigger a real parse error — Zod 4's .parse() throws ZodRealError (Error subclass)
+        z.object({ email: z.string() }).parse({ email: 42 });
+        throw new Error('unreachable');
       });
       const res = await makeRequest(app);
       expect(res.status).toBe(400);

@@ -62,7 +62,7 @@ const TEST_ENV: Env = {
 
 const MOCK_CARDS = [
   {
-    id: '11111111-1111-1111-1111-111111111111',
+    id: '11111111-1111-4111-8111-111111111111',
     user_id: 'test-user-id',
     generation_request_id: 'req-1',
     front: 'What is photosynthesis?',
@@ -79,7 +79,7 @@ const MOCK_CARDS = [
     updated_at: '2026-02-23T00:00:00Z',
   },
   {
-    id: '22222222-2222-2222-2222-222222222222',
+    id: '22222222-2222-4222-8222-222222222222',
     user_id: 'test-user-id',
     generation_request_id: 'req-1',
     front: '食べる',
@@ -223,7 +223,7 @@ describe('DELETE /cards/:id — single delete', () => {
 
     const app = await createTestApp();
     const res = await app.fetch(
-      new Request('http://localhost/cards/11111111-1111-1111-1111-111111111111', {
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
         method: 'DELETE',
       }),
       TEST_ENV,
@@ -248,7 +248,7 @@ describe('DELETE /cards/:id — single delete', () => {
 
     const app = await createTestApp();
     const res = await app.fetch(
-      new Request('http://localhost/cards/99999999-9999-9999-9999-999999999999', {
+      new Request('http://localhost/cards/99999999-9999-4999-8999-999999999999', {
         method: 'DELETE',
       }),
       TEST_ENV,
@@ -293,8 +293,8 @@ describe('DELETE /cards — bulk delete', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ids: [
-            '11111111-1111-1111-1111-111111111111',
-            '22222222-2222-2222-2222-222222222222',
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
           ],
         }),
       }),
