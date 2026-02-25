@@ -365,7 +365,9 @@ CREATE TABLE public.generation_requests (
 
 ## Future Upgrades
 
-No major-version upgrades are currently deferred. All dependencies are up to date.
+| Package | Current | Latest | Blocker |
+|---------|---------|--------|---------|
+| `vitest` | 3.2.4 | 4.0.18 | `@cloudflare/vitest-pool-workers` 0.12.x declares `vitest: 2.0.x–3.2.x` peer dep. Vitest 4 removed `vitest/execute` entry point, requiring a pool-workers rewrite. Cloudflare PR [workers-sdk#11632](https://github.com/cloudflare/workers-sdk/pull/11632) (55 commits, updated 2026-02-25) in progress. See `docs/backlog.md` § "Vitest 3→4 upgrade" for migration notes. |
 
 **Note**: Tests and production both use `compatibilityDate: '2026-01-26'`. The vitest/pool-workers/wrangler stack was upgraded on 2026-02-25 (`vitest` 2.x → 3.2.x, `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x, `wrangler` 4.63 → 4.68) to fix Windows `workerd` concurrency failures (`ConnectEx` errors at ~25+ concurrent test files). See `docs/backlog.md` § Testing Infrastructure for details. Zod was upgraded from 3.x to 4.x on 2026-02-25.
 

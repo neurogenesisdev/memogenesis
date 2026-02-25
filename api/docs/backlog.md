@@ -71,6 +71,30 @@ These were previously in the sub-hook backlog but are better implemented as meta
 
 ## Testing Infrastructure
 
+### Vitest 3→4 upgrade (blocked)
+
+**Status**: Blocked by `@cloudflare/vitest-pool-workers` — no released version supports vitest 4.
+
+**Blocker**: `@cloudflare/vitest-pool-workers@0.12.x` declares `"peerDependencies": { "vitest": "2.0.x - 3.2.x" }`. Vitest 4 removed the `vitest/execute` entry point that pool-workers relies on for the custom pool runner. Cloudflare has an active PR ([workers-sdk#11632](https://github.com/cloudflare/workers-sdk/pull/11632), 55 commits, updated 2026-02-25) but it hasn't merged yet.
+
+**When unblocked, migration requires**:
+1. `vitest.config.ts` — `poolOptions.workers.*` config structure will change (TBD by Cloudflare migration guide)
+2. `vi.restoreAllMocks()` → `vi.clearAllMocks()` — vitest 4 changed `restoreAllMocks()` to only restore `vi.spyOn()`, not `vi.fn()`. Affected files (11):
+   - `test/integration/assets.test.ts`
+   - `test/integration/billing.test.ts`
+   - `test/integration/cards.test.ts`
+   - `test/integration/enhance.test.ts`
+   - `test/integration/library.test.ts`
+   - `test/integration/usage.test.ts`
+   - `test/unit/services/billing.test.ts`
+   - `test/unit/services/claude.test.ts`
+   - `test/unit/services/imageQueryExtractor.test.ts`
+   - `test/unit/services/tts.test.ts`
+   - `test/unit/services/unsplash.test.ts`
+3. Everything else (`describe`, `it`, `expect`, `vi.fn`, `vi.mock`, `vi.spyOn`) is unchanged.
+
+**Action**: Do nothing now. Revisit when pool-workers ships a vitest 4–compatible release.
+
 ### Windows workerd concurrency failure (resolved)
 
 **Problem**: Running the full test suite (`npx vitest run`, 49 files) on Windows failed with `ERR_RUNTIME_FAILURE`. The `workerd` runtime uses loopback TCP connections to resolve Node modules, and Windows `ConnectEx()` refuses connections when too many test files run concurrently (threshold: ~25-26 files). The error originates in `kj/async-io-win32.c++:294`.
