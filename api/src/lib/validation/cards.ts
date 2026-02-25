@@ -114,6 +114,7 @@ export const LANGv2MetadataSchema = z.object({
   target_language: z.string(),
   proficiency_level: z.string().nullable(),
   jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).nullish(), // backwards-compatible alias
+  hsk_level: z.enum(['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6', 'HSK 7-9']).nullish(),
   word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
   audio_recommended: z.boolean().optional(),
   image_recommended: z.boolean().optional(),
