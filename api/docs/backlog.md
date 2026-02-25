@@ -66,3 +66,20 @@ These were previously in the sub-hook backlog but are better implemented as meta
 - `general` sub-hooks — monolithic by design; the domain's strength is generality. Splitting creates classification ambiguity.
 - `skill` sub-hooks — topic diversity (cooking, sports, games) is metadata-level. Situation→response card pattern works universally.
 - `arts:visual`, `arts:literature` — modality differences (image vs. text asset flagging) are metadata-driven (`image_recommended`), not structural. Parent hook handles both adequately.
+
+---
+
+## Testing Infrastructure
+
+### Windows workerd concurrency failure (resolved)
+
+**Problem**: Running the full test suite (`npx vitest run`, 49 files) on Windows failed with `ERR_RUNTIME_FAILURE`. The `workerd` runtime uses loopback TCP connections to resolve Node modules, and Windows `ConnectEx()` refuses connections when too many test files run concurrently (threshold: ~25-26 files). The error originates in `kj/async-io-win32.c++:294`.
+
+**Root cause**: `@cloudflare/vitest-pool-workers@0.5.x` bundles `miniflare@3` + an older `workerd` binary. The loopback TCP socket pool exhausts Windows connection limits under concurrent load.
+
+**Resolution**: Upgraded `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x (bundles `miniflare@4` + newer `workerd`), `vitest` 2.x → 3.2.x, and aligned `compatibilityDate` to `2026-01-26`.
+
+**Alternative mitigations considered** (in case of regression):
+1. **Split vitest configs** — separate `vitest.config.ts` (unit) and `vitest.integration.config.ts` (integration) to run in two batches, keeping each under the ~25-file threshold
+2. **Windows TCP tuning** — increase `MaxUserPort` (default 5000 → 65534) and decrease `TcpTimedWaitDelay` (default 240s → 30s) via registry edits at `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`
+3. **singleWorker mode** — set `poolOptions.workers.singleWorker: true` in vitest config (serializes all tests, much slower)

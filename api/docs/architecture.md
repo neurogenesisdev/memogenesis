@@ -369,12 +369,10 @@ Major-version upgrades intentionally skipped during the 2026-02-10 dependency up
 
 | Package | Current | Latest | Migration Notes |
 |---------|---------|--------|-----------------|
-| `@cloudflare/vitest-pool-workers` | 0.5.x | 0.12.x | Requires vitest 3.x; bundles newer workerd with 2026-01-26 compat date support |
-| `vitest` | 2.x | 4.x | Runner API changes, possible config updates. Upgrade to 3.x first to unblock vitest-pool-workers 0.12.x |
 | `eslint` | 9.x | 10.x | Flat config changes, rule API updates |
 | `zod` | 3.x | 4.x | Schema API changes, `.parse()` behavior differences |
 
-**Note**: Tests currently run with `compatibilityDate: '2024-12-30'` (pinned in `vitest.config.ts`) because `@cloudflare/vitest-pool-workers@0.5.x` bundles `workerd@1.20241230.0`. Production deployments use `2026-01-26` via `wrangler.jsonc`. Upgrading vitest-pool-workers to 0.12.x (requires vitest 3.x) will align test and production compat dates.
+**Note**: Tests and production both use `compatibilityDate: '2026-01-26'`. The vitest/pool-workers/wrangler stack was upgraded on 2026-02-25 (`vitest` 2.x → 3.2.x, `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x, `wrangler` 4.63 → 4.68) to fix Windows `workerd` concurrency failures (`ConnectEx` errors at ~25+ concurrent test files). See `docs/backlog.md` § Testing Infrastructure for details.
 
 ---
 
