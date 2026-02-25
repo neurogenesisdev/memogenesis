@@ -94,7 +94,7 @@ export interface GenerationPromptConfig {
   /** Hook metadata for sub-hook composition. Present on all hook-based domains. */
   hookMeta?: {
     domainHook: DomainHook;
-    buildOutputSchema: () => Record<string, unknown>;
+    buildOutputSchema: (subHook?: DomainHook) => Record<string, unknown>;
   };
 }
 

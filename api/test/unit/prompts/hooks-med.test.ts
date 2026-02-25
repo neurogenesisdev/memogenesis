@@ -20,11 +20,12 @@ describe('MED Hook Registry', () => {
     expect(hook.domain).toBe('med');
   });
 
-  it('getHookOptionsForUI returns 1 option for med domain', () => {
+  it('getHookOptionsForUI returns 2 options for med domain', () => {
     const options = getHookOptionsForUI('med');
-    expect(options).toHaveLength(1);
-    expect(options[0]!.key).toBe('med');
-    expect(options[0]!.displayName).toBe('Medical');
+    expect(options).toHaveLength(2);
+    const keys = options.map((o) => o.key);
+    expect(keys).toContain('med');
+    expect(keys).toContain('pharmacology');
   });
 
   it('getHook throws for nonexistent med hook', () => {

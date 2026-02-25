@@ -46,7 +46,7 @@ export function composeWithSubHook(
   return {
     ...parentConfig,
     buildSystemPrompt: () =>
-      buildMasterPrompt(hookMeta.domainHook, subHook, hookMeta.buildOutputSchema()),
+      buildMasterPrompt(hookMeta.domainHook, subHook, hookMeta.buildOutputSchema(subHook)),
   };
 }
 

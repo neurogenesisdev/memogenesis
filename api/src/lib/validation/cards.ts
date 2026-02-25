@@ -247,6 +247,11 @@ export const MedMetadataSchema = z.object({
   distinguishing_features: z.string().optional(),
   image_recommended: z.boolean().optional(), // Image hint: anatomy, pathology, findings
   image_search_query: z.string().nullish(),
+  // Pharmacology sub-hook extensions (optional — populated when hook_key='pharmacology')
+  mechanism: z.string().optional(),
+  adverse_effects_summary: z.string().optional(),
+  contraindications: z.string().optional(),
+  board_relevance: z.enum(['high-yield', 'low-yield', 'supplementary']).nullish(),
 });
 
 export type MedMetadata = z.infer<typeof MedMetadataSchema>;

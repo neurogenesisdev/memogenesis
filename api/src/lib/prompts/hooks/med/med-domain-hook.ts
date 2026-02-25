@@ -188,9 +188,30 @@ Note: Do NOT use \`<ruby>\` tags — those are LANG-domain only.`,
  *
  * Returns the inner `schema` from MED_OUTPUT_JSON_SCHEMA (strips the
  * `name`/`strict` wrapper that buildMasterPrompt doesn't need).
+ *
+ * When a sub-hook is provided, deep-clones the base schema and merges the
+ * sub-hook's `metadataSchemaExtensions` into `med_metadata.properties`.
  */
-export function buildMedOutputSchema(): Record<string, unknown> {
-  return MED_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+export function buildMedOutputSchema(subHook?: DomainHook): Record<string, unknown> {
+  const baseSchema = MED_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+
+  if (!subHook || !subHook.metadataSchemaExtensions || Object.keys(subHook.metadataSchemaExtensions).length === 0) {
+    return baseSchema;
+  }
+
+  // Deep-clone to avoid mutating the original schema
+  const cloned = JSON.parse(JSON.stringify(baseSchema)) as Record<string, unknown>;
+
+  // Navigate to med_metadata.properties and merge extensions
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cardProps = (cloned as any).properties.cards.items.properties;
+  const metaProps = cardProps.med_metadata.properties as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(subHook.metadataSchemaExtensions)) {
+    metaProps[key] = value;
+  }
+
+  return cloned;
 }
 
 // ---------------------------------------------------------------------------
