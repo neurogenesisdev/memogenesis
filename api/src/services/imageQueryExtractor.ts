@@ -132,7 +132,7 @@ async function translateToEnglish(
     return translated;
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Translation timed out');
+      throw new Error('Translation timed out', { cause: err });
     }
     throw err;
   } finally {

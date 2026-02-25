@@ -157,7 +157,6 @@ enhanceRoutes.post('/enhance', async (c) => {
   // 4. Process Claude enhancements if requested
   let enhancedCards: EnhancedCardResponse[];
   let failedCards: FailedCardOutput[] = [];
-  let totalTokens = 0;
 
   if (hasClaudeEnhancement) {
     // Build prompt using domain-specific configuration
@@ -265,7 +264,7 @@ enhanceRoutes.post('/enhance', async (c) => {
     const result = processEnhancementOutput(outputParsed.data, cards);
     enhancedCards = result.enhanced;
     failedCards = result.failed;
-    totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
+    const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
 
     // Record Claude usage
     await recordUsage(userId, 'enhance', product_source, enhancedCards.length, totalTokens, supabase);
