@@ -16,16 +16,17 @@ describe('MED Hook Registry', () => {
   it('getHook returns MED_DOMAIN_HOOK for med:med', () => {
     const hook = getHook('med', 'med');
     expect(hook.hookKey).toBe('med');
-    expect(hook.displayName).toBe('Medical');
+    expect(hook.displayName).toBe('Medical (General)');
     expect(hook.domain).toBe('med');
   });
 
-  it('getHookOptionsForUI returns 2 options for med domain', () => {
+  it('getHookOptionsForUI returns 3 options for med domain', () => {
     const options = getHookOptionsForUI('med');
-    expect(options).toHaveLength(2);
+    expect(options).toHaveLength(3);
     const keys = options.map((o) => o.key);
     expect(keys).toContain('med');
     expect(keys).toContain('pharmacology');
+    expect(keys).toContain('pathology');
   });
 
   it('getHook throws for nonexistent med hook', () => {
@@ -67,10 +68,15 @@ describe('MED Prompt Assembly', () => {
     expect(prompt).toContain('clinical_pearl');
   });
 
-  it('contains sub-domain routing', () => {
-    expect(prompt).toContain('Pharmacology');
-    expect(prompt).toContain('Pathology');
-    expect(prompt).toContain('Anatomy');
+  it('does NOT contain SUB-DOMAIN ROUTING heading (moved to sub-hooks)', () => {
+    expect(prompt).not.toContain('SUB-DOMAIN ROUTING');
+  });
+
+  it('still references sub-domains in tagging/templates (lowercase)', () => {
+    // Sub-domain names remain in tagging rules, HTML templates, and few-shot examples
+    expect(prompt).toContain('subdomain::pharmacology');
+    expect(prompt).toContain('subdomain::pathology');
+    expect(prompt).toContain('subdomain::anatomy');
   });
 
   it('contains cloze policy: conditional', () => {

@@ -257,6 +257,10 @@ export const MedMetadataSchema = z.object({
   adverse_effects_summary: z.string().optional(),
   contraindications: z.string().optional(),
   board_relevance: z.enum(['high-yield', 'low-yield', 'supplementary']).nullish(),
+  // Pathology sub-hook extensions (optional — populated when hook_key='pathology')
+  system: z.string().optional(),
+  buzzword: z.string().optional(),
+  classic_presentation: z.string().optional(),
 });
 
 export type MedMetadata = z.infer<typeof MedMetadataSchema>;

@@ -39,7 +39,7 @@ describe('MED Pharmacology Hook Registry', () => {
 
   it('getHookOptionsForUI includes pharmacology + med', () => {
     const options = getHookOptionsForUI('med');
-    expect(options).toHaveLength(2);
+    expect(options).toHaveLength(3);
     const keys = options.map((o) => o.key);
     expect(keys).toContain('med');
     expect(keys).toContain('pharmacology');

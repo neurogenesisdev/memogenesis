@@ -24,7 +24,7 @@ export { routeMedicalContent } from '../../generation/med-v1.2.0';
 
 export const MED_DOMAIN_HOOK: DomainHook = {
   hookKey: 'med',
-  displayName: 'Medical',
+  displayName: 'Medical (General)',
   domain: 'med',
 
   specializedRules: `### Rule 4: Precise Terminology
@@ -42,22 +42,6 @@ export const MED_DOMAIN_HOOK: DomainHook = {
 - Example: "Unlike Ceftriaxone, Cefepime covers Pseudomonas"
 - Add distinguishing_features to metadata for high-confusion pairs.
 
-### SUB-DOMAIN ROUTING
-
-Automatically route content based on signals:
-
-#### Pharmacology
-- Signals: Drug names, MOA, dosing, adverse effects, drug classes
-- Card types: drug_card, mechanism_card
-
-#### Pathology
-- Signals: Diseases, symptoms, lab values, clinical presentations
-- Card types: vignette_card, finding_card, clinical_pearl
-
-#### Anatomy
-- Signals: Structures, locations, innervations, blood supply
-- Card types: structure_card
-
 ### Medical Disclaimer
 All cards are for educational purposes only. Not for clinical decision-making.
 
@@ -72,29 +56,7 @@ All cards are for educational purposes only. Not for clinical decision-making.
 #### Filter as "opinion"
 - Treatment preferences without evidence basis — use literature review`,
 
-  cardTypeRules: `## CARD STRUCTURE BY SUB-DOMAIN
-
-### Pharmacology: Drug Cards (drug_card)
-- Front: [Drug name] wrapped in fc-front/fc-word
-- Back: Drug summary with bullet points using \`<br>\` inside fc-meaning, fc-notes for context, fc-meta for tags
-- Type: basic
-- NOTE: This is a SUMMARY card. Also create separate atomic cards for each property.
-
-### Pharmacology: Mechanism Cloze (mechanism_card — when appropriate)
-- Front: Cloze sentence wrapped in fc-front/fc-cloze: "[Drug class] reduce mortality in heart failure by {{c1::[mechanism]}}"
-- Type: cloze
-- Use cloze for mechanism lists or memorable pathways
-
-### Pathology: Clinical Vignette (vignette_card)
-- Front: "A [age][sex] presents with [symptoms]. Labs show [values]. PE reveals [findings]. What is the most likely diagnosis?" wrapped in fc-front/fc-word
-- Back: Diagnosis + key reasoning in fc-meaning, clinical pearls in fc-notes, tags in fc-meta
-- Type: basic
-- All information needed must be IN the vignette
-
-### Pathology: Finding -> Association (finding_card)
-- Front: "What condition is classically associated with [finding]?" wrapped in fc-front/fc-word
-- Back: Condition in fc-meaning
-- Type: basic
+  cardTypeRules: `## CARD STRUCTURE
 
 ### Anatomy: Structure -> Function (structure_card)
 - Front: "What is the function of [structure]?" wrapped in fc-front/fc-word
