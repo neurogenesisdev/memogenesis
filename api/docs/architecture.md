@@ -192,8 +192,12 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | STEM-M domain hook | ✅ Created | `src/lib/prompts/hooks/stem-m/stem-m-domain-hook.ts` — single-hook domain, cloze CONDITIONAL, fc-formula, LaTeX, Variable Definitions Required, `promptVersion: '2.0.0'` |
 | STEM-CS/STEM-M registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | STEM-CS/STEM-M tests | ✅ Created | 71 new tests: hooks-stem-cs (35) + hooks-stem-m (36) |
+| Chinese sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/zh.ts` — HSK proficiency, pinyin, tone marking, simplified/traditional, 3 examples |
+| MED Pharmacology sub-hook | ✅ Created | `src/lib/prompts/hooks/med/med-pharmacology-hook.ts` — drug card structure, MOA rules, adverse effects, contraindication precision, board relevance, `metadataSchemaExtensions` (4 fields), 3 examples |
+| Schema builder infrastructure | ✅ Updated | `buildOutputSchema` type widened to `(subHook?: DomainHook) => Record` — deep-clone + merge for sub-hook schema extensions |
+| MED pharmacology Zod schema | ✅ Updated | `MedMetadataSchema` — 4 optional fields: `mechanism`, `adverse_effects_summary`, `contraindications`, `board_relevance` |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook (script-specific). LANG uses domain hook + sub-hooks (JA, default CEFR). All 9 non-LANG domains (GENERAL, MEM, SKILL, ARTS, LAW, MED, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). All 10 domains now use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, default CEFR). MED uses domain hook + sub-hook (pharmacology). Other 8 domains (GENERAL, MEM, SKILL, ARTS, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
 
 ### Enhancement Hook Architecture (Complete)
 
