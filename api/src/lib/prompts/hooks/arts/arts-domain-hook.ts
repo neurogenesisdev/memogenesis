@@ -24,7 +24,7 @@ export { detectArtsField, detectMovement, formatIdentificationFront } from '../.
 
 export const ARTS_DOMAIN_HOOK: DomainHook = {
   hookKey: 'arts',
-  displayName: 'Arts & Humanities',
+  displayName: 'Arts & Humanities (General)',
   domain: 'arts',
 
   specializedRules: `### Rule 4: Factual Focus
@@ -325,9 +325,30 @@ Note: Do NOT use \`<ruby>\` tags \u2014 those are LANG-domain only.`,
  *
  * Returns the inner `schema` from ARTS_OUTPUT_JSON_SCHEMA (strips the
  * `name`/`strict` wrapper that buildMasterPrompt doesn't need).
+ *
+ * When a sub-hook is provided, deep-clones the base schema and merges the
+ * sub-hook's `metadataSchemaExtensions` into `arts_metadata.properties`.
  */
-export function buildArtsOutputSchema(): Record<string, unknown> {
-  return ARTS_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+export function buildArtsOutputSchema(subHook?: DomainHook): Record<string, unknown> {
+  const baseSchema = ARTS_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+
+  if (!subHook || !subHook.metadataSchemaExtensions || Object.keys(subHook.metadataSchemaExtensions).length === 0) {
+    return baseSchema;
+  }
+
+  // Deep-clone to avoid mutating the original schema
+  const cloned = JSON.parse(JSON.stringify(baseSchema)) as Record<string, unknown>;
+
+  // Navigate to arts_metadata.properties and merge extensions
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cardProps = (cloned as any).properties.cards.items.properties;
+  const metaProps = cardProps.arts_metadata.properties as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(subHook.metadataSchemaExtensions)) {
+    metaProps[key] = value;
+  }
+
+  return cloned;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,15 +17,16 @@ describe('ARTS Hook Registry', () => {
   it('getHook returns ARTS_DOMAIN_HOOK for arts:arts', () => {
     const hook = getHook('arts', 'arts');
     expect(hook.hookKey).toBe('arts');
-    expect(hook.displayName).toBe('Arts & Humanities');
+    expect(hook.displayName).toBe('Arts & Humanities (General)');
     expect(hook.domain).toBe('arts');
   });
 
-  it('getHookOptionsForUI returns 1 option for arts domain', () => {
+  it('getHookOptionsForUI returns 2 options for arts domain', () => {
     const options = getHookOptionsForUI('arts');
-    expect(options).toHaveLength(1);
-    expect(options[0]!.key).toBe('arts');
-    expect(options[0]!.displayName).toBe('Arts & Humanities');
+    expect(options).toHaveLength(2);
+    const keys = options.map((o) => o.key);
+    expect(keys).toContain('arts');
+    expect(keys).toContain('music-theory');
   });
 
   it('getHook throws for nonexistent arts hook', () => {
@@ -148,7 +149,7 @@ describe('ARTS Prompt Assembly', () => {
   });
 
   it('contains role preamble with domain name', () => {
-    expect(prompt).toContain('Arts & Humanities');
+    expect(prompt).toContain('Arts & Humanities (General)');
     expect(prompt).toContain('flashcard generator');
   });
 });

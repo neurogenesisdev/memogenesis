@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-26 (Session 44 — Arabic LANG sub-hook)*
+*Last updated: 2026-02-26 (Session 45 — ARTS music-theory sub-hook)*
 
 ---
 
@@ -183,7 +183,10 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | GENERAL/MEM registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | GENERAL/MEM tests | ✅ Created | 54 new tests: hooks-general (22) + hooks-mem (32) |
 | SKILL domain hook | ✅ Created | `src/lib/prompts/hooks/skill/skill-domain-hook.ts` — single-hook domain, cloze AVOID, `promptVersion: '2.0.0'` |
-| ARTS domain hook | ✅ Created | `src/lib/prompts/hooks/arts/arts-domain-hook.ts` — single-hook domain, cloze AVOID, audio_recommended, `promptVersion: '2.0.0'` |
+| ARTS domain hook | ✅ Created | `src/lib/prompts/hooks/arts/arts-domain-hook.ts` — parent hook, cloze AVOID, audio_recommended, `promptVersion: '2.0.0'` |
+| ARTS Music Theory sub-hook | ✅ Created | `src/lib/prompts/hooks/arts/arts-music-theory-hook.ts` — interval/scale/chord rules, cloze CONDITIONAL, audio_recommended default, `metadataSchemaExtensions` (4 fields: `notation_system`, `key_signature`, `music_level`, `theory_topic`), 3 examples |
+| ARTS parent hook cleanup | ✅ Done | `displayName` → "Arts & Humanities (General)", `buildArtsOutputSchema(subHook?)` with deep-clone merge |
+| ARTS music theory Zod schema | ✅ Updated | `ArtsMetadataSchema` — 4 optional fields: `notation_system`, `key_signature`, `music_level`, `theory_topic` |
 | LAW domain hook | ✅ Created | `src/lib/prompts/hooks/law/law-domain-hook.ts` — single-hook domain, cloze PREFERRED, jurisdiction required, fc-source, `promptVersion: '2.0.0'` |
 | SKILL/ARTS/LAW registry | ✅ Updated | Registered in hook-registry.ts; generation registry uses `buildMasterPrompt()` |
 | SKILL/ARTS/LAW tests | ✅ Created | 98 new tests: hooks-skill (32) + hooks-arts (31) + hooks-law (35) |
@@ -203,7 +206,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | MED pathology Zod schema | ✅ Updated | `MedMetadataSchema` — 3 additional optional fields: `system`, `buzzword`, `classic_presentation` |
 | MED parent hook cleanup | ✅ Done | `displayName` → "Medical (General)", removed SUB-DOMAIN ROUTING block, removed pharmacology/pathology card rules from `cardTypeRules` |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, KO, RU, AR, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology). Other 8 domains (GENERAL, MEM, SKILL, ARTS, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, KO, RU, AR, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology). ARTS uses domain hook + sub-hook (music-theory). Other 7 domains (GENERAL, MEM, SKILL, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`, `buildArtsOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
 
 ### Enhancement Hook Architecture (Complete)
 

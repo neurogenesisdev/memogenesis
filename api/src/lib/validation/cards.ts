@@ -919,6 +919,11 @@ export const ArtsMetadataSchema = z.object({
   image_recommended: z.boolean().optional(), // Image hint: visual identification cards
   audio_recommended: z.boolean().optional(), // Audio hint: music identification cards
   image_search_query: z.string().nullish(),
+  // Music theory sub-hook extensions
+  notation_system: z.enum(['scientific_pitch', 'helmholtz', 'solfege', 'nashville', 'roman_numeral']).nullish(),
+  key_signature: z.string().nullish(),
+  music_level: z.enum(['beginner', 'intermediate', 'advanced', 'conservatory']).nullish(),
+  theory_topic: z.enum(['intervals', 'scales', 'chords', 'harmony', 'rhythm', 'form', 'counterpoint', 'orchestration', 'ear_training', 'sight_reading', 'general']).nullish(),
 });
 
 export type ArtsMetadata = z.infer<typeof ArtsMetadataSchema>;
