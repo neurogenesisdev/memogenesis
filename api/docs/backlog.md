@@ -3,7 +3,8 @@
 Items specific to the backend. For product context, see the Product Backlog section in the root PRD.md.
 
 ## Pending Deployment
-- [ ] Phase 5b billing — SQL migration to production (code complete, tested on staging)
+- [x] Phase 5b billing — SQL migration to production (applied; subscription columns, tier rename, check_and_reserve_usage RPC all verified)
+- [x] Cards table migration — applied to production (Session 46; table, indexes, RLS policies, updated_at trigger all verified)
 
 ## Planned API Changes
 - [ ] `user_guidance` field — add optional string to POST /cards/generate Zod schema, inject into prompt context. See PRD Product Backlog item 2.
