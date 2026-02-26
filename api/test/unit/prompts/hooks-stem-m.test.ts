@@ -16,15 +16,17 @@ describe('STEM-M Hook Registry', () => {
   it('getHook returns STEM_M_DOMAIN_HOOK for stem-m:stem-m', () => {
     const hook = getHook('stem-m', 'stem-m');
     expect(hook.hookKey).toBe('stem-m');
-    expect(hook.displayName).toBe('Mathematics');
+    expect(hook.displayName).toBe('Mathematics (General)');
     expect(hook.domain).toBe('stem-m');
   });
 
-  it('getHookOptionsForUI returns 1 option for stem-m domain', () => {
+  it('getHookOptionsForUI returns 3 options for stem-m domain', () => {
     const options = getHookOptionsForUI('stem-m');
-    expect(options).toHaveLength(1);
-    expect(options[0]!.key).toBe('stem-m');
-    expect(options[0]!.displayName).toBe('Mathematics');
+    expect(options).toHaveLength(3);
+    const keys = options.map((o) => o.key);
+    expect(keys).toContain('stem-m');
+    expect(keys).toContain('statistics');
+    expect(keys).toContain('proofs');
   });
 
   it('getHook throws for nonexistent stem-m hook', () => {

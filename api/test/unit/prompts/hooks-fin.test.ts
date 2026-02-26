@@ -17,15 +17,16 @@ describe('FIN Hook Registry', () => {
   it('getHook returns FIN_DOMAIN_HOOK for fin:fin', () => {
     const hook = getHook('fin', 'fin');
     expect(hook.hookKey).toBe('fin');
-    expect(hook.displayName).toBe('Finance');
+    expect(hook.displayName).toBe('Finance (General)');
     expect(hook.domain).toBe('fin');
   });
 
-  it('getHookOptionsForUI returns 1 option for fin domain', () => {
+  it('getHookOptionsForUI returns 2 options for fin domain', () => {
     const options = getHookOptionsForUI('fin');
-    expect(options).toHaveLength(1);
-    expect(options[0]!.key).toBe('fin');
-    expect(options[0]!.displayName).toBe('Finance');
+    expect(options).toHaveLength(2);
+    const keys = options.map((o) => o.key);
+    expect(keys).toContain('fin');
+    expect(keys).toContain('exam-prep');
   });
 
   it('getHook throws for nonexistent fin hook', () => {

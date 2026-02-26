@@ -24,7 +24,7 @@ export { detectMathField } from '../../generation/stem-m-v1.2.0';
 
 export const STEM_M_DOMAIN_HOOK: DomainHook = {
   hookKey: 'stem-m',
-  displayName: 'Mathematics',
+  displayName: 'Mathematics (General)',
   domain: 'stem-m',
 
   specializedRules: `### Rule 4: LaTeX Formatting
@@ -197,9 +197,30 @@ Note: Do NOT use \`<ruby>\` tags — those are LANG-domain only.`,
  *
  * Returns the inner `schema` from STEM_M_OUTPUT_JSON_SCHEMA (strips the
  * `name`/`strict` wrapper that buildMasterPrompt doesn't need).
+ *
+ * When a sub-hook is provided, deep-clones the base schema and merges the
+ * sub-hook's `metadataSchemaExtensions` into `stem_m_metadata.properties`.
  */
-export function buildStemMOutputSchema(): Record<string, unknown> {
-  return STEM_M_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+export function buildStemMOutputSchema(subHook?: DomainHook): Record<string, unknown> {
+  const baseSchema = STEM_M_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+
+  if (!subHook || !subHook.metadataSchemaExtensions || Object.keys(subHook.metadataSchemaExtensions).length === 0) {
+    return baseSchema;
+  }
+
+  // Deep-clone to avoid mutating the original schema
+  const cloned = JSON.parse(JSON.stringify(baseSchema)) as Record<string, unknown>;
+
+  // Navigate to stem_m_metadata.properties and merge extensions
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cardProps = (cloned as any).properties.cards.items.properties;
+  const metaProps = cardProps.stem_m_metadata.properties as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(subHook.metadataSchemaExtensions)) {
+    metaProps[key] = value;
+  }
+
+  return cloned;
 }
 
 // ---------------------------------------------------------------------------

@@ -177,7 +177,7 @@ export const FIN_OUTPUT_JSON_SCHEMA = {
               properties: {
                 card_subtype: {
                   type: "string",
-                  enum: ["formula_card", "ratio_card", "standard_card", "definition_card", "ethics_card", "rule_card", "comparison_card", "scenario_card"]
+                  enum: ["formula_card", "ratio_card", "standard_card", "definition_card", "ethics_card", "rule_card", "comparison_card", "scenario_card", "journal_entry_card", "ethics_scenario_card"]
                 },
                 field: {
                   type: "string",

@@ -22,9 +22,13 @@ import { LAW_DOMAIN_HOOK } from './law/law-domain-hook';
 import { MED_DOMAIN_HOOK } from './med/med-domain-hook';
 import { MED_PHARMACOLOGY_HOOK } from './med/med-pharmacology-hook';
 import { MED_PATHOLOGY_HOOK } from './med/med-pathology-hook';
+import { MED_ANATOMY_HOOK } from './med/med-anatomy-hook';
 import { FIN_DOMAIN_HOOK } from './fin/fin-domain-hook';
+import { FIN_EXAM_PREP_HOOK } from './fin/fin-exam-prep-hook';
 import { STEM_CS_DOMAIN_HOOK } from './stem-cs/stem-cs-domain-hook';
 import { STEM_M_DOMAIN_HOOK } from './stem-m/stem-m-domain-hook';
+import { STEM_M_STATISTICS_HOOK } from './stem-m/stem-m-statistics-hook';
+import { STEM_M_PROOFS_HOOK } from './stem-m/stem-m-proofs-hook';
 
 // ---------------------------------------------------------------------------
 // Registry
@@ -53,9 +57,13 @@ registerHook(LAW_DOMAIN_HOOK);
 registerHook(MED_DOMAIN_HOOK);
 registerHook(MED_PHARMACOLOGY_HOOK);
 registerHook(MED_PATHOLOGY_HOOK);
+registerHook(MED_ANATOMY_HOOK);
 registerHook(FIN_DOMAIN_HOOK);
+registerHook(FIN_EXAM_PREP_HOOK);
 registerHook(STEM_CS_DOMAIN_HOOK);
 registerHook(STEM_M_DOMAIN_HOOK);
+registerHook(STEM_M_STATISTICS_HOOK);
+registerHook(STEM_M_PROOFS_HOOK);
 
 // ---------------------------------------------------------------------------
 // Lookup

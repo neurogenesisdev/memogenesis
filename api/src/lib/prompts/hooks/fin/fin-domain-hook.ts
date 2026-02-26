@@ -24,7 +24,7 @@ export { detectFinField, detectStandard, formatFormulaCard } from '../../generat
 
 export const FIN_DOMAIN_HOOK: DomainHook = {
   hookKey: 'fin',
-  displayName: 'Finance',
+  displayName: 'Finance (General)',
   domain: 'fin',
 
   specializedRules: `### Rule 4: Formula Formatting
@@ -192,9 +192,30 @@ Note: Do NOT use \`<ruby>\` tags — those are LANG-domain only.`,
  *
  * Returns the inner `schema` from FIN_OUTPUT_JSON_SCHEMA (strips the
  * `name`/`strict` wrapper that buildMasterPrompt doesn't need).
+ *
+ * When a sub-hook is provided, deep-clones the base schema and merges the
+ * sub-hook's `metadataSchemaExtensions` into `fin_metadata.properties`.
  */
-export function buildFinOutputSchema(): Record<string, unknown> {
-  return FIN_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+export function buildFinOutputSchema(subHook?: DomainHook): Record<string, unknown> {
+  const baseSchema = FIN_OUTPUT_JSON_SCHEMA.schema as Record<string, unknown>;
+
+  if (!subHook || !subHook.metadataSchemaExtensions || Object.keys(subHook.metadataSchemaExtensions).length === 0) {
+    return baseSchema;
+  }
+
+  // Deep-clone to avoid mutating the original schema
+  const cloned = JSON.parse(JSON.stringify(baseSchema)) as Record<string, unknown>;
+
+  // Navigate to fin_metadata.properties and merge extensions
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cardProps = (cloned as any).properties.cards.items.properties;
+  const metaProps = cardProps.fin_metadata.properties as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(subHook.metadataSchemaExtensions)) {
+    metaProps[key] = value;
+  }
+
+  return cloned;
 }
 
 // ---------------------------------------------------------------------------

@@ -272,6 +272,11 @@ export const MedMetadataSchema = z.object({
   system: z.string().optional(),
   buzzword: z.string().optional(),
   classic_presentation: z.string().optional(),
+  // Anatomy sub-hook extensions (optional — populated when hook_key='anatomy')
+  structure_type: z.string().optional(),
+  innervation: z.string().optional(),
+  blood_supply: z.string().optional(),
+  clinical_relevance: z.string().optional(),
 });
 
 export type MedMetadata = z.infer<typeof MedMetadataSchema>;
@@ -335,6 +340,11 @@ export const StemMCardSubtypeSchema = z.enum([
   'definition_card',
   'theorem_card',
   'property_card',
+  'hypothesis_test_card',
+  'distribution_card',
+  'p_value_card',
+  'proof_strategy_card',
+  'counterexample_card',
 ]);
 export type StemMCardSubtype = z.infer<typeof StemMCardSubtypeSchema>;
 
@@ -376,6 +386,14 @@ export const StemMMetadataSchema = z.object({
   prerequisites: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(), // Image hint: geometry, graphs, diagrams
   image_search_query: z.string().nullish(),
+  // Statistics sub-hook extensions (optional — populated when hook_key='statistics')
+  test_type: z.enum(['z', 't', 'chi2', 'f', 'anova']).nullish(),
+  distribution: z.string().optional(),
+  significance_level: z.string().optional(),
+  // Proofs sub-hook extensions (optional — populated when hook_key='proofs')
+  proof_technique: z.enum(['direct', 'contradiction', 'induction', 'contrapositive', 'construction']).nullish(),
+  theorem_name: z.string().optional(),
+  proof_prerequisites: z.array(z.string()).optional(),
 });
 
 export type StemMMetadata = z.infer<typeof StemMMetadataSchema>;
@@ -575,6 +593,8 @@ export const FinCardSubtypeSchema = z.enum([
   'rule_card',
   'comparison_card',
   'scenario_card',
+  'journal_entry_card',
+  'ethics_scenario_card',
 ]);
 export type FinCardSubtype = z.infer<typeof FinCardSubtypeSchema>;
 
@@ -657,6 +677,9 @@ export const FinMetadataSchema = z.object({
   exam_weight: z.enum(['high', 'medium', 'low']).optional(),
   image_recommended: z.boolean().optional(),
   image_search_query: z.string().nullish(),
+  // Exam prep sub-hook extensions (optional — populated when hook_key='exam-prep')
+  exam_subject: z.string().optional(),
+  los_reference: z.string().optional(),
 });
 
 export type FinMetadata = z.infer<typeof FinMetadataSchema>;

@@ -2,7 +2,7 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production.
+- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains).
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: Sandbox `acct_1Szh7eALd6l7U7J9` ("New business sandbox")
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context

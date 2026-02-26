@@ -142,7 +142,7 @@ export const STEM_M_OUTPUT_JSON_SCHEMA = {
               properties: {
                 card_subtype: {
                   type: "string",
-                  enum: ["formula_card", "application_card", "variable_card", "definition_card", "theorem_card", "property_card"]
+                  enum: ["formula_card", "application_card", "variable_card", "definition_card", "theorem_card", "property_card", "hypothesis_test_card", "distribution_card", "p_value_card", "proof_strategy_card", "counterexample_card"]
                 },
                 field: {
                   type: "string",

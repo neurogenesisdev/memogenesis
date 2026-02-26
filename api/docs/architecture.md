@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-26 (Session 45 — ARTS music-theory sub-hook)*
+*Last updated: 2026-02-26 (Session 47 — Priority 3 sub-hooks)*
 
 ---
 
@@ -205,8 +205,18 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | MED Pathology sub-hook | ✅ Created | `src/lib/prompts/hooks/med/med-pathology-hook.ts` — vignette construction, finding associations, clinical pearls, lab values, `metadataSchemaExtensions` (4 fields: `system`, `buzzword`, `classic_presentation`, `board_relevance`), 3 examples |
 | MED pathology Zod schema | ✅ Updated | `MedMetadataSchema` — 3 additional optional fields: `system`, `buzzword`, `classic_presentation` |
 | MED parent hook cleanup | ✅ Done | `displayName` → "Medical (General)", removed SUB-DOMAIN ROUTING block, removed pharmacology/pathology card rules from `cardTypeRules` |
+| MED Anatomy sub-hook | ✅ Created | `src/lib/prompts/hooks/med/med-anatomy-hook.ts` — structure-focused cards, innervation/blood supply formats, spatial relationships, clinical relevance, `metadataSchemaExtensions` (4 fields: `structure_type`, `innervation`, `blood_supply`, `clinical_relevance`), 3 examples |
+| MED anatomy Zod schema | ✅ Updated | `MedMetadataSchema` — 4 additional optional fields: `structure_type`, `innervation`, `blood_supply`, `clinical_relevance` |
+| FIN parent hook upgrade | ✅ Done | `displayName` → "Finance (General)", `buildFinOutputSchema(subHook?)` with deep-clone merge |
+| FIN Exam Prep sub-hook | ✅ Created | `src/lib/prompts/hooks/fin/fin-exam-prep-hook.ts` — certification routing (CFA/CPA/Series 7), IRAC ethics structure, journal entry DR/CR format, LOS references, `metadataSchemaExtensions` (2 fields: `exam_subject`, `los_reference`), 3 examples |
+| FIN exam-prep Zod schema | ✅ Updated | `FinCardSubtypeSchema` +2 subtypes (`journal_entry_card`, `ethics_scenario_card`); `FinMetadataSchema` +2 optional fields: `exam_subject`, `los_reference` |
+| STEM-M parent hook upgrade | ✅ Done | `displayName` → "Mathematics (General)", `buildStemMOutputSchema(subHook?)` with deep-clone merge |
+| STEM-M Statistics sub-hook | ✅ Created | `src/lib/prompts/hooks/stem-m/stem-m-statistics-hook.ts` — hypothesis test cards, distribution parameter cards, p-value interpretation, test type routing, `metadataSchemaExtensions` (3 fields: `test_type`, `distribution`, `significance_level`), 3 examples |
+| STEM-M Proofs sub-hook | ✅ Created | `src/lib/prompts/hooks/stem-m/stem-m-proofs-hook.ts` — theorem statement cards, proof strategy cards, counterexample cards, epsilon-delta format, cloze PREFERRED (overrides parent CONDITIONAL), `metadataSchemaExtensions` (3 fields: `proof_technique`, `theorem_name`, `proof_prerequisites`), 3 examples |
+| STEM-M statistics + proofs Zod schema | ✅ Updated | `StemMCardSubtypeSchema` +5 subtypes; `StemMMetadataSchema` +6 optional fields (3 statistics + 3 proofs) |
+| Priority 3 sub-hook tests | ✅ Created | 139 new tests: hooks-med-anatomy (37) + hooks-fin-exam-prep (32) + hooks-stem-m-statistics (35) + hooks-stem-m-proofs (35) |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, KO, RU, AR, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology). ARTS uses domain hook + sub-hook (music-theory). Other 7 domains (GENERAL, MEM, SKILL, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`, `buildArtsOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, KO, RU, AR, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology, anatomy). ARTS uses domain hook + sub-hook (music-theory). FIN uses domain hook + sub-hook (exam-prep). STEM-M uses domain hook + sub-hooks (statistics, proofs). Other 4 domains (GENERAL, MEM, SKILL, LAW) are single-hook domains (no sub-hooks). STEM-CS is also single-hook. Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`, `buildArtsOutputSchema(subHook?)`, `buildFinOutputSchema(subHook?)`, `buildStemMOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
 
 ### Enhancement Hook Architecture (Complete)
 
