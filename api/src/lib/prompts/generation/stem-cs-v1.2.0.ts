@@ -181,6 +181,7 @@ export const STEM_CS_OUTPUT_JSON_SCHEMA = {
                 common_mistake: { type: "string" },
                 time_complexity: { type: "string" },
                 space_complexity: { type: "string" },
+                algorithm_class: { type: "string" },
                 related_concepts: { type: "array", items: { type: "string" } },
                 image_recommended: { type: "boolean" },
                 image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }

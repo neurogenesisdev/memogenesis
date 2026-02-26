@@ -99,6 +99,21 @@ describe('STEM-CS Prompt Assembly', () => {
     expect(prompt).toContain('topic::');
   });
 
+  it('contains complexity and algorithm-class tagging patterns', () => {
+    expect(prompt).toContain('complexity::O(n)');
+    expect(prompt).toContain('complexity::O(log n)');
+    expect(prompt).toContain('algo-class::sorting');
+    expect(prompt).toContain('algo-class::graph-traversal');
+    expect(prompt).toContain('algo-class::dynamic-programming');
+  });
+
+  it('contains algorithm_class metadata guidance', () => {
+    expect(prompt).toContain('algorithm_class');
+    expect(prompt).toContain('sorting');
+    expect(prompt).toContain('backtracking');
+    expect(prompt).toContain('Set to null for general CS concepts');
+  });
+
   it('contains all 4 few-shot examples', () => {
     expect(prompt).toContain('output_prediction_list_reference');
     expect(prompt).toContain('gotcha_card_float_comparison');
@@ -208,6 +223,7 @@ describe('buildStemCSOutputSchema', () => {
     expect(metaProps).toHaveProperty('common_mistake');
     expect(metaProps).toHaveProperty('time_complexity');
     expect(metaProps).toHaveProperty('space_complexity');
+    expect(metaProps).toHaveProperty('algorithm_class');
     expect(metaProps).toHaveProperty('image_search_query');
     expect(metaProps).toHaveProperty('image_recommended');
   });

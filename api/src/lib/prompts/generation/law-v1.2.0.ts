@@ -178,6 +178,10 @@ export const LAW_OUTPUT_JSON_SCHEMA = {
                 minority_rule: { type: "string" },
                 related_rules: { type: "array", items: { type: "string" } },
                 bar_tested: { type: "boolean" },
+                mbe_subject: {
+                  type: ["string", "null"],
+                  enum: ["contracts", "torts", "property", "criminal-law", "evidence", "con-law", "civil-procedure", null]
+                },
                 mnemonic: { type: "string" },
                 image_recommended: { type: "boolean" },
                 image_search_query: { type: ["string", "null"], description: "3-8 word English query for Unsplash stock photo, or null" }

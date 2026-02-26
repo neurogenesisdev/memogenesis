@@ -140,7 +140,11 @@ When image_recommended is true, provide a 3-8 word ENGLISH query describing a CO
 Good: "programmer debugging code monitor", "network cables server room"
 Bad: "binary tree" (single term), "algorithm concept" (too generic)
 
-When image_recommended is false, set to null.`,
+When image_recommended is false, set to null.
+
+### algorithm_class: string | null
+Set when the content is about a specific named algorithm or class of algorithms (e.g., "sorting", "graph-traversal", "dynamic-programming", "backtracking", "greedy").
+Set to null for general CS concepts, syntax, or language-specific cards.`,
 
   taggingRules: `## TAGGING CONVENTIONS
 
@@ -150,7 +154,9 @@ Apply 2-4 tags per card:
 - Version (if relevant): \`python::3.11\`, \`javascript::es2022\`
 - Field: \`field::algorithms\`, \`field::data-structures\`, \`field::web-dev\`, \`field::security\`, \`field::databases\`
 - Type: \`type::output-prediction\`, \`type::syntax\`, \`type::gotcha\`, \`type::concept\`, \`type::complexity\`, \`type::comparison\`
-- Topic: \`topic::lists\`, \`topic::async\`, \`topic::sorting\`, \`topic::recursion\``,
+- Topic: \`topic::lists\`, \`topic::async\`, \`topic::sorting\`, \`topic::recursion\`
+- Complexity: \`complexity::O(n)\`, \`complexity::O(log n)\`, \`complexity::O(n^2)\`
+- Algorithm class: \`algo-class::sorting\`, \`algo-class::graph-traversal\`, \`algo-class::dynamic-programming\``,
 
   htmlTemplateOverrides: `### Template: Front with Code (Output Prediction)
 
@@ -181,7 +187,9 @@ Note: Do NOT use \`<ruby>\` tags — those are LANG-domain only.`,
 
   fewShotExamples: FEW_SHOT_EXAMPLES as unknown as FewShotExample[],
 
-  metadataSchemaExtensions: {},
+  metadataSchemaExtensions: {
+    algorithm_class: { type: ['string', 'null'] },
+  },
 };
 
 // ---------------------------------------------------------------------------

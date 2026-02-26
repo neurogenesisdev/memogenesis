@@ -126,7 +126,11 @@ When image_recommended is true, provide a 3-8 word ENGLISH query describing a CO
 Good: "courtroom judge gaveling bench", "lawyer reviewing contract office"
 Bad: "tort" (single term), "legal concept" (too generic)
 
-When image_recommended is false, set to null.`,
+When image_recommended is false, set to null.
+
+### mbe_subject: string | null
+Set when the content covers one of the 7 MBE subjects: contracts, torts, property, criminal-law, evidence, con-law, civil-procedure.
+Set to null for topics outside MBE scope (e.g., tax law, immigration law, employment law).`,
 
   taggingRules: `## TAGGING CONVENTIONS
 
@@ -137,6 +141,7 @@ Apply 2-4 tags per card:
 - Type: \`type::elements\`, \`type::holding\`, \`type::test\`, \`type::definition\`, \`type::distinction\`
 - Source: \`source::case-law\`, \`source::statute\`, \`source::restatement\`, \`source::common-law\`
 - Bar: \`bar-tested\` (for high-yield bar exam topics)
+- MBE: \`mbe::contracts\`, \`mbe::torts\`, \`mbe::evidence\` (for MBE-tested subjects)
 - Topic: \`topic::negligence\`, \`topic::consideration\`, \`topic::hearsay\``,
 
   htmlTemplateOverrides: `### Template: Basic Front
@@ -292,7 +297,12 @@ Note: Do NOT use \`<ruby>\` tags \u2014 those are LANG-domain only.`,
     },
   ] as FewShotExample[],
 
-  metadataSchemaExtensions: {},
+  metadataSchemaExtensions: {
+    mbe_subject: {
+      type: ['string', 'null'],
+      enum: ['contracts', 'torts', 'property', 'criminal-law', 'evidence', 'con-law', 'civil-procedure', null],
+    },
+  },
 };
 
 // ---------------------------------------------------------------------------

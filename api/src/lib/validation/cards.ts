@@ -493,6 +493,7 @@ export const StemCSMetadataSchema = z.object({
   common_mistake: z.string().optional(),
   time_complexity: z.string().optional(),
   space_complexity: z.string().optional(),
+  algorithm_class: z.string().optional(),   // e.g., "sorting", "graph-traversal", "dynamic-programming"
   related_concepts: z.array(z.string()).optional(),
   image_recommended: z.boolean().optional(),
   image_search_query: z.string().nullish(),
@@ -768,6 +769,7 @@ export const LawMetadataSchema = z.object({
   minority_rule: z.string().optional(),
   related_rules: z.array(z.string()).optional(),
   bar_tested: z.boolean().optional(),
+  mbe_subject: z.enum(['contracts', 'torts', 'property', 'criminal-law', 'evidence', 'con-law', 'civil-procedure']).nullish(),
   mnemonic: z.string().optional(),
   image_recommended: z.boolean().optional(),
   image_search_query: z.string().nullish(),

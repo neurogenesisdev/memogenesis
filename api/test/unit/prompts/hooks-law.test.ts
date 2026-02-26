@@ -90,6 +90,18 @@ describe('LAW Prompt Assembly', () => {
     expect(prompt).toContain('source::case-law');
   });
 
+  it('contains MBE tagging pattern', () => {
+    expect(prompt).toContain('mbe::contracts');
+    expect(prompt).toContain('mbe::torts');
+    expect(prompt).toContain('mbe::evidence');
+  });
+
+  it('contains mbe_subject metadata guidance', () => {
+    expect(prompt).toContain('mbe_subject');
+    expect(prompt).toContain('7 MBE subjects');
+    expect(prompt).toContain('Set to null for topics outside MBE scope');
+  });
+
   it('contains image recommendation rules', () => {
     expect(prompt).toContain('image_recommended');
     expect(prompt).toContain('image_search_query');
@@ -202,12 +214,25 @@ describe('buildLawOutputSchema', () => {
     const metaProps = cardProps['law_metadata']['properties'];
     expect(metaProps).toHaveProperty('jurisdiction');
     expect(metaProps).toHaveProperty('bar_tested');
+    expect(metaProps).toHaveProperty('mbe_subject');
     expect(metaProps).toHaveProperty('citation');
     expect(metaProps).toHaveProperty('elements');
     expect(metaProps).toHaveProperty('majority_rule');
     expect(metaProps).toHaveProperty('minority_rule');
     expect(metaProps).toHaveProperty('image_search_query');
     expect(metaProps).toHaveProperty('image_recommended');
+  });
+
+  it('law_metadata mbe_subject has enum with 7 MBE subjects', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const s = schema as any;
+    const metaProps = s['properties']['cards']['items']['properties']['law_metadata']['properties'];
+    const mbeSubject = metaProps['mbe_subject'];
+    expect(mbeSubject.enum).toContain('contracts');
+    expect(mbeSubject.enum).toContain('torts');
+    expect(mbeSubject.enum).toContain('evidence');
+    expect(mbeSubject.enum).toContain('con-law');
+    expect(mbeSubject.enum).toContain(null);
   });
 
   it('law_metadata requires jurisdiction', () => {
