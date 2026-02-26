@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-22 (Session 42 — Audit fix Sessions 3-5: Contracts, reliability, cleanup)*
+*Last updated: 2026-02-26 (Session 43 — Korean + Russian LANG sub-hooks)*
 
 ---
 
@@ -165,11 +165,13 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Component | Status | Notes |
 |-----------|--------|-------|
 | Hook type system | ✅ Created | `src/lib/prompts/hooks/types.ts` — `DomainHook`, `LangHook`, `FewShotExample`, `MismatchWarning` |
-| Language detection | ✅ Created | `src/lib/prompts/hooks/detection.ts` — Unicode-block detectors (JA, ZH, KO, Devanagari, Arabic) |
+| Language detection | ✅ Created | `src/lib/prompts/hooks/detection.ts` — Unicode-block detectors (JA, ZH, KO, Devanagari, Arabic, Cyrillic) |
 | Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly |
 | Hook registry | ✅ Created | `src/lib/prompts/hooks/hook-registry.ts` — `getHook()`, `getHookOptionsForUI()`, `detectHookMismatch()` |
 | LANG domain hook | ✅ Created | `src/lib/prompts/hooks/lang/lang-domain-hook.ts` — language-universal rules, schema builder, `image_search_query` in JSON Schema |
 | Japanese sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ja.ts` — furigana (explicit section enumeration), JLPT, ruby annotations, 6 examples with `image_search_query` |
+| Korean sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ko.ts` — TOPIK 1-6, speech levels, particle alternation, Hanja, Revised Romanization, 6 examples with `image_search_query` |
+| Russian sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ru.ts` — CEFR A1-C2, stress marks (U+0301), verbal aspect, 6 grammatical cases, gender, scientific transliteration, 6 examples with `image_search_query` |
 | Default CEFR sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/default.ts` — romanization, IPA, CEFR A1-C2, 3 examples with `image_search_query` |
 | LANGv2 schemas | ✅ Created | `src/lib/validation/cards.ts` — `LANGv2MetadataSchema` (includes `image_search_query`), `LANGv2CardSchema`, `LANGv2GenerateOutputSchema` |
 | LANGv2 validator | ✅ Created | `src/services/cardValidator.ts` — `validateLANGv2Card()`, `filterAndValidateLANGv2Cards()`, `syncImageFieldsAcrossPairs()` |
@@ -200,7 +202,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | MED pathology Zod schema | ✅ Updated | `MedMetadataSchema` — 3 additional optional fields: `system`, `buzzword`, `classic_presentation` |
 | MED parent hook cleanup | ✅ Done | `displayName` → "Medical (General)", removed SUB-DOMAIN ROUTING block, removed pharmacology/pathology card rules from `cardTypeRules` |
 
-**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology). Other 8 domains (GENERAL, MEM, SKILL, ARTS, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
+**Architecture**: Master base (universal SRS rules) + domain hook + optional sub-hook. LANG uses domain hook + sub-hooks (JA, ZH, KO, RU, default CEFR). MED uses domain hook + sub-hooks (pharmacology, pathology). Other 8 domains (GENERAL, MEM, SKILL, ARTS, LAW, FIN, STEM-CS, STEM-M) are single-hook domains (no sub-hooks). Non-LANG sub-hooks use `metadataSchemaExtensions` on `DomainHook` — merged into the parent's JSON Schema via deep-clone at runtime (`buildMedOutputSchema(subHook?)`). All 10 domains use hook architecture — no monolithic prompts remain in the generation registry. Assembled prompts eliminate duplicated universal rules (~19-32% size reduction). Monolithic v1.2.0 files are preserved as reference (constants and helpers are still imported by hooks).
 
 ### Enhancement Hook Architecture (Complete)
 

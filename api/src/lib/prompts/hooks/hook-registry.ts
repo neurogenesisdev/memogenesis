@@ -9,6 +9,8 @@ import type { DomainHook, MismatchWarning } from './types';
 import { detectAllLanguages } from './detection';
 import { JA_HOOK } from './lang/ja';
 import { ZH_HOOK } from './lang/zh';
+import { KO_HOOK } from './lang/ko';
+import { RU_HOOK } from './lang/ru';
 import { DEFAULT_LANG_HOOK } from './lang/default';
 import { GENERAL_DOMAIN_HOOK } from './general/general-domain-hook';
 import { MEM_DOMAIN_HOOK } from './mem/mem-domain-hook';
@@ -36,6 +38,8 @@ function registerHook(hook: DomainHook): void {
 // Register all hooks
 registerHook(JA_HOOK);
 registerHook(ZH_HOOK);
+registerHook(KO_HOOK);
+registerHook(RU_HOOK);
 registerHook(DEFAULT_LANG_HOOK);
 registerHook(GENERAL_DOMAIN_HOOK);
 registerHook(MEM_DOMAIN_HOOK);

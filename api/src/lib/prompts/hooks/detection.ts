@@ -109,6 +109,21 @@ export function detectArabicScript(content: string): number {
 }
 
 /**
+ * Detect Cyrillic script content (Russian, Ukrainian, Serbian, Bulgarian, etc.).
+ * Cyrillic block: U+0400-U+04FF.
+ */
+export function detectCyrillic(content: string): number {
+  const total = nonWhitespaceLength(content);
+  if (total === 0) return 0;
+
+  const cyrillicCount = countMatches(content, /[\u0400-\u04ff]/g);
+  if (cyrillicCount === 0) return 0;
+
+  const ratio = cyrillicCount / total;
+  return Math.min(0.90, ratio * 1.2);
+}
+
+/**
  * Detection result for a single language.
  */
 export interface DetectionResult {
@@ -130,6 +145,7 @@ export function detectAllLanguages(
     { langCode: 'ko', detect: detectKorean },
     { langCode: 'hi', detect: detectDevanagari },
     { langCode: 'ar', detect: detectArabicScript },
+    { langCode: 'ru', detect: detectCyrillic },
   ];
 
   return detectors

@@ -120,6 +120,13 @@ export const LANGv2MetadataSchema = z.object({
   proficiency_level: z.string().nullable(),
   jlpt_level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).nullish(), // backwards-compatible alias
   hsk_level: z.enum(['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6', 'HSK 7-9']).nullish(),
+  topik_level: z.enum(['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6']).nullish(),
+  speech_level: z.enum(['해요체', '합쇼체', '해체', '하게체', '하오체', '해라체']).nullish(),
+  hanja_form: z.string().nullish(),
+  aspect: z.enum(['perfective', 'imperfective']).nullish(),
+  aspect_pair: z.string().nullish(),
+  case_form: z.string().nullish(),
+  gender: z.enum(['masculine', 'feminine', 'neuter']).nullish(),
   word_type: z.enum(['vocab', 'grammar', 'expression']).optional(),
   audio_recommended: z.boolean().optional(),
   image_recommended: z.boolean().optional(),
