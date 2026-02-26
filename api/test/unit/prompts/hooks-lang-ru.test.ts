@@ -71,7 +71,7 @@ describe('RU Hook Registry', () => {
 
   it('getHookOptionsForUI includes ru along with ja, zh, ko, and default', () => {
     const options = getHookOptionsForUI('lang');
-    expect(options).toHaveLength(5);
+    expect(options).toHaveLength(6);
     const keys = options.map((o) => o.key);
     expect(keys).toContain('ja');
     expect(keys).toContain('zh');

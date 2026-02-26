@@ -39,12 +39,13 @@ describe('Hook Registry', () => {
 
   it('getHookOptionsForUI returns all hooks for lang domain', () => {
     const options = getHookOptionsForUI('lang');
-    expect(options).toHaveLength(5);
+    expect(options).toHaveLength(6);
     const keys = options.map((o) => o.key);
     expect(keys).toContain('ja');
     expect(keys).toContain('zh');
     expect(keys).toContain('ko');
     expect(keys).toContain('ru');
+    expect(keys).toContain('ar');
     expect(keys).toContain('default');
     // Each option has displayName
     for (const opt of options) {

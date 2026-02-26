@@ -71,7 +71,7 @@ describe('ZH Hook Registry', () => {
 
   it('getHookOptionsForUI includes zh along with ja and default', () => {
     const options = getHookOptionsForUI('lang');
-    expect(options).toHaveLength(5);
+    expect(options).toHaveLength(6);
     const keys = options.map((o) => o.key);
     expect(keys).toContain('ja');
     expect(keys).toContain('zh');
