@@ -1266,6 +1266,9 @@ export const LibraryQuerySchema = z.object({
   search: z.string().max(200).optional(),
   sort: z.enum(['created_at', 'updated_at', 'domain']).default('created_at'),
   order: z.enum(['asc', 'desc']).default('desc'),
+  tag: z.string().max(100).optional(),
+  created_after: z.string().datetime().optional(),
+  created_before: z.string().datetime().optional(),
 });
 
 export type LibraryQuery = z.infer<typeof LibraryQuerySchema>;
@@ -1283,3 +1286,24 @@ export const DeleteCardParamsSchema = z.object({
 export const BulkDeleteRequestSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(100),
 });
+
+/**
+ * Path params for PATCH /cards/:id.
+ */
+export const UpdateCardParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+/**
+ * Body for PATCH /cards/:id (partial update).
+ */
+export const UpdateCardBodySchema = z.object({
+  front: z.string().min(1).optional(),
+  back: z.string().min(1).optional(),
+  tags: z.array(z.string()).optional(),
+  notes: z.string().optional(),
+  domain: CardDomainSchema.optional(),
+  product_source: ProductSourceSchema,
+}).strict();
+
+export type UpdateCardBody = z.infer<typeof UpdateCardBodySchema>;

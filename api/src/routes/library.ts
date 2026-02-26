@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
 import { createSupabaseAdminClient } from '../lib/supabase';
-import { LibraryQuerySchema, DeleteCardParamsSchema, BulkDeleteRequestSchema } from '../lib/validation/cards';
+import { LibraryQuerySchema, DeleteCardParamsSchema, BulkDeleteRequestSchema, UpdateCardParamsSchema, UpdateCardBodySchema } from '../lib/validation/cards';
 
 export const libraryRoutes = new Hono<{
   Bindings: Env;
@@ -29,6 +29,9 @@ libraryRoutes.get('/', async (c) => {
     search: c.req.query('search'),
     sort: c.req.query('sort'),
     order: c.req.query('order'),
+    tag: c.req.query('tag'),
+    created_after: c.req.query('created_after'),
+    created_before: c.req.query('created_before'),
   });
 
   if (!parsed.success) {
@@ -43,7 +46,7 @@ libraryRoutes.get('/', async (c) => {
     );
   }
 
-  const { page, limit, domain, search, sort, order } = parsed.data;
+  const { page, limit, domain, search, sort, order, tag, created_after, created_before } = parsed.data;
   const offset = (page - 1) * limit;
 
   const supabase = createSupabaseAdminClient(c.env);
@@ -61,6 +64,18 @@ libraryRoutes.get('/', async (c) => {
 
   if (search) {
     query = query.or(`front.ilike.%${search}%,back.ilike.%${search}%`);
+  }
+
+  if (tag) {
+    query = query.contains('tags', [tag]);
+  }
+
+  if (created_after) {
+    query = query.gte('created_at', created_after);
+  }
+
+  if (created_before) {
+    query = query.lte('created_at', created_before);
   }
 
   query = query.order(sort, { ascending: order === 'asc' }).range(offset, offset + limit - 1);
@@ -85,6 +100,91 @@ libraryRoutes.get('/', async (c) => {
       total_pages: Math.ceil((count ?? 0) / limit),
     },
   });
+});
+
+/**
+ * PATCH /cards/:id — update a single card
+ */
+libraryRoutes.patch('/:id', async (c) => {
+  const requestId = c.get('requestId');
+  const userId = c.get('userId');
+
+  if (!userId) {
+    return c.json(
+      { request_id: requestId, error: 'Authentication required', code: 'UNAUTHORIZED' },
+      401,
+    );
+  }
+
+  // Validate path param
+  const paramsParsed = UpdateCardParamsSchema.safeParse({ id: c.req.param('id') });
+  if (!paramsParsed.success) {
+    return c.json(
+      { request_id: requestId, error: 'Invalid card ID', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
+
+  // Parse body
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      { request_id: requestId, error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
+
+  const bodyParsed = UpdateCardBodySchema.safeParse(body);
+  if (!bodyParsed.success) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Validation failed',
+        code: 'VALIDATION_ERROR',
+        details: { issues: bodyParsed.error.issues },
+      },
+      400,
+    );
+  }
+
+  // Build partial update object — only include fields that were provided
+  const { front, back, tags, notes, domain } = bodyParsed.data;
+  const updates: Record<string, unknown> = {};
+  if (front !== undefined) updates['front'] = front;
+  if (back !== undefined) updates['back'] = back;
+  if (tags !== undefined) updates['tags'] = tags;
+  if (notes !== undefined) updates['notes'] = notes;
+  if (domain !== undefined) updates['domain'] = domain;
+  updates['updated_at'] = new Date().toISOString();
+
+  const supabase = createSupabaseAdminClient(c.env);
+
+  const { data, error, count } = await supabase
+    .from('cards')
+    .update(updates, { count: 'exact' })
+    .eq('id', paramsParsed.data.id)
+    .eq('user_id', userId)
+    .eq('is_deleted', false)
+    .select('*')
+    .single();
+
+  if (error || count === 0) {
+    if (count === 0 || error?.code === 'PGRST116') {
+      return c.json(
+        { request_id: requestId, error: 'Card not found', code: 'NOT_FOUND' },
+        404,
+      );
+    }
+    console.error('[library] Update failed', { userId, cardId: paramsParsed.data.id, error: error?.message });
+    return c.json(
+      { request_id: requestId, error: 'Failed to update card', code: 'INTERNAL_ERROR' },
+      500,
+    );
+  }
+
+  return c.json({ request_id: requestId, card: data });
 });
 
 /**
@@ -175,9 +275,9 @@ libraryRoutes.delete('/', async (c) => {
 
   const supabase = createSupabaseAdminClient(c.env);
 
-  const { error } = await supabase
+  const { error, count } = await supabase
     .from('cards')
-    .update({ is_deleted: true })
+    .update({ is_deleted: true }, { count: 'exact' })
     .in('id', parsed.data.ids)
     .eq('user_id', userId)
     .eq('is_deleted', false);
@@ -190,5 +290,5 @@ libraryRoutes.delete('/', async (c) => {
     );
   }
 
-  return c.json({ request_id: requestId, deleted: true, count: parsed.data.ids.length });
+  return c.json({ request_id: requestId, deleted: true, count: count ?? 0 });
 });

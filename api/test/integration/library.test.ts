@@ -118,7 +118,7 @@ async function createTestApp() {
 function mockSelectChain(data: unknown[], count: number) {
   const result = Promise.resolve({ data, count, error: null });
   const chainProxy: Record<string, unknown> = {};
-  const methods = ['select', 'eq', 'or', 'order', 'range', 'ilike', 'in'];
+  const methods = ['select', 'eq', 'or', 'order', 'range', 'ilike', 'in', 'contains', 'gte', 'lte'];
   for (const m of methods) {
     chainProxy[m] = () => new Proxy(chainProxy, { get: (_t, p) => chainProxy[p as string] });
   }
@@ -134,11 +134,30 @@ function mockSelectChain(data: unknown[], count: number) {
 interface LibraryResponseBody {
   request_id?: string;
   cards?: unknown[];
+  card?: Record<string, unknown>;
   pagination?: { page: number; limit: number; total: number; total_pages: number };
   error?: string;
   code?: string;
   deleted?: boolean;
   count?: number;
+}
+
+// Mock chain builder for update+select (PATCH uses .update().eq().eq().eq().select().single())
+function mockUpdateSelectChain(data: unknown | null, count: number, error: unknown = null) {
+  const result = Promise.resolve({ data, count, error });
+  return {
+    update: () => ({
+      eq: () => ({
+        eq: () => ({
+          eq: () => ({
+            select: () => ({
+              single: () => result,
+            }),
+          }),
+        }),
+      }),
+    }),
+  };
 }
 
 // --- Tests ---
@@ -280,7 +299,7 @@ describe('DELETE /cards — bulk delete', () => {
       update: () => ({
         in: () => ({
           eq: () => ({
-            eq: () => Promise.resolve({ error: null }),
+            eq: () => Promise.resolve({ error: null, count: 2 }),
           }),
         }),
       }),
@@ -333,6 +352,267 @@ describe('DELETE /cards — bulk delete', () => {
         headers: { 'Content-Type': 'application/json' },
         body: 'not json',
       }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns actual matched count, not requested count', async () => {
+    // Request 3 IDs but only 1 actually matched (the others were already deleted or don't exist)
+    mockSupabase.from.mockReturnValue({
+      update: () => ({
+        in: () => ({
+          eq: () => ({
+            eq: () => Promise.resolve({ error: null, count: 1 }),
+          }),
+        }),
+      }),
+    });
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ids: [
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+            '33333333-3333-4333-8333-333333333333',
+          ],
+        }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.deleted).toBe(true);
+    // Should return actual matched count (1), not requested count (3)
+    expect(json.count).toBe(1);
+  });
+});
+
+describe('PATCH /cards/:id — update card', () => {
+  const UPDATED_CARD = {
+    ...MOCK_CARDS[0],
+    front: 'Updated front',
+    back: 'Updated back',
+    tags: ['biology', 'updated'],
+    notes: 'Some notes',
+    updated_at: '2026-02-24T00:00:00Z',
+  };
+
+  it('successful full update (all fields)', async () => {
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(UPDATED_CARD, 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          front: 'Updated front',
+          back: 'Updated back',
+          tags: ['biology', 'updated'],
+          notes: 'Some notes',
+          domain: 'general',
+          product_source: 'web_app',
+        }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.request_id).toBeDefined();
+    expect(json.card).toBeDefined();
+    expect(json.card?.['front']).toBe('Updated front');
+  });
+
+  it('successful partial update (only front)', async () => {
+    const partialCard = { ...MOCK_CARDS[0], front: 'New front only' };
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(partialCard, 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          front: 'New front only',
+          product_source: 'web_app',
+        }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.card).toBeDefined();
+    expect(json.card?.['front']).toBe('New front only');
+  });
+
+  it('returns 404 for nonexistent card (count=0)', async () => {
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(null, 0, { code: 'PGRST116', message: 'no rows' }));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/99999999-9999-4999-8999-999999999999', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ front: 'test', product_source: 'web_app' }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(404);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('NOT_FOUND');
+  });
+
+  it('returns 400 for invalid UUID', async () => {
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/not-a-uuid', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ front: 'test', product_source: 'web_app' }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns 400 for invalid JSON body', async () => {
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'not json',
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns 400 for missing product_source', async () => {
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ front: 'test' }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns 400 for extra unknown field (.strict())', async () => {
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ front: 'test', product_source: 'web_app', user_id: 'hacked' }),
+      }),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('GET /cards — enhanced filters', () => {
+  it('filter by tag returns matching cards', async () => {
+    mockSupabase.from.mockReturnValue(mockSelectChain([MOCK_CARDS[1]], 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards?tag=jlpt%3A%3An5'),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.cards).toHaveLength(1);
+  });
+
+  it('filter by created_after', async () => {
+    mockSupabase.from.mockReturnValue(mockSelectChain([MOCK_CARDS[1]], 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards?created_after=2026-02-23T00:30:00Z'),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.cards).toHaveLength(1);
+  });
+
+  it('filter by created_before', async () => {
+    mockSupabase.from.mockReturnValue(mockSelectChain([MOCK_CARDS[0]], 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards?created_before=2026-02-23T00:30:00Z'),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.cards).toHaveLength(1);
+  });
+
+  it('combined tag + domain + date range filters', async () => {
+    mockSupabase.from.mockReturnValue(mockSelectChain([MOCK_CARDS[1]], 1));
+
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards?domain=lang&tag=jlpt%3A%3An5&created_after=2026-02-22T00:00:00Z&created_before=2026-02-24T00:00:00Z'),
+      TEST_ENV,
+      createMockExecutionContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as LibraryResponseBody;
+    expect(json.cards).toHaveLength(1);
+  });
+
+  it('returns 400 for invalid created_after (not ISO datetime)', async () => {
+    const app = await createTestApp();
+    const res = await app.fetch(
+      new Request('http://localhost/cards?created_after=not-a-date'),
       TEST_ENV,
       createMockExecutionContext(),
     );
