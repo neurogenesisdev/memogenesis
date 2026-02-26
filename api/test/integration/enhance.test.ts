@@ -22,7 +22,15 @@ vi.mock('../../src/lib/supabase', () => ({
 const mockFetch = vi.fn();
 
 beforeAll(async () => {
-  // Warm up dynamic imports to avoid cold-start timeout on first test
+  // Pre-warm dynamic imports so the first test doesn't timeout.
+  // createTestApp() triggers route registration and prompt loading, which
+  // involves heavy dynamic imports. Under full-suite concurrency (54 files),
+  // workerd on Windows has limited connection capacity and these imports can
+  // take >10s — exceeding the default test timeout. The app instance created
+  // here is discarded; each test calls createTestApp() itself. This block
+  // exists solely to shift the import cost into beforeAll's 30s budget.
+  // Verified: removing this causes the first test to timeout at ~10.4s in
+  // the full suite, while passing in isolation (Session 46).
   await createTestApp();
 }, 30_000);
 
