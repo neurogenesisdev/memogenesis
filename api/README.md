@@ -183,8 +183,10 @@ docs/
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start local dev server (`wrangler dev --local`) |
-| `npm run test` | Run tests (`vitest`) |
-| `npm run test:coverage` | Run tests with coverage |
+| `npm run test` | Run all tests (`vitest`) |
+| `npm run test:unit` | Run unit tests only (Node pool) |
+| `npm run test:integration` | Run integration tests only (Workers pool) |
+| `npm run test:coverage` | Run all tests with coverage |
 | `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
 | `npm run lint` | ESLint check |
 | `npm run lint:fix` | ESLint with auto-fix |

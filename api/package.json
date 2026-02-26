@@ -7,6 +7,8 @@
     "dev": "wrangler dev --local",
     "build": "wrangler deploy --dry-run",
     "test": "vitest",
+    "test:unit": "vitest --project unit",
+    "test:integration": "vitest --project integration",
     "test:coverage": "vitest --coverage",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",

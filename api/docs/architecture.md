@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-26 (Session 47 — Priority 3 sub-hooks)*
+*Last updated: 2026-02-26 (Session 48 — Test suite split)*
 
 ---
 
@@ -389,6 +389,25 @@ CREATE TABLE public.generation_requests (
 | `vitest` | 3.2.4 | 4.0.18 | `@cloudflare/vitest-pool-workers` 0.12.x declares `vitest: 2.0.x–3.2.x` peer dep. Vitest 4 removed `vitest/execute` entry point, requiring a pool-workers rewrite. Cloudflare PR [workers-sdk#11632](https://github.com/cloudflare/workers-sdk/pull/11632) (55 commits, updated 2026-02-25) in progress. See `docs/backlog.md` § "Vitest 3→4 upgrade" for migration notes. |
 
 **Note**: Tests and production both use `compatibilityDate: '2026-01-26'`. The vitest/pool-workers/wrangler stack was upgraded on 2026-02-25 (`vitest` 2.x → 3.2.x, `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x, `wrangler` 4.63 → 4.68) to fix Windows `workerd` concurrency failures (`ConnectEx` errors at ~25+ concurrent test files). See `docs/backlog.md` § Testing Infrastructure for details. Zod was upgraded from 3.x to 4.x on 2026-02-25.
+
+## Test Infrastructure
+
+The test suite uses vitest 3.2's `projects[]` array to split into two pools within a single `vitest.config.ts`:
+
+| Project | Pool | Files | Tests | Purpose |
+|---------|------|-------|-------|---------|
+| `unit` | Node.js (default) | 50 | ~1528 | Pure function tests with manual mocking — no workerd overhead |
+| `integration` | `@cloudflare/vitest-pool-workers` (workerd) | 8 | ~118 | Route handler tests requiring Hono app + middleware + bindings |
+
+**Why**: All 58 files previously ran through workerd. On Windows, workerd uses loopback TCP connections that hit a concurrency ceiling (~25 files), causing integration test `beforeAll` warmup hooks to timeout under full-suite load. Splitting to Node pool for unit tests eliminates TCP contention entirely.
+
+**Commands**:
+- `npm run test` — runs both projects (58 files, ~1646 tests)
+- `npm run test:unit` — unit project only (fast, Node pool)
+- `npm run test:integration` — integration project only (Workers pool)
+- `npm run test:coverage` — both projects with coverage merging
+
+**Config details**: The unit project uses `extends: true` to inherit root `globals`, `testTimeout`, and `coverage`. The integration project uses `defineWorkersProject()` with explicit config because it needs full control of pool options (resolve conditions, main fields). Integration test warmup `beforeAll` blocks are still required — they pre-warm dynamic imports for route registration and prompt loading.
 
 ---
 

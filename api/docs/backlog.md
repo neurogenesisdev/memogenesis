@@ -96,15 +96,14 @@ These were previously in the sub-hook backlog but are better implemented as meta
 
 **Action**: Do nothing now. Revisit when pool-workers ships a vitest 4–compatible release.
 
-### Windows workerd concurrency failure (resolved)
+### Windows workerd concurrency failure (fully resolved)
 
-**Problem**: Running the full test suite (`npx vitest run`, 49 files) on Windows failed with `ERR_RUNTIME_FAILURE`. The `workerd` runtime uses loopback TCP connections to resolve Node modules, and Windows `ConnectEx()` refuses connections when too many test files run concurrently (threshold: ~25-26 files). The error originates in `kj/async-io-win32.c++:294`.
+**Problem**: Running the full test suite on Windows through workerd hit a TCP concurrency ceiling (~25 files). Integration tests (`cards.test.ts`, `enhance.test.ts`) timed out during `beforeAll` warmup when 50+ unit test files competed for workerd loopback connections.
 
-**Root cause**: `@cloudflare/vitest-pool-workers@0.5.x` bundles `miniflare@3` + an older `workerd` binary. The loopback TCP socket pool exhausts Windows connection limits under concurrent load.
+**Root cause**: All test files ran through `@cloudflare/vitest-pool-workers` (workerd runtime), but only 8 integration tests actually need workerd. The 50 unit tests are pure function tests with manual mocking.
 
-**Resolution**: Upgraded `@cloudflare/vitest-pool-workers` 0.5.x → 0.12.x (bundles `miniflare@4` + newer `workerd`), `vitest` 2.x → 3.2.x, and aligned `compatibilityDate` to `2026-01-26`.
+**Resolution (Session 48)**: Split test suite using vitest 3.2's `projects[]` array in a single `vitest.config.ts`:
+- **Unit project** (50 files) → Node.js pool — no workerd TCP overhead
+- **Integration project** (8 files) → Workers pool — well under the ~25-file threshold
 
-**Alternative mitigations considered** (in case of regression):
-1. **Split vitest configs** — separate `vitest.config.ts` (unit) and `vitest.integration.config.ts` (integration) to run in two batches, keeping each under the ~25-file threshold
-2. **Windows TCP tuning** — increase `MaxUserPort` (default 5000 → 65534) and decrease `TcpTimedWaitDelay` (default 240s → 30s) via registry edits at `HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`
-3. **singleWorker mode** — set `poolOptions.workers.singleWorker: true` in vitest config (serializes all tests, much slower)
+Previous partial fix (Session 20): Upgraded pool-workers 0.5.x → 0.12.x, vitest 2.x → 3.2.x, aligned `compatibilityDate`. This raised the threshold but didn't eliminate the root cause (all files still ran through workerd).

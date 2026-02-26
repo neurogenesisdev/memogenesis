@@ -2,7 +2,7 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains).
+- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool.
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: Sandbox `acct_1Szh7eALd6l7U7J9` ("New business sandbox")
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
@@ -35,8 +35,10 @@ Serverless API powering AI flashcard generation, enhancement, TTS/images, and us
 ## Commands
 ```bash
 npm run dev                    # wrangler dev --local
-npm run test                   # vitest
-npm run test:coverage          # vitest --coverage
+npm run test                   # vitest (both unit + integration projects)
+npm run test:unit              # vitest --project unit (Node pool, fast)
+npm run test:integration       # vitest --project integration (Workers pool)
+npm run test:coverage          # vitest --coverage (both projects)
 npm run typecheck              # tsc --noEmit
 npm run lint                   # eslint src/
 npm run lint:fix               # eslint src/ --fix
