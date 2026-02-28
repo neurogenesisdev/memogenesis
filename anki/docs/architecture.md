@@ -2,13 +2,13 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-22 (Session 24 — audit fix: dead code, main thread, temp file)*
+*Last updated: 2026-02-28 (Session 25 — doc alignment with PRD/CLAUDE.md)*
 
 ---
 
 ## Overview
 
-Anki add-on for AI-powered card generation and enhancement. Communicates with the Flashcard Tools Backend to generate cards from content, add context, tags, formatting fixes, TTS audio, and images.
+Anki add-on for AI-powered card generation and enhancement. Part of the Memogenesis ecosystem. Communicates with the Flashcard Tools Backend to generate cards from content, add context, tags, formatting fixes, TTS audio, and images.
 
 ## System Diagram
 
@@ -56,7 +56,6 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
                           │ /cards/enhance       │
                           │ /assets/tts          │
                           │ /assets/image        │
-                          │ /usage/current       │
                           └──────────────────────┘
 ```
 
@@ -66,7 +65,7 @@ Anki add-on for AI-powered card generation and enhancement. Communicates with th
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Add-on skeleton | ✅ Done | `__init__.py`, `manifest.json`, `config.json`, `config.md` |
+| Add-on skeleton | ✅ Done | `__init__.py`, `config.json`, `config.md` |
 | Configuration management | ✅ Done | `src/utils/config.py` — `AddonConfig` with test factory |
 | API client | ✅ Done | `src/api/client.py` — 401→refresh→retry, 429 retry, error mapping, timeout vs connection logging |
 | Auth module | ✅ Done | `src/api/auth.py` — `login()`, `logout()`, `verify_auth()` |

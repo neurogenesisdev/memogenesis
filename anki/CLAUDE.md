@@ -44,7 +44,6 @@ The add-on consumes the Flashcard Tools Backend (see PRD.md for full contracts).
 | `/assets/tts` | POST | Individual TTS generation |
 | `/assets/tts/:cacheKey` | GET | Stream cached TTS audio |
 | `/assets/image` | POST | Image search |
-| `/usage/current` | GET | Display usage in UI |
 
 ### Error Handling Contract
 | Code | HTTP | Add-on Behavior |
@@ -83,7 +82,7 @@ mypy src/
 python tools/package.py         # Creates .ankiaddon file
 
 # Install for development (symlink to Anki addons folder)
-# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\Users\luisw\projects\flashcard-anki"
+# Windows: mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\Users\luisw\projects\flashcard-tools\flashcard-anki"
 # Linux/Mac: ln -s $(pwd) ~/Library/Application\ Support/Anki2/addons21/flashcard-anki
 ```
 
