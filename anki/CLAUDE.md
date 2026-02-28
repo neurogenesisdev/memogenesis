@@ -3,9 +3,9 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 
 ## Current Status
 - **Phase**: Feature-complete + audit hardened
-- **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-5 complete)
+- **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-7b complete)
 - **Audit**: All 14 findings resolved (8 sessions). See `../../docs/audit-findings.md` for details.
-- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
+- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context. Also check PRD.md status line for cross-project progress.
 
 ## Next Session Tasks
 1. **Manual smoke test** — Enhance cards with TTS + images → verify no UI freeze during downloads
