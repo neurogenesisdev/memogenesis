@@ -2,13 +2,13 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-28 (Session 50 — user_guidance + GDPR account endpoints)*
+*Last updated: 2026-02-28 (Session 51 — doc alignment with PRD restructuring)*
 
 ---
 
 ## Overview
 
-Serverless API for AI flashcard generation, enhancement, TTS/images, and billing. Deployed on Cloudflare Workers.
+Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and billing. Deployed on Cloudflare Workers.
 
 ## System Diagram
 
@@ -254,9 +254,9 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | Enhancement registry | ✅ Done | `src/lib/prompts/enhancement/index.ts` — `getEnhancementConfig()` replaces switch statement |
 | Route split | ✅ Done | `cards.ts` (981 lines) → `generate.ts` + `enhance.ts` + thin router (13 lines) |
 
-### Phase 7: Billing (In Progress)
+### Phase 5b: Billing (Complete)
 
-Phase 6 (Export) postponed until browser extension/Android app — Anki add-on uses AnkiConnect.
+Phase 5a (Export) postponed — client-side .apkg generation makes server endpoint unnecessary.
 
 | Component | Status | Notes |
 |-----------|--------|-------|
@@ -333,6 +333,36 @@ CREATE TABLE public.generation_requests (
 );
 ```
 
+### cards
+
+```sql
+CREATE TABLE cards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  generation_request_id TEXT NOT NULL,
+  front TEXT NOT NULL,
+  back TEXT NOT NULL,
+  card_type TEXT NOT NULL CHECK (card_type IN ('basic', 'cloze')),
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  notes TEXT NOT NULL DEFAULT '',
+  source_quote TEXT NOT NULL DEFAULT '',
+  domain TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}',
+  confidence_scores JSONB NOT NULL DEFAULT '{}',
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Indexes
+CREATE INDEX idx_cards_user_created ON cards (user_id, created_at DESC);
+CREATE INDEX idx_cards_user_domain ON cards (user_id, domain) WHERE NOT is_deleted;
+CREATE INDEX idx_cards_generation_request ON cards (generation_request_id);
+
+-- RLS policies: select/insert/update/delete own rows (auth.uid() = user_id)
+-- Auto-update updated_at trigger on UPDATE
+```
+
 ## API Endpoints
 
 | Endpoint | Method | Auth | Phase | Status |
@@ -348,17 +378,16 @@ CREATE TABLE public.generation_requests (
 | `/assets/tts` | POST | Yes | 4 | ✅ |
 | `/assets/tts/:cacheKey` | GET | Yes | 4 | ✅ |
 | `/assets/image` | POST | Yes | 4 | ✅ |
-| `/cards` | GET | Yes | Web | ✅ |
-| `/cards/:id` | PATCH | Yes | Web | ✅ |
-| `/cards/:id` | DELETE | Yes | Web | ✅ |
-| `/cards` | DELETE | Yes | Web | ✅ |
-| `/account` | DELETE | Yes | Web | ✅ |
-| `/account/export` | GET | Yes | Web | ✅ |
-| `/export/cards` | POST | Yes | 6 | ⏳ |
-| `/usage/current` | GET | Yes | 7 | ✅ |
-| `/billing/checkout` | POST | Yes | 7 | ✅ |
-| `/billing/portal` | GET | Yes | 7 | ✅ |
-| `/billing/webhook` | POST | No (Stripe sig) | 7 | ✅ |
+| `/cards` | GET | Yes | 6 | ✅ |
+| `/cards/:id` | PATCH | Yes | 6 | ✅ |
+| `/cards/:id` | DELETE | Yes | 6 | ✅ |
+| `/cards` | DELETE | Yes | 6 | ✅ |
+| `/account` | DELETE | Yes | 6 | ✅ |
+| `/account/export` | GET | Yes | 6 | ✅ |
+| `/usage/current` | GET | Yes | 5b | ✅ |
+| `/billing/checkout` | POST | Yes | 5b | ✅ |
+| `/billing/portal` | GET | Yes | 5b | ✅ |
+| `/billing/webhook` | POST | No (Stripe sig) | 5b | ✅ |
 
 ## Environment Variables
 
@@ -370,8 +399,8 @@ CREATE TABLE public.generation_requests (
 | ANTHROPIC_API_KEY | Yes | 2 | Anthropic API key |
 | OPENAI_API_KEY | Yes | 4 | OpenAI API key (TTS) |
 | UNSPLASH_ACCESS_KEY | Yes | 4 | Unsplash API key |
-| STRIPE_SECRET_KEY | Yes | 7 | Stripe secret key |
-| STRIPE_WEBHOOK_SECRET | Yes | 7 | Stripe webhook signing secret |
+| STRIPE_SECRET_KEY | Yes | 5b | Stripe secret key |
+| STRIPE_WEBHOOK_SECRET | Yes | 5b | Stripe webhook signing secret |
 | ALLOWED_ORIGINS | Yes | 1 | CORS origin allowlist (comma-separated) |
 | RATE_LIMIT_KV | No | 2 | KV namespace for rate limiting (absent in local dev — uses in-memory fallback) |
 

@@ -63,7 +63,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 - Framework: Hono v4.x
 - Database: Supabase (PostgreSQL)
 - Auth: Supabase Auth (email + OAuth)
-- Payments: Stripe (metered billing)
+- Payments: Stripe (subscription + metered overage billing)
 - AI: Claude API (claude-sonnet-4-5-20250929 primary, claude-haiku-4-5-20251001 for cost-sensitive)
 - TTS: OpenAI TTS API (tts-1)
 - Images: Unsplash API
@@ -79,8 +79,9 @@ src/
 │   ├── generate.ts       # POST /cards/generate handler
 │   ├── enhance.ts        # POST /cards/enhance handler
 │   ├── auth.ts, assets.ts, health.ts
+│   ├── billing.ts, usage.ts, library.ts, account.ts
 ├── middleware/           # auth, rateLimit, tieredRateLimit, contentSize, requestId, errorHandler
-├── services/             # claude, tts, unsplash, usage, cardValidator, enhancementProcessor, imageQueryExtractor
+├── services/             # claude, tts, unsplash, usage, stripe, billing, cardValidator, enhancementProcessor, imageQueryExtractor
 ├── lib/
 │   ├── supabase.ts       # Database client
 │   ├── htmlUtils.ts      # HTML stripping, TTS content extraction

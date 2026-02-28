@@ -1,6 +1,6 @@
 # Flashcard Tools Backend
 
-Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
+Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ npm run deploy:staging
 | Framework | Hono v4.x | HTTP routing |
 | Database | Supabase (PostgreSQL) | Data persistence |
 | Auth | Supabase Auth | User authentication |
-| Payments | Stripe | Metered billing |
+| Payments | Stripe | Subscription + metered overage billing |
 | AI | Claude API | Card generation |
 | TTS | OpenAI TTS API | Audio generation |
 | Images | Unsplash API | Image search |
@@ -125,7 +125,7 @@ wrangler secret put STRIPE_WEBHOOK_SECRET --env production
 | Environment | URL |
 |-------------|-----|
 | Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
-| Production | Not yet deployed |
+| Production | Pending deployment (`npm run deploy:production`) |
 
 ## Project Structure
 
@@ -148,7 +148,7 @@ src/
 │   ├── rateLimit.ts      # Per-user rate limiting
 │   └── requestId.ts      # UUID per request
 ├── services/             # External API wrappers
-│   ├── claude.ts         # Claude API (30s timeout, retry on 5xx)
+│   ├── claude.ts         # Claude API (60s timeout, retry on 5xx)
 │   ├── cardValidator.ts  # Post-generation validation
 │   ├── enhancementProcessor.ts  # Enhancement validation and merge
 │   ├── tts.ts            # OpenAI TTS with R2 caching
