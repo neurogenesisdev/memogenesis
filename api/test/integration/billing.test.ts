@@ -284,6 +284,7 @@ describe('POST /billing/checkout', () => {
       tier: 'pro',
       success_url: 'https://app.example.com/success',
       cancel_url: 'https://app.example.com/cancel',
+      product_source: 'web_app',
       extra_field: 'not allowed',
     });
     expect(res.status).toBe(400);
@@ -299,6 +300,7 @@ describe('POST /billing/checkout', () => {
       tier: 'pro',
       success_url: 'https://app.example.com/success',
       cancel_url: 'https://app.example.com/cancel',
+      product_source: 'web_app',
     });
 
     expect(res.status).toBe(200);
@@ -318,6 +320,7 @@ describe('POST /billing/checkout', () => {
       tier: 'pro',
       success_url: 'https://app.example.com/success',
       cancel_url: 'https://app.example.com/cancel',
+      product_source: 'web_app',
     });
 
     expect(res.status).toBe(500);
