@@ -210,6 +210,12 @@ docs/
 | `/assets/tts` | POST | Yes | Generate TTS audio (R2 cached) |
 | `/assets/tts/:cacheKey` | GET | Yes | Stream cached TTS audio |
 | `/assets/image` | POST | Yes | Search Unsplash images |
+| `/cards` | GET | Yes | Paginated card library with filters |
+| `/cards/:id` | PATCH | Yes | Update card fields |
+| `/cards/:id` | DELETE | Yes | Soft delete single card |
+| `/cards` | DELETE | Yes | Bulk soft delete (up to 100) |
+| `/account` | DELETE | Yes | GDPR account deletion (cascade all data) |
+| `/account/export` | GET | Yes | GDPR data export (full JSON) |
 | `/usage/current` | GET | Yes | Current billing period usage and subscription status |
 | `/billing/checkout` | POST | Yes | Create Stripe Checkout session for new subscription |
 | `/billing/portal` | GET | Yes | Stripe Customer Portal URL |
