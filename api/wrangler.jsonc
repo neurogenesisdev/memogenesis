@@ -29,7 +29,7 @@
 				"STRIPE_MODE": "test",
 				"RATE_LIMIT_ENABLED": "false",
 				"FREE_TIER_ENABLED": "false",
-				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000"
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev"
 			},
 			"r2_buckets": [
 				{
@@ -51,7 +51,7 @@
 				"STRIPE_MODE": "live",
 				"RATE_LIMIT_ENABLED": "true",
 				"FREE_TIER_ENABLED": "true",
-				"ALLOWED_ORIGINS": ""
+				"ALLOWED_ORIGINS": "https://memogenesis-web.luiswgordon.workers.dev"
 			},
 			"r2_buckets": [
 				{
