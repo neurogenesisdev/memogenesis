@@ -909,6 +909,55 @@ describe('POST /cards/generate', () => {
     });
   });
 
+  describe('user_guidance field', () => {
+    it('accepts request with user_guidance and passes it to Claude', async () => {
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat\nExample: 毎朝パンを食べます。',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+        user_guidance: 'Focus on verb conjugations',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+
+      // Verify the user guidance was appended to the Claude request
+      const fetchCall = mockFetch.mock.calls[0]!;
+      const requestBody = JSON.parse(fetchCall[1].body as string) as { messages: { role: string; content: string }[] };
+      const userMsg = requestBody.messages.find((m) => m.role === 'user');
+      expect(userMsg?.content).toContain('User guidance: Focus on verb conjugations');
+    });
+
+    it('works without user_guidance (backward compatible)', async () => {
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+
+      // Verify no "User guidance" text in Claude request
+      const fetchCall = mockFetch.mock.calls[0]!;
+      const requestBody = JSON.parse(fetchCall[1].body as string) as { messages: { role: string; content: string }[] };
+      const userMsg = requestBody.messages.find((m) => m.role === 'user');
+      expect(userMsg?.content).not.toContain('User guidance:');
+    });
+  });
+
   describe('non-LANG hook_key handling', () => {
     function makeValidMedCardForHookTest() {
       return {

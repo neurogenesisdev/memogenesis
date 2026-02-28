@@ -131,7 +131,7 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content, domain, product_source, options, hook_key } = parsed.data;
+  const { content, domain, product_source, options, hook_key, user_guidance } = parsed.data;
 
   // 2. Get domain configuration
   let domainConfig: GenerationPromptConfig;
@@ -238,7 +238,10 @@ generateRoutes.post('/generate', async (c) => {
 
   // 4. Build prompt using domain configuration
   const systemPrompt = domainConfig.buildSystemPrompt();
-  const userMessage = domainConfig.buildUserMessage(content, options);
+  const baseUserMessage = domainConfig.buildUserMessage(content, options);
+  const userMessage = user_guidance
+    ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
+    : baseUserMessage;
 
   // 5. Call Claude
   let claudeResponse;

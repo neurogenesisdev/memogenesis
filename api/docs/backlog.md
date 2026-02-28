@@ -7,7 +7,7 @@ Items specific to the backend. For product context, see the Product Backlog sect
 - [x] Cards table migration — applied to production (Session 46; table, indexes, RLS policies, updated_at trigger all verified)
 
 ## Planned API Changes
-- [ ] `user_guidance` field — add optional string to POST /cards/generate Zod schema, inject into prompt context. See PRD Product Backlog item 2.
+- [x] `user_guidance` field — add optional string to POST /cards/generate Zod schema, inject into prompt context. See PRD Product Backlog item 2. (Session 50)
 - [ ] Duplicate detection context — add optional `existing_cards` field (array of strings or hashes) to POST /cards/generate. Pass to prompt as "do not generate cards for these concepts." See PRD Product Backlog item 3. Consider token budget implications.
 - [ ] Rejection visibility — no API change needed. `rejected` and `unsuitable_content` arrays already in generate response. Clients need to surface them.
 - [ ] Card count behavior — investigate whether quality gate thresholds need tuning. May require prompt changes, not API changes.
@@ -17,8 +17,8 @@ Items specific to the backend. For product context, see the Product Backlog sect
 - [x] `DELETE /cards/:id` — soft delete single card
 - [x] `DELETE /cards` — bulk soft delete
 - [x] `POST /cards/generate` waitUntil() persistence to cards table (web app Phase 2)
-- [ ] `DELETE /account` — GDPR account deletion cascade (web app Phase 5)
-- [ ] `GET /account/export` — GDPR data export (web app Phase 5)
+- [x] `DELETE /account` — GDPR account deletion cascade (web app Phase 5) (Session 50)
+- [x] `GET /account/export` — GDPR data export (web app Phase 5) (Session 50)
 
 ## Future Considerations
 - [ ] Structured steering fields: `target_keywords`, `learning_goals`, `exclude_topics` — evaluate after free-text guidance ships

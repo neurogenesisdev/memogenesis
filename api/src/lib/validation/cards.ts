@@ -72,6 +72,7 @@ export const GenerateRequestSchema = z
       include_context: false,
     }),
     hook_key: z.string().optional(),
+    user_guidance: z.string().max(500).optional(),
   })
   .strict();
 

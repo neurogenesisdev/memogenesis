@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-26 (Session 49 — Library PATCH + GET filters + bulk DELETE fix)*
+*Last updated: 2026-02-28 (Session 50 — user_guidance + GDPR account endpoints)*
 
 ---
 
@@ -352,6 +352,8 @@ CREATE TABLE public.generation_requests (
 | `/cards/:id` | PATCH | Yes | Web | ✅ |
 | `/cards/:id` | DELETE | Yes | Web | ✅ |
 | `/cards` | DELETE | Yes | Web | ✅ |
+| `/account` | DELETE | Yes | Web | ✅ |
+| `/account/export` | GET | Yes | Web | ✅ |
 | `/export/cards` | POST | Yes | 6 | ⏳ |
 | `/usage/current` | GET | Yes | 7 | ✅ |
 | `/billing/checkout` | POST | Yes | 7 | ✅ |
@@ -400,13 +402,13 @@ The test suite uses vitest 3.2's `projects[]` array to split into two pools with
 
 | Project | Pool | Files | Tests | Purpose |
 |---------|------|-------|-------|---------|
-| `unit` | Node.js (default) | 50 | ~1528 | Pure function tests with manual mocking — no workerd overhead |
-| `integration` | `@cloudflare/vitest-pool-workers` (workerd) | 8 | ~118 | Route handler tests requiring Hono app + middleware + bindings |
+| `unit` | Node.js (default) | 52 | ~1539 | Pure function tests with manual mocking — no workerd overhead |
+| `integration` | `@cloudflare/vitest-pool-workers` (workerd) | 9 | ~142 | Route handler tests requiring Hono app + middleware + bindings |
 
 **Why**: All 58 files previously ran through workerd. On Windows, workerd uses loopback TCP connections that hit a concurrency ceiling (~25 files), causing integration test `beforeAll` warmup hooks to timeout under full-suite load. Splitting to Node pool for unit tests eliminates TCP contention entirely.
 
 **Commands**:
-- `npm run test` — runs both projects (58 files, ~1659 tests)
+- `npm run test` — runs both projects (61 files, ~1681 tests)
 - `npm run test:unit` — unit project only (fast, Node pool)
 - `npm run test:integration` — integration project only (Workers pool)
 - `npm run test:coverage` — both projects with coverage merging

@@ -2,14 +2,14 @@
 Serverless API powering AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool.
+- **Phase**: 1-4 complete. Phase 5b (Billing) complete — all migrations applied to production. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. Cards table migration applied to production. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool. GDPR endpoints (DELETE /account, GET /account/export) implemented. `user_guidance` field added to generation.
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: Sandbox `acct_1Szh7eALd6l7U7J9` ("New business sandbox")
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
 1. **Deploy to production** — All migrations applied; deploy backend code (`npm run deploy:production`)
-2. **Web App backend support** — Cards table + library endpoints ready in production
+2. **Web App backend support** — Cards table + library endpoints + GDPR endpoints ready for production
 3. **Phase 6 (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
 
 ## CRITICAL Constraints
