@@ -8,13 +8,15 @@ Runs on the main thread because it touches mw.col.
 """
 
 import html
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..api.client import FlashcardApiClient
 from ..api.enhance import (
     EnhanceResult, EnhancedCard, FailedCard, enhance_cards,
 )
+from ..utils.html_sections import find_section_end
 from ..utils.logging import logger
+from ..utils.sanitize import sanitize_card_html
 from .media import (
     DownloadedEnhanceMedia,
     download_enhance_media,
@@ -107,40 +109,10 @@ def build_cards_payload(
 def _find_section_end(field_html: str, section_class: str) -> int:
     """Find the index AFTER the closing </div> of an fc-section.
 
-    Uses div-depth counting to handle nested divs correctly.
+    Delegates to shared find_section_end() utility.
     Returns -1 if section not found.
     """
-    marker = f'fc-section fc-{section_class}'
-    start = field_html.find(marker)
-    if start == -1:
-        return -1
-
-    # Find the opening <div for this section
-    div_start = field_html.rfind('<div', 0, start)
-    if div_start == -1:
-        return -1
-
-    # Find the end of the opening tag
-    tag_end = field_html.find('>', div_start)
-    if tag_end == -1:
-        return -1
-
-    depth = 1
-    i = tag_end + 1
-    while i < len(field_html) and depth > 0:
-        if field_html[i] == '<':
-            lower = field_html[i:i + 6].lower()
-            if lower.startswith('</div>'):
-                depth -= 1
-                if depth == 0:
-                    return i + 6
-                i += 6
-                continue
-            if lower.startswith('<div'):
-                depth += 1
-        i += 1
-
-    return -1
+    return find_section_end(field_html, section_class, from_end=False)
 
 
 def _make_audio_div(filename: str) -> str:
@@ -265,6 +237,7 @@ def enhance_and_download(
     cards: List[Dict[str, Any]],
     enhancements: Dict[str, Any],
     domain: str = "general",
+    is_interrupted: Optional[Callable[[], bool]] = None,
 ) -> Tuple[EnhanceResult, Dict[str, DownloadedEnhanceMedia]]:
     """
     Enhance cards then download all referenced media.
@@ -277,12 +250,15 @@ def enhance_and_download(
         cards: Card dicts for the enhance API.
         enhancements: Enhancement flags dict.
         domain: Domain hint.
+        is_interrupted: Optional callback to check for cancellation.
 
     Returns:
         Tuple of (EnhanceResult, media dict).
     """
     result = enhance_cards(client, cards, enhancements, domain)
-    media = download_enhance_media(client, result)
+    media = download_enhance_media(
+        client, result, is_interrupted=is_interrupted,
+    )
     return (result, media)
 
 
@@ -315,13 +291,25 @@ def apply_enhancements(
     col = mw.col
     enhanced_count = 0
     skipped_count = 0
+    total = len(note_ids)
+
+    if total > 5:
+        mw.progress.start(  # type: ignore[union-attr]
+            max=total, immediate=True,
+        )
 
     # Build lookup from card ID to enhanced card
     enhanced_by_id: Dict[str, EnhancedCard] = {
         ec.id: ec for ec in result.enhanced_cards
     }
 
-    for nid in note_ids:
+    for i, nid in enumerate(note_ids):
+        if total > 5:
+            mw.progress.update(  # type: ignore[union-attr]
+                value=i,
+                label=f"Applying enhancement {i + 1}/{total}...",
+            )
+
         card_id = str(nid)
         enhanced_card = enhanced_by_id.get(card_id)
         if enhanced_card is None:
@@ -341,13 +329,15 @@ def apply_enhancements(
 
         # Update front/back with enhanced versions (formatting fixes)
         if front_field and enhanced_card.front:
-            if note[front_field] != enhanced_card.front:
-                note[front_field] = enhanced_card.front
+            sanitized_front = sanitize_card_html(enhanced_card.front)
+            if note[front_field] != sanitized_front:
+                note[front_field] = sanitized_front
                 changed = True
 
         if back_field and enhanced_card.back:
-            if note[back_field] != enhanced_card.back:
-                note[back_field] = enhanced_card.back
+            sanitized_back = sanitize_card_html(enhanced_card.back)
+            if note[back_field] != sanitized_back:
+                note[back_field] = sanitized_back
                 changed = True
 
         # Merge tags (existing + new, deduplicated)
@@ -406,10 +396,19 @@ def apply_enhancements(
                 changed = True
 
         if changed:
-            col.update_note(note)
-            enhanced_count += 1
+            try:
+                col.update_note(note)
+                enhanced_count += 1
+            except Exception as exc:
+                logger.warning(
+                    "Failed to update note %s: %s", card_id, exc,
+                )
+                skipped_count += 1
         else:
             skipped_count += 1
+
+    if total > 5:
+        mw.progress.finish()  # type: ignore[union-attr]
 
     mw.reset()
     logger.info(

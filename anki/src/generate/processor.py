@@ -12,7 +12,9 @@ from typing import Any, List, Optional
 from ..api.cards import GeneratedCard
 from ..api.generate_with_assets import CardMedia
 from ..enhance.media import get_image_extension, save_media_file
+from ..utils.html_sections import find_section_end
 from ..utils.logging import logger
+from ..utils.sanitize import sanitize_card_html
 
 
 def _insert_audio_after_section(
@@ -29,44 +31,18 @@ def _insert_audio_after_section(
         f'<audio controls src="{filename}"></audio>'
         f'</div>'
     )
-    marker = f'fc-section fc-{section_type}'
 
-    # Find the last occurrence
-    last_pos = field_html.rfind(marker)
-    if last_pos == -1:
+    insert_pos = find_section_end(
+        field_html, section_type, from_end=True
+    )
+    if insert_pos == -1:
         return field_html + audio_div
 
-    # Find the opening <div for this section
-    div_start = field_html.rfind('<div', 0, last_pos)
-    if div_start == -1:
-        return field_html + audio_div
-
-    # Find the end of the opening tag
-    tag_end = field_html.find('>', div_start)
-    if tag_end == -1:
-        return field_html + audio_div
-
-    depth = 1
-    i = tag_end + 1
-    while i < len(field_html) and depth > 0:
-        if field_html[i] == '<':
-            lower = field_html[i:i + 6].lower()
-            if lower.startswith('</div>'):
-                depth -= 1
-                if depth == 0:
-                    insert_pos = i + 6
-                    return (
-                        field_html[:insert_pos]
-                        + audio_div
-                        + field_html[insert_pos:]
-                    )
-                i += 6
-                continue
-            if lower.startswith('<div'):
-                depth += 1
-        i += 1
-
-    return field_html + audio_div
+    return (
+        field_html[:insert_pos]
+        + audio_div
+        + field_html[insert_pos:]
+    )
 
 
 def create_notes_in_anki(
@@ -93,8 +69,20 @@ def create_notes_in_anki(
     mw.checkpoint("Generate Cards")
     col = mw.col
     created = 0
+    total = len(cards)
 
-    for card in cards:
+    if total > 5:
+        mw.progress.start(  # type: ignore[union-attr]
+            max=total, immediate=True,
+        )
+
+    for i, card in enumerate(cards):
+        if total > 5:
+            mw.progress.update(  # type: ignore[union-attr]
+                value=i,
+                label=f"Creating card {i + 1}/{total}...",
+            )
+
         notetype = _get_notetype(col, card.card_type)
         if notetype is None:
             logger.warning(
@@ -106,16 +94,24 @@ def create_notes_in_anki(
         note = col.new_note(notetype)
 
         if card.card_type == "cloze":
-            note["Text"] = card.front
-            note["Back Extra"] = card.back
+            note["Text"] = sanitize_card_html(card.front)
+            note["Back Extra"] = sanitize_card_html(card.back)
         else:
-            note["Front"] = card.front
-            note["Back"] = card.back
+            note["Front"] = sanitize_card_html(card.front)
+            note["Back"] = sanitize_card_html(card.back)
 
         note.tags = list(card.tags)
 
-        col.add_note(note, deck_id)
-        created += 1
+        try:
+            col.add_note(note, deck_id)
+            created += 1
+        except Exception as exc:
+            logger.warning(
+                "Failed to create note: %s", exc,
+            )
+
+    if total > 5:
+        mw.progress.finish()  # type: ignore[union-attr]
 
     mw.reset()
     logger.info("Created %d/%d notes in deck %d", created, len(cards), deck_id)
@@ -148,8 +144,20 @@ def create_notes_with_media(
     mw.checkpoint("Generate Cards")
     col = mw.col
     created = 0
+    total = len(cards)
+
+    if total > 5:
+        mw.progress.start(  # type: ignore[union-attr]
+            max=total, immediate=True,
+        )
 
     for i, card in enumerate(cards):
+        if total > 5:
+            mw.progress.update(  # type: ignore[union-attr]
+                value=i,
+                label=f"Creating card {i + 1}/{total} with media...",
+            )
+
         notetype = _get_notetype(col, card.card_type)
         if notetype is None:
             logger.warning(
@@ -167,13 +175,13 @@ def create_notes_with_media(
         ).hexdigest()[:8]
 
         if card.card_type == "cloze":
-            front_val = card.front
-            back_val = card.back
+            front_val = sanitize_card_html(card.front)
+            back_val = sanitize_card_html(card.back)
             front_field = "Text"
             back_field = "Back Extra"
         else:
-            front_val = card.front
-            back_val = card.back
+            front_val = sanitize_card_html(card.front)
+            back_val = sanitize_card_html(card.back)
             front_field = "Front"
             back_field = "Back"
 
@@ -221,8 +229,16 @@ def create_notes_with_media(
         note[back_field] = back_val
         note.tags = list(card.tags)
 
-        col.add_note(note, deck_id)
-        created += 1
+        try:
+            col.add_note(note, deck_id)
+            created += 1
+        except Exception as exc:
+            logger.warning(
+                "Failed to create note with media: %s", exc,
+            )
+
+    if total > 5:
+        mw.progress.finish()  # type: ignore[union-attr]
 
     mw.reset()
     logger.info(

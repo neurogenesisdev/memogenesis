@@ -40,6 +40,7 @@ def detach_worker(
     """
     if worker is None:
         return
+    worker.interrupt()
     try:
         worker.success.disconnect()
         worker.error.disconnect()

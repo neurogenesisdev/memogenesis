@@ -136,24 +136,34 @@ class StylesDialog(QDialog):
         injected: List[str] = []
         removed: List[str] = []
 
-        for name, cb in self._checkboxes.items():
-            was_styled = self._initial_state.get(name, False)
-            now_checked = bool(cb.isChecked())
+        try:
+            self._mw.checkpoint("Apply Card Styles")
 
-            if now_checked and not was_styled:
-                if inject_into_notetype(col, name):
-                    injected.append(name)
-                    self._config.add_styled_note_type(name)
-            elif not now_checked and was_styled:
-                if remove_from_notetype(col, name):
-                    removed.append(name)
+            for name, cb in self._checkboxes.items():
+                was_styled = self._initial_state.get(name, False)
+                now_checked = bool(cb.isChecked())
 
-        # Update config to match current state
-        styled = [
-            n for n, cb in self._checkboxes.items()
-            if bool(cb.isChecked())
-        ]
-        self._config.set_styled_note_types(styled)
+                if now_checked and not was_styled:
+                    if inject_into_notetype(col, name):
+                        injected.append(name)
+                        self._config.add_styled_note_type(name)
+                elif not now_checked and was_styled:
+                    if remove_from_notetype(col, name):
+                        removed.append(name)
+
+            # Update config to match current state
+            styled = [
+                n for n, cb in self._checkboxes.items()
+                if bool(cb.isChecked())
+            ]
+            self._config.set_styled_note_types(styled)
+        except Exception as exc:
+            logger.error("Failed to apply styles: %s", exc)
+            tooltip(
+                "Failed to apply styles. Please try again.",
+                parent=self.parent(),
+            )
+            return
 
         # Build feedback message
         parts: List[str] = []

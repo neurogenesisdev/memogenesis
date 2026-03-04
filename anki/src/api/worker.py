@@ -26,6 +26,10 @@ class ApiWorker(QThread):
         worker.success.connect(on_success)
         worker.error.connect(on_error)
         worker.start()
+
+    Interruption:
+        Call worker.interrupt() to request early abort. Long-running
+        functions can check worker.is_interrupted() between iterations.
     """
 
     success = pyqtSignal(object)
@@ -41,6 +45,15 @@ class ApiWorker(QThread):
         super().__init__(parent)
         self._fn = fn
         self._args = args
+        self._interrupted = False
+
+    def interrupt(self) -> None:
+        """Request early abort. Thread-safe."""
+        self._interrupted = True
+
+    def is_interrupted(self) -> bool:
+        """Check if interruption was requested. Thread-safe."""
+        return self._interrupted
 
     def run(self) -> None:
         if is_sync_in_progress():

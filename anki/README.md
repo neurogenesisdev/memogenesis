@@ -9,7 +9,7 @@ Part of the [Memogenesis](../README.md) ecosystem — serverless API + Anki desk
 ### Card Generation
 - **Content-to-cards** — Paste text, get structured flashcards (Basic and Cloze)
 - **10 knowledge domains** — Language, general, medical, STEM-math, STEM-CS, finance, law, arts, skills, memorization
-- **Language hooks** — Japanese (furigana, pitch accent) and CEFR default; more planned
+- **Language hooks** — Japanese (furigana, pitch accent) and CEFR default; backend supports Chinese, Korean, Russian, Arabic with add-on selector expansion planned
 - **TTS & images at generation** — Optionally add pronunciation audio and relevant images during generation
 
 ### Card Enhancement

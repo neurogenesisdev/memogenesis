@@ -221,14 +221,29 @@ class EnhanceDialog(QDialog):
 
         domain = str(self._domain_combo.currentData())
 
+        # Use a list as mutable container for the worker reference
+        # so the lambda can access worker.is_interrupted after binding
+        holder: List[Optional[ApiWorker]] = [None]
+
+        def _interruptable_enhance(
+            c: FlashcardApiClient,
+            p: List[Dict[str, Any]],
+            e: Dict[str, Any],
+            d: str,
+        ) -> tuple:
+            w = holder[0]
+            cb = w.is_interrupted if w else None
+            return enhance_and_download(c, p, e, d, is_interrupted=cb)
+
         self._worker = ApiWorker(
-            enhance_and_download,
+            _interruptable_enhance,
             self._client,
             cards_payload,
             enhancements,
             domain,
             parent=self,
         )
+        holder[0] = self._worker
         self._worker.success.connect(self._handle_success)
         self._worker.error.connect(self._handle_error)
         self._worker.start()

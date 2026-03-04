@@ -8,6 +8,7 @@ created by the controller and passed as constructor args.
 In tests, use AddonConfig.create_test_config() to avoid Anki deps.
 """
 
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -62,6 +63,7 @@ class AddonConfig:
         self._addon_name = addon_name
         self._addon_manager = addon_manager
         self._test_config: Optional[Dict[str, Any]] = None
+        self._lock = threading.Lock()
 
     @classmethod
     def create_test_config(
@@ -81,23 +83,27 @@ class AddonConfig:
         return instance
 
     def _read(self) -> Dict[str, Any]:
-        if self._test_config is not None:
-            return self._test_config
-        if self._addon_manager is None:
-            return {k: (dict(v) if isinstance(v, dict) else v)
-                    for k, v in _DEFAULTS.items()}
-        config = self._addon_manager.getConfig(self._addon_name)
-        if config is None:
-            return {k: (dict(v) if isinstance(v, dict) else v)
-                    for k, v in _DEFAULTS.items()}
-        return dict(config)
+        with self._lock:
+            if self._test_config is not None:
+                return dict(self._test_config)
+            if self._addon_manager is None:
+                return {k: (dict(v) if isinstance(v, dict) else v)
+                        for k, v in _DEFAULTS.items()}
+            config = self._addon_manager.getConfig(self._addon_name)
+            if config is None:
+                return {k: (dict(v) if isinstance(v, dict) else v)
+                        for k, v in _DEFAULTS.items()}
+            return dict(config)
 
     def _write(self, config: Dict[str, Any]) -> None:
-        if self._test_config is not None:
-            self._test_config = config
-            return
-        if self._addon_manager is not None:
-            self._addon_manager.writeConfig(self._addon_name, config)
+        with self._lock:
+            if self._test_config is not None:
+                self._test_config = config
+                return
+            if self._addon_manager is not None:
+                self._addon_manager.writeConfig(
+                    self._addon_name, config
+                )
 
     def _get(self, key: str, default: Any = None) -> Any:
         config = self._read()
@@ -203,7 +209,15 @@ class AddonConfig:
     # --- Setters for settings dialog ---
 
     def set_api_base_url(self, value: str) -> None:
-        self._set("api_base_url", value.strip().rstrip("/"))
+        url = value.strip().rstrip("/")
+        if not url.startswith("https://") and not url.startswith(
+            "http://localhost"
+        ):
+            logger.warning(
+                "Rejected non-HTTPS API URL: %s", url
+            )
+            return
+        self._set("api_base_url", url)
 
     def set_default_domain(self, value: str) -> None:
         if value in DOMAIN_VALUES:

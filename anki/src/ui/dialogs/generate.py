@@ -5,7 +5,7 @@ Modal dialog where users paste content and select generation options.
 Uses ApiWorker to call the backend on a background thread.
 """
 
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from aqt.qt import (
     QCheckBox,
@@ -267,8 +267,27 @@ class GenerateDialog(QDialog):
         self._config.set_generate_add_tts(add_tts)
         self._config.set_generate_add_images(add_images)
 
+        # Use mutable holder so lambda captures worker reference
+        holder: List[Optional[ApiWorker]] = [None]
+
+        def _interruptable_generate(
+            c: FlashcardApiClient,
+            ct: str,
+            d: str,
+            o: Dict[str, Any],
+            hk: Optional[str],
+            at: bool,
+            ai: bool,
+            tl: str,
+        ) -> GenerateWithAssetsResult:
+            w = holder[0]
+            cb = w.is_interrupted if w else None
+            return generate_with_assets(
+                c, ct, d, o, hk, at, ai, tl, is_interrupted=cb,
+            )
+
         self._worker = ApiWorker(
-            generate_with_assets,
+            _interruptable_generate,
             self._client,
             content,
             domain,
@@ -279,6 +298,7 @@ class GenerateDialog(QDialog):
             tts_language,
             parent=self,
         )
+        holder[0] = self._worker
         self._worker.success.connect(self._handle_success)
         self._worker.error.connect(self._handle_error)
         self._worker.start()

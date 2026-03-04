@@ -73,14 +73,28 @@ def setup_menu() -> None:
     _menu.addAction(_settings_action)
 
 
+def _sync_start() -> None:
+    set_sync_in_progress(True)
+
+
+def _sync_finish() -> None:
+    set_sync_in_progress(False)
+
+
 def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
     """
     Enable menu items and register lifecycle hooks.
     Called after profile_did_open with the controller's instances.
+
+    Idempotent — safe to call on profile switch. Removes stale hooks
+    before re-registering to prevent accumulation.
     """
     global _config, _client
     _config = config
     _client = client
+
+    # Remove any stale hooks from a previous profile session
+    _remove_hooks()
 
     # Wire up menu actions
     if _login_action is not None:
@@ -108,15 +122,31 @@ def enable_hooks(config: AddonConfig, client: FlashcardApiClient) -> None:
     gui_hooks.browser_menus_did_init.append(_on_browser_menus_init)
 
     # Sync guard — prevent API calls during Anki sync
-    gui_hooks.sync_will_start.append(
-        lambda: set_sync_in_progress(True)
-    )
-    gui_hooks.sync_did_finish.append(
-        lambda: set_sync_in_progress(False)
-    )
+    gui_hooks.sync_will_start.append(_sync_start)
+    gui_hooks.sync_did_finish.append(_sync_finish)
 
     _update_menu_state()
     logger.info("Flashcard Tools hooks enabled")
+
+
+def _remove_hooks() -> None:
+    """Remove all hooks registered by enable_hooks().
+
+    Called during profile close to prevent accumulation on profile switch.
+    Uses try/except on each removal — safe if hook was never registered.
+    """
+    for hook, callback in [
+        (gui_hooks.profile_will_close, _on_profile_close),
+        (gui_hooks.browser_will_show_context_menu,
+         _on_browser_context_menu),
+        (gui_hooks.browser_menus_did_init, _on_browser_menus_init),
+        (gui_hooks.sync_will_start, _sync_start),
+        (gui_hooks.sync_did_finish, _sync_finish),
+    ]:
+        try:
+            hook.remove(callback)
+        except ValueError:
+            pass
 
 
 # ------------------------------------------------------------------
@@ -407,12 +437,34 @@ def _update_menu_state() -> None:
 
 
 def _on_profile_close() -> None:
-    """Cleanup when profile closes."""
+    """Cleanup when profile closes.
+
+    Removes hooks to prevent accumulation on profile switch,
+    and deletes mw._flashcard so _initialize() re-runs cleanly.
+    """
     global _config, _client
-    global _generate_action, _styles_action, _settings_action
     _config = None
     _client = None
-    _generate_action = None
-    _styles_action = None
-    _settings_action = None
+
+    # Remove hooks so they don't accumulate on profile switch
+    _remove_hooks()
+
+    # Allow re-initialization on next profile_did_open
+    if hasattr(mw, "_flashcard"):
+        del mw._flashcard  # type: ignore[attr-defined]
+
+    # Disable menu items until next profile loads
+    if _login_action is not None:
+        _login_action.setEnabled(False)
+        _login_action.setText("Login...")
+    if _logout_action is not None:
+        _logout_action.setEnabled(False)
+        _logout_action.setVisible(False)
+    if _generate_action is not None:
+        _generate_action.setEnabled(False)
+    if _styles_action is not None:
+        _styles_action.setEnabled(False)
+    if _settings_action is not None:
+        _settings_action.setEnabled(False)
+
     logger.info("Profile closing, Flashcard Tools cleaned up")

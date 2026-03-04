@@ -11,7 +11,7 @@ save_media_file is fast (local disk) — called from the main thread.
 
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 import requests
 
@@ -155,6 +155,7 @@ def save_media_file(
 def download_enhance_media(
     client: FlashcardApiClient,
     result: EnhanceResult,
+    is_interrupted: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, DownloadedEnhanceMedia]:
     """Download all media referenced in enhancement results.
 
@@ -164,6 +165,7 @@ def download_enhance_media(
     Args:
         client: Authenticated API client.
         result: EnhanceResult with enhanced cards containing URLs.
+        is_interrupted: Optional callback to check for cancellation.
 
     Returns:
         Dict mapping card ID to DownloadedEnhanceMedia.
@@ -171,6 +173,11 @@ def download_enhance_media(
     media_map: Dict[str, DownloadedEnhanceMedia] = {}
 
     for ecard in result.enhanced_cards:
+        # Check for cancellation between card downloads
+        if is_interrupted is not None and is_interrupted():
+            logger.info("Enhance media download interrupted by user")
+            break
+
         media = DownloadedEnhanceMedia()
         has_any = False
 

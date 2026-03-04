@@ -2,14 +2,15 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: Feature-complete + audit hardened
+- **Phase**: Feature-complete + audit hardened (Session 26)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-7b complete)
-- **Audit**: All 14 findings resolved (8 sessions). See `../../docs/audit-findings.md` for details.
+- **Audit**: 11 findings implemented in Session 26 (F1, F3, F6, F7, F8, F10, F13, F14, F16, F17, F18, F19). See `docs/session-log.md` Session 26 for details.
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context. Also check PRD.md status line for cross-project progress.
 
 ## Next Session Tasks
-1. **Manual smoke test** — Enhance cards with TTS + images → verify no UI freeze during downloads
-2. **Manual smoke test** — Generate with TTS → verify TTS preview temp files cleaned up
+1. **Manual smoke test** — Profile close → reopen → verify add-on re-initializes
+2. **Manual smoke test** — Enhance 10+ cards → verify progress bar and cancel behavior
+3. **Manual smoke test** — Generate with TTS → verify TTS preview temp files cleaned up
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens
@@ -132,8 +133,10 @@ flashcard-anki/
 │   │   └── stylesheet.py    # CSS stylesheet injection
 │   ├── hooks.py             # Anki hook registrations
 │   └── utils/
-│       ├── config.py        # Configuration management
+│       ├── config.py        # Configuration management (thread-safe)
+│       ├── html_sections.py # Shared fc-section boundary finder
 │       ├── logging.py       # Logging utilities
+│       ├── sanitize.py      # HTML sanitizer for backend content
 │       └── sync_guard.py    # Sync-in-progress flag (prevents API during sync)
 ├── tests/
 │   ├── conftest.py
@@ -145,6 +148,7 @@ flashcard-anki/
 │   ├── test_generate_with_assets.py
 │   ├── test_helpers.py
 │   ├── test_media.py
+│   ├── test_sanitize.py
 │   ├── test_settings.py
 │   └── test_styles.py
 ├── tools/

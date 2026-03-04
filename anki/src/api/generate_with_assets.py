@@ -6,7 +6,7 @@ Chains: generate → enhance (asset-only) → download TTS/image bytes.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from .cards import GeneratedCard, UsageInfo, generate_cards
 from .client import FlashcardApiClient
@@ -67,6 +67,7 @@ def generate_with_assets(
     add_tts: bool = False,
     add_images: bool = False,
     tts_language: str = "en",
+    is_interrupted: Optional[Callable[[], bool]] = None,
 ) -> GenerateWithAssetsResult:
     """
     Generate cards, then optionally enrich with TTS/images.
@@ -151,6 +152,11 @@ def generate_with_assets(
     media_list: List[Optional[CardMedia]] = list(empty_media)
 
     for ecard in enhance_result.enhanced_cards:
+        # Check for cancellation between card downloads
+        if is_interrupted is not None and is_interrupted():
+            logger.info("Asset download interrupted by user")
+            break
+
         idx = id_to_index.get(ecard.id)
         if idx is None:
             continue

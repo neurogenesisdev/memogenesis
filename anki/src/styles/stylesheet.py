@@ -8,7 +8,6 @@ Anki note type CSS fields. Uses CSS comment markers for detection.
 from typing import Any, List
 
 
-STYLESHEET_VERSION = "1"
 STYLESHEET_MARKER = "/* FC-STYLES-v1 */"
 STYLESHEET_END_MARKER = "/* END-FC-STYLES */"
 
@@ -148,11 +147,6 @@ FC_STYLESHEET = """\
 }
 
 /* END-FC-STYLES */"""
-
-
-def get_stylesheet_version() -> str:
-    """Return the current stylesheet version string."""
-    return STYLESHEET_VERSION
 
 
 def is_stylesheet_injected(css: str) -> bool:

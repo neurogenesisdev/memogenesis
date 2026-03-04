@@ -25,11 +25,8 @@ else:
         Initialize the add-on after a profile loads.
 
         Creates the controller (config + client) and enables hooks.
-        Duplicate-profile guard prevents double-registration.
+        Safe to call on profile switch — re-initializes cleanly.
         """
-        if hasattr(mw, "_flashcard"):
-            return
-
         config = AddonConfig(__name__, mw.addonManager)
         client = FlashcardApiClient(config)
 

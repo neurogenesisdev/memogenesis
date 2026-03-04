@@ -2,7 +2,7 @@
 
 Living document describing the current add-on system state. Update as the system evolves.
 
-*Last updated: 2026-02-28 (Session 25 — doc alignment with PRD/CLAUDE.md)*
+*Last updated: 2026-03-04 (Session 26 — audit implementation)*
 
 ---
 
