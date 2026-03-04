@@ -2,23 +2,10 @@
 
 Items specific to the backend. For product context, see the Product Backlog section in the root PRD.md.
 
-## Pending Deployment
-- [x] Phase 5b billing — SQL migration to production (applied; subscription columns, tier rename, check_and_reserve_usage RPC all verified)
-- [x] Cards table migration — applied to production (Session 46; table, indexes, RLS policies, updated_at trigger all verified)
-
 ## Planned API Changes
-- [x] `user_guidance` field — add optional string to POST /cards/generate Zod schema, inject into prompt context. See PRD Product Backlog item 2. (Session 50)
 - [ ] Duplicate detection context — add optional `existing_cards` field (array of strings or hashes) to POST /cards/generate. Pass to prompt as "do not generate cards for these concepts." See PRD Product Backlog item 3. Consider token budget implications.
 - [ ] Rejection visibility — no API change needed. `rejected` and `unsuitable_content` arrays already in generate response. Clients need to surface them.
 - [ ] Card count behavior — investigate whether quality gate thresholds need tuning. May require prompt changes, not API changes.
-
-## Planned Endpoints
-- [x] `GET /cards` — paginated card library (web app Phase 2 prerequisite)
-- [x] `DELETE /cards/:id` — soft delete single card
-- [x] `DELETE /cards` — bulk soft delete
-- [x] `POST /cards/generate` waitUntil() persistence to cards table (web app Phase 2)
-- [x] `DELETE /account` — GDPR account deletion cascade (web app Phase 5) (Session 50)
-- [x] `GET /account/export` — GDPR data export (web app Phase 5) (Session 50)
 
 ## Future Considerations
 - [ ] Structured steering fields: `target_keywords`, `learning_goals`, `exclude_topics` — evaluate after free-text guidance ships
@@ -31,33 +18,6 @@ Items specific to the backend. For product context, see the Product Backlog sect
 Sub-hooks extend the composable hook architecture by adding new specialization axes to existing domains. Each sub-hook is a new file in `src/lib/prompts/hooks/{domain}/`, registered in `hook-registry.ts`, and follows the same `DomainHook` interface. Before building any sub-hook, verify that `getHookOptionsForUI(domain)` in `hook-registry.ts` already handles the lookup correctly for non-lang domains — if not, fix the registry first.
 
 **Inclusion criteria**: A sub-hook is only justified when it changes the output schema, card type patterns, HTML templates, or pedagogical framing. Metadata-only additions (new tags, new enum values, new optional fields) should be added to the parent domain hook directly.
-
-### Priority 1 — Build before Phase 4
-
-- [x] `lang:zh` — Chinese Mandarin sub-hook. Distinct from `lang:ja` in every structural axis: annotation system is pinyin-tones (not ruby), proficiency is HSK 1-9 (not JLPT), metadata extensions: `hsk_level`, `traditional_form`, `radical`, `stroke_count`. No `<ruby>` tags. Two variants needed architecturally: `lang:zh-cn` (Simplified) and `lang:zh-tw` (Traditional) — or a single hook with a `script_variant` flag. Decision deferred; start with `lang:zh` using Simplified as default. Tone tagging: `tone::1` through `tone::4`. Chengyu (成語) idioms must use expression card type (non-compositional meaning).
-- [x] `med:pharmacology` — pharmacology sub-hook. Metadata extensions: `drug_class`, `mechanism`, `adverse_effects_summary`, `contraindications`, `board_relevance`. Card types: `drug_card` (summary), `mechanism_card` (cloze for MOA), `adverse_effect_card`. 3 pharma-specific few-shot examples replacing the current mixed examples. Currently the parent `med` hook has pharmacology, pathology, and anatomy all fighting each other in `cardTypeRules` — explicit sub-domain routing section at lines 46-73 of `med-domain-hook.ts` confirms the internal tension.
-- [x] `med:pathology` — pathology sub-hook. Metadata extensions: `system`, `buzzword`, `classic_presentation`, `board_relevance`. Card types: `vignette_card`, `finding_card`, `clinical_pearl`. 3 few-shot examples. Parent `med` hook cleaned up (displayName → "Medical (General)", SUB-DOMAIN ROUTING removed, pharma/pathology card rules removed from cardTypeRules).
-
-### Priority 2 — Build before browser extension launch
-
-- [x] `lang:ko` — Korean sub-hook. Korean speech levels (존댓말/반말) require a 6-level register system instead of the current 4-value enum (`formal/neutral/casual/vulgar`). This is a metadata schema extension concern — the parent LANG_DOMAIN_HOOK register enum may need a `speech_level` field separate from `register`. Metadata extensions: `hanja_form`, `speech_level` (formal-polite/informal-polite/casual/written-formal/plain/intimate), `romanization` (Revised Romanization of Korean). Proficiency: TOPIK levels 1-6. No ruby tags — Hangul is phonetic.
-- [x] `lang:ar` — Arabic sub-hook. Two structural requirements that the default hook cannot handle: (1) RTL rendering — `fc-target` span needs `dir="rtl"` and `lang="ar"` attributes; the default hook's HTML templates are silently broken for Arabic. (2) Root-pattern morphology — triliteral root is a key pedagogical feature; add `root` metadata field with cross-referencing notes. Metadata extensions: `root`, `dialect` (enum: 'msa'|'egyptian'|'levantine'|'gulf'|'moroccan'), `verbal_noun`, `derived_forms`. Proficiency: CEFR (Arabic official standard).
-- [x] `lang:ru` — Russian sub-hook. Stress marks on every vocab card are mandatory — Russian pronunciation is unpredictable without them. Annotation system: `stressed-vowels` using combining acute accent (е́). Aspect pairs: every verb card must include both imperfective and perfective forms or tag which aspect and cross-reference the pair. Metadata extensions: `aspect` ('imperfective'|'perfective'|null), `aspect_pair`, `case_form`, `gender` ('masculine'|'feminine'|'neuter'). Proficiency: CEFR or TORFL. Romanization in `reading` field using ISO 9.
-- [x] `arts:music-theory` — music theory sub-hook. Structurally distinct from art history: interval/chord identification, scale degrees, mode cards. Metadata extensions: `notation_system`, `key_signature`, `music_level`, `theory_topic`. Different asset flagging: `audio_recommended: true` (parent arts hook defaults to `image_recommended: true`). 3 music-theory-specific few-shot examples (interval identification, scale mode cloze, chord quality). Cloze policy: CONDITIONAL (overrides parent AVOID). Completed Session 45.
-
-### Priority 3 — Backlog
-
-- [x] `med:anatomy` — anatomy sub-hook. Metadata extensions: `structure_type`, `innervation`, `blood_supply`, `clinical_relevance`. Card types: `structure_card` only. Completes the medical domain split started by `med:pharmacology` and `med:pathology`. Completed Session 47.
-- [x] `fin:exam-prep` — examination-focused finance sub-hook. Replaces the earlier `fin:accounting` + `fin:cfa` proposals with a unified exam-prep mode that adds: `exam_subject` (topic area within certification), `los_reference` (Learning Outcome Statement for CFA). Card type additions: `journal_entry_card` (debit/credit pairs), `ethics_scenario_card` (IRAC-structured: violation → standard → analysis → conclusion). 3 exam-specific few-shot examples. Parent upgraded: `buildFinOutputSchema(subHook?)`, `displayName` → "Finance (General)". Completed Session 47.
-- [x] `stem-m:statistics` — statistics sub-hook. Hypothesis test cards, distribution parameter cards, p-value interpretation cards. Metadata extensions: `test_type` ('z'|'t'|'chi2'|'f'|'anova'), `distribution`, `significance_level`. Parent upgraded: `buildStemMOutputSchema(subHook?)`, `displayName` → "Mathematics (General)". Completed Session 47.
-- [x] `stem-m:proofs` — proof-based mathematics sub-hook. Theorem statement cards, proof strategy cards, counterexample cards, epsilon-delta format. Metadata extensions: `proof_technique` ('direct'|'contradiction'|'induction'|'contrapositive'|'construction'), `theorem_name`, `proof_prerequisites`. Cloze policy: PREFERRED (overrides parent CONDITIONAL). Completed Session 47.
-
-### Hook Enhancements (not sub-hooks)
-
-These were previously in the sub-hook backlog but are better implemented as metadata additions to the parent domain hook:
-
-- [x] `stem-cs` algorithm metadata — add optional `time_complexity`, `space_complexity`, `algorithm_class` fields to STEM-CS metadata schema. Tag additions: `complexity::O(n)`, `algo-class::sort`. No card structure change needed.
-- [x] `law` bar-exam metadata — add optional `bar_tested: boolean`, `mbe_subject` enum to LAW metadata schema. Tag additions: `mbe::contracts`, `bar-tested::true`. IRAC formatting can be added as a `specializedRules` appendix in the parent hook.
 
 ### Indefinitely Deferred
 
@@ -96,14 +56,3 @@ These were previously in the sub-hook backlog but are better implemented as meta
 
 **Action**: Do nothing now. Revisit when pool-workers ships a vitest 4–compatible release.
 
-### Windows workerd concurrency failure (fully resolved)
-
-**Problem**: Running the full test suite on Windows through workerd hit a TCP concurrency ceiling (~25 files). Integration tests (`cards.test.ts`, `enhance.test.ts`) timed out during `beforeAll` warmup when 50+ unit test files competed for workerd loopback connections.
-
-**Root cause**: All test files ran through `@cloudflare/vitest-pool-workers` (workerd runtime), but only 8 integration tests actually need workerd. The 50 unit tests are pure function tests with manual mocking.
-
-**Resolution (Session 48)**: Split test suite using vitest 3.2's `projects[]` array in a single `vitest.config.ts`:
-- **Unit project** (50 files) → Node.js pool — no workerd TCP overhead
-- **Integration project** (8 files) → Workers pool — well under the ~25-file threshold
-
-Previous partial fix (Session 20): Upgraded pool-workers 0.5.x → 0.12.x, vitest 2.x → 3.2.x, aligned `compatibilityDate`. This raised the threshold but didn't eliminate the root cause (all files still ran through workerd).

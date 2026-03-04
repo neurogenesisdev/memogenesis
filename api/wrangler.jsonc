@@ -26,7 +26,6 @@
 			"name": "flashcard-backend-staging",
 			"vars": {
 				"LOG_LEVEL": "debug",
-				"STRIPE_MODE": "test",
 				"RATE_LIMIT_ENABLED": "false",
 				"FREE_TIER_ENABLED": "false",
 				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev"
@@ -40,7 +39,7 @@
 			"kv_namespaces": [
 				{
 					"binding": "RATE_LIMIT_KV",
-					"id": "2ec4f707e4824bc3916f1c0be981e9da"
+					"id": "d8b7a9f91dac4f0ea423620af03601f6"
 				}
 			]
 		},
@@ -48,7 +47,6 @@
 			"name": "flashcard-backend",
 			"vars": {
 				"LOG_LEVEL": "info",
-				"STRIPE_MODE": "live",
 				"RATE_LIMIT_ENABLED": "true",
 				"FREE_TIER_ENABLED": "true",
 				"ALLOWED_ORIGINS": "https://memogenesis-web.luiswgordon.workers.dev"

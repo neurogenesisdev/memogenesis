@@ -2,15 +2,14 @@
 Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: Phases 1-4 (Setup/Auth, Generation, Enhancement, Assets) complete. Phase 5a (Export) postponed — client-side .apkg. Phase 5b (Billing) complete — all migrations applied to production. Phase 6 (Card Library & GDPR) complete — cards table, CRUD, DELETE /account, GET /account/export. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool. `user_guidance` field added to generation.
+- **Phase**: Phases 1-4 (Setup/Auth, Generation, Enhancement, Assets) complete. Phase 5a (Export) postponed — client-side .apkg. Phase 5b (Billing) complete — all migrations applied to production. Phase 6 (Card Library & GDPR) complete — cards table, CRUD, DELETE /account, GET /account/export. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool. `user_guidance` field added to generation. Session 54: codebase audit — 10 findings implemented (billing correctness, auth rate limiting, RLS hardening, error handling, test coverage).
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: `acct_1Szh7MAN8DCenR0O` ("neurogenesis") — test-mode `sk_test_` key on production
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Web App Phase 4b (billing integration)** — Backend billing endpoints ready; web app needs checkout/portal UI
-2. **Deploy to production** — Backend code deployment when ready (`npm run deploy:production`)
-3. **Phase 5a (Export) postponed** — deferred until browser extension/Android app need it (Anki uses AnkiConnect)
+1. **Deploy to production** — Backend code deployment when ready (`npm run deploy:production`)
+2. **Phase 5a (Export) postponed** — deferred until browser extension/Android app need it
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)

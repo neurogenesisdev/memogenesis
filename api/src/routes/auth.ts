@@ -8,6 +8,9 @@ import {
 import { createSupabaseClient, createSupabaseAdminClient } from '../lib/supabase';
 import { getUserUsageStatus } from '../services/usage';
 import { auth } from '../middleware/auth';
+import { ipRateLimit } from '../middleware/rateLimit';
+
+const AUTH_RATE_LIMIT = { windowMs: 60_000, maxRequests: 5, handler: 'auth' };
 
 export const authRoutes = new Hono<{
   Bindings: Env;
@@ -19,8 +22,16 @@ export const authRoutes = new Hono<{
  *
  * Create a new user account with email verification.
  */
-authRoutes.post('/signup', async (c) => {
-  const body = await c.req.json();
+authRoutes.post('/signup', ipRateLimit(AUTH_RATE_LIMIT), async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      { request_id: c.get('requestId'), error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
   const parsed = SignupRequestSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -126,8 +137,16 @@ authRoutes.post('/signup', async (c) => {
  *
  * Authenticate user and return JWT tokens.
  */
-authRoutes.post('/login', async (c) => {
-  const body = await c.req.json();
+authRoutes.post('/login', ipRateLimit(AUTH_RATE_LIMIT), async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      { request_id: c.get('requestId'), error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
   const parsed = LoginRequestSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -206,8 +225,16 @@ authRoutes.post('/login', async (c) => {
  * Refresh JWT tokens using a refresh token.
  * Does NOT require Authorization header — only the refresh_token body field.
  */
-authRoutes.post('/refresh', async (c) => {
-  const body = await c.req.json();
+authRoutes.post('/refresh', ipRateLimit({ windowMs: 60_000, maxRequests: 10, handler: 'auth-refresh' }), async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      { request_id: c.get('requestId'), error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
   const parsed = RefreshRequestSchema.safeParse(body);
 
   if (!parsed.success) {

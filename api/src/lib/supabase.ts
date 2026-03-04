@@ -35,6 +35,7 @@ export function createSupabaseAdminClient(env: Env): SupabaseClient {
 /**
  * Validates a Supabase JWT and returns the user.
  * Returns null if the token is invalid or expired.
+ * Throws on network/service errors so callers can distinguish 401 from 503.
  */
 export async function validateSupabaseToken(
   client: SupabaseClient,
@@ -54,7 +55,13 @@ export async function validateSupabaseToken(
       id: user.id,
       email: user.email ?? '',
     };
-  } catch {
+  } catch (err: unknown) {
+    // Network errors (fetch failed, timeout, DNS) indicate a service outage —
+    // rethrow so the auth middleware can return 503 instead of 401.
+    if (err instanceof TypeError || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw err;
+    }
+    // Auth-specific errors (bad JWT format, etc.) → treat as invalid token
     return null;
   }
 }

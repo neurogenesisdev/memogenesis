@@ -164,5 +164,25 @@ export function processEnhancementOutput(
     failed.push(failedCard);
   }
 
+  // Detect cards that Claude silently dropped (not in enhanced or failed)
+  const accountedIds = new Set<string>([
+    ...claudeOutput.enhanced_cards.map((c) => c.id),
+    ...claudeOutput.failed_cards.map((c) => c.id),
+  ]);
+  for (const inputCard of inputCards) {
+    if (!accountedIds.has(inputCard.id)) {
+      console.error('[enhancement] Card silently dropped by Claude', {
+        cardId: inputCard.id,
+        inputCount: inputCards.length,
+        enhancedCount: claudeOutput.enhanced_cards.length,
+        failedCount: claudeOutput.failed_cards.length,
+      });
+      failed.push({
+        id: inputCard.id,
+        error: 'Card was not returned by AI (silently dropped)',
+      });
+    }
+  }
+
   return { enhanced, failed };
 }

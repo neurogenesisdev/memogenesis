@@ -2,7 +2,7 @@
 
 Living document describing the current system state. Update as the system evolves.
 
-*Last updated: 2026-02-28 (Session 51 — doc alignment with PRD restructuring)*
+*Last updated: 2026-03-04 (Session 54 — codebase audit implementation)*
 
 ---
 
@@ -431,13 +431,13 @@ The test suite uses vitest 3.2's `projects[]` array to split into two pools with
 
 | Project | Pool | Files | Tests | Purpose |
 |---------|------|-------|-------|---------|
-| `unit` | Node.js (default) | 52 | ~1539 | Pure function tests with manual mocking — no workerd overhead |
-| `integration` | `@cloudflare/vitest-pool-workers` (workerd) | 9 | ~142 | Route handler tests requiring Hono app + middleware + bindings |
+| `unit` | Node.js (default) | 52 | ~1564 | Pure function tests with manual mocking — no workerd overhead |
+| `integration` | `@cloudflare/vitest-pool-workers` (workerd) | 9 | ~152 | Route handler tests requiring Hono app + middleware + bindings |
 
 **Why**: All 58 files previously ran through workerd. On Windows, workerd uses loopback TCP connections that hit a concurrency ceiling (~25 files), causing integration test `beforeAll` warmup hooks to timeout under full-suite load. Splitting to Node pool for unit tests eliminates TCP contention entirely.
 
 **Commands**:
-- `npm run test` — runs both projects (61 files, ~1681 tests)
+- `npm run test` — runs both projects (61 files, ~1706 tests)
 - `npm run test:unit` — unit project only (fast, Node pool)
 - `npm run test:integration` — integration project only (Workers pool)
 - `npm run test:coverage` — both projects with coverage merging

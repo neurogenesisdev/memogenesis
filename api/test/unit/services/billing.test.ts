@@ -3,6 +3,7 @@ import type Stripe from 'stripe';
 import {
   tierFromPriceId,
   limitsForTier,
+  findBaseSubscriptionItem,
   handleCheckoutCompleted,
   handleSubscriptionCreatedOrUpdated,
   handleSubscriptionDeleted,
@@ -10,7 +11,7 @@ import {
   handleInvoicePaymentFailed,
   handleInvoiceCreated,
 } from '../../../src/services/billing';
-import { PRICE_IDS, METER_EVENT_NAME } from '../../../src/services/stripe';
+import { PRICE_IDS, OVERAGE_PRICE_IDS, METER_EVENT_NAME } from '../../../src/services/stripe';
 
 // --- Mock Supabase ---
 
@@ -76,6 +77,7 @@ function makeInvoice(overrides?: Record<string, unknown>): Stripe.Invoice {
       data: [
         {
           period: { start: 1702592000, end: 1705184000 },
+          parent: { type: 'subscription_item_details' },
         },
       ],
     },
@@ -126,6 +128,74 @@ describe('billing service', () => {
 
     it('returns pro tier limits', () => {
       expect(limitsForTier('pro')).toEqual({ cardsLimitMonthly: 2000, overageRateCents: 2 });
+    });
+  });
+
+  // -------------------------------------------------------------------
+  // findBaseSubscriptionItem
+  // -------------------------------------------------------------------
+
+  describe('findBaseSubscriptionItem', () => {
+    it('returns the base price item when it is first', () => {
+      const items = [
+        { price: { id: PRICE_IDS.plus } },
+        { price: { id: OVERAGE_PRICE_IDS.plus } },
+      ] as Stripe.SubscriptionItem[];
+
+      expect(findBaseSubscriptionItem(items)?.price.id).toBe(PRICE_IDS.plus);
+    });
+
+    it('returns the base price item when overage is first', () => {
+      const items = [
+        { price: { id: OVERAGE_PRICE_IDS.pro } },
+        { price: { id: PRICE_IDS.pro } },
+      ] as Stripe.SubscriptionItem[];
+
+      expect(findBaseSubscriptionItem(items)?.price.id).toBe(PRICE_IDS.pro);
+    });
+
+    it('returns undefined when only overage items exist', () => {
+      const items = [
+        { price: { id: OVERAGE_PRICE_IDS.plus } },
+      ] as Stripe.SubscriptionItem[];
+
+      expect(findBaseSubscriptionItem(items)).toBeUndefined();
+    });
+
+    it('returns undefined for empty items array', () => {
+      expect(findBaseSubscriptionItem([])).toBeUndefined();
+    });
+  });
+
+  // -------------------------------------------------------------------
+  // handleSubscriptionCreatedOrUpdated — overage-first ordering
+  // -------------------------------------------------------------------
+
+  describe('handleSubscriptionCreatedOrUpdated with mixed item ordering', () => {
+    it('correctly identifies plus tier when overage item is first', async () => {
+      const supabase = createMockSupabase();
+      const subscription = makeSubscription({
+        items: {
+          data: [
+            {
+              price: { id: OVERAGE_PRICE_IDS.plus },
+              current_period_start: 1700000000,
+              current_period_end: 1702592000,
+            },
+            {
+              price: { id: PRICE_IDS.plus },
+              current_period_start: 1700000000,
+              current_period_end: 1702592000,
+            },
+          ],
+        },
+      });
+
+      await handleSubscriptionCreatedOrUpdated(subscription, supabase as never);
+
+      const updateCall = supabase._mockUpdate.mock.calls[0]![0];
+      expect(updateCall.subscription_tier).toBe('plus');
+      expect(updateCall.stripe_price_id).toBe(PRICE_IDS.plus);
     });
   });
 
@@ -259,7 +329,7 @@ describe('billing service', () => {
       expect(warnSpy).toHaveBeenCalled();
     });
 
-    it('returns without error when subscription has no items', async () => {
+    it('returns without error when subscription has no recognizable base items', async () => {
       const supabase = createMockSupabase();
       const subscription = makeSubscription({ items: { data: [] } });
 
@@ -397,13 +467,13 @@ describe('billing service', () => {
       expect(supabase.from).not.toHaveBeenCalled();
     });
 
-    it('does not throw on DB error', async () => {
+    it('rethrows DB errors for Stripe retry', async () => {
       const supabase = createMockSupabase({ updateError: { message: 'DB error' } });
       const invoice = makeInvoice();
 
-      await handleInvoicePaymentFailed(invoice, supabase as never);
-
-      expect(errorSpy).toHaveBeenCalled();
+      await expect(handleInvoicePaymentFailed(invoice, supabase as never)).rejects.toEqual({
+        message: 'DB error',
+      });
     });
   });
 

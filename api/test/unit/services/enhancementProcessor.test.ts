@@ -437,9 +437,12 @@ describe('processEnhancementOutput', () => {
     const result = processEnhancementOutput(claudeOutput, inputCards);
 
     expect(result.enhanced).toHaveLength(0);
-    expect(result.failed).toHaveLength(1);
+    // 2 failures: unknown-id (mismatch) + card-1 (silently dropped)
+    expect(result.failed).toHaveLength(2);
     expect(result.failed[0]?.id).toBe('unknown-id');
     expect(result.failed[0]?.error).toContain('not found in original request');
+    expect(result.failed[1]?.id).toBe('card-1');
+    expect(result.failed[1]?.error).toContain('silently dropped');
   });
 
   it('processes batch with mixed valid and invalid cards', () => {

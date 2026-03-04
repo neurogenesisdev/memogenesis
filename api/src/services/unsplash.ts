@@ -125,14 +125,19 @@ export async function searchImages(
  * Per Unsplash API guidelines, you must trigger a download when an image
  * is actually used (e.g., added to a card), not just when searched.
  *
- * This is fire-and-forget — errors are logged but don't fail the request.
+ * Returns a Promise so callers can wrap it in `waitUntil()` to ensure the
+ * request completes before the Workers isolate is torn down.
+ * Errors are logged but never thrown (non-fatal).
  */
-export function triggerDownload(downloadLocation: string, env: Env): void {
-  // Fire and forget — don't await
-  fetch(downloadLocation, {
+export function triggerDownload(downloadLocation: string, env: Env): Promise<void> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  return fetch(downloadLocation, {
     headers: {
       'Authorization': `Client-ID ${env.UNSPLASH_ACCESS_KEY}`,
     },
+    signal: controller.signal,
   })
     .then((res) => {
       if (!res.ok) {
@@ -149,6 +154,9 @@ export function triggerDownload(downloadLocation: string, env: Env): void {
         error: err instanceof Error ? err.message : 'Unknown error',
         download_location: downloadLocation,
       }));
+    })
+    .finally(() => {
+      clearTimeout(timeoutId);
     });
 }
 

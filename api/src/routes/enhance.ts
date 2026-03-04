@@ -422,7 +422,7 @@ enhanceRoutes.post('/enhance', async (c) => {
             card.image_attribution = imageResult.attribution;
             card.image_search_query = searchQuery;
           }
-          triggerDownload(imageResult.downloadLocation, c.env);
+          c.executionCtx.waitUntil(triggerDownload(imageResult.downloadLocation, c.env));
 
           for (const card of group) {
             await recordUsage(userId, 'image', product_source, 1, 0, supabase);

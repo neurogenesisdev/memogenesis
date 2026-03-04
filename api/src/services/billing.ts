@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import type { SubscriptionTier } from '../types';
-import { PRICE_IDS, METER_EVENT_NAME } from './stripe';
+import { PRICE_IDS, OVERAGE_PRICE_IDS, METER_EVENT_NAME } from './stripe';
 
 // ---------------------------------------------------------------------------
 // Tier mapping
@@ -41,6 +41,29 @@ export function limitsForTier(tier: SubscriptionTier): {
     default:
       return { cardsLimitMonthly: 50, overageRateCents: 0 };
   }
+}
+
+/**
+ * Set of all known overage (metered) price IDs — used to exclude them
+ * when searching for the base subscription price item.
+ */
+const OVERAGE_PRICE_ID_SET = new Set<string>(Object.values(OVERAGE_PRICE_IDS));
+
+/**
+ * Finds the base (licensed) subscription item from subscription.items.data.
+ *
+ * Stripe does not guarantee ordering of subscription items. A subscription
+ * created via Checkout with both a base price and a metered overage price
+ * may return either item first. This function iterates all items and returns
+ * the first one that is NOT a known overage price.
+ */
+export function findBaseSubscriptionItem(
+  items: Stripe.SubscriptionItem[],
+): Stripe.SubscriptionItem | undefined {
+  return items.find((item) => {
+    const priceId = item.price?.id;
+    return priceId && !OVERAGE_PRICE_ID_SET.has(priceId);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -106,15 +129,17 @@ export async function handleSubscriptionCreatedOrUpdated(
     return;
   }
 
-  const firstItem = subscription.items.data[0];
-  const priceId = firstItem?.price.id;
-  if (!priceId || !firstItem) {
-    console.warn('[billing] subscription has no price items', {
+  const baseItem = findBaseSubscriptionItem(subscription.items.data);
+  if (!baseItem) {
+    console.warn('[billing] subscription has no recognizable base price item', {
       subscriptionId: subscription.id,
+      itemCount: subscription.items.data.length,
+      priceIds: subscription.items.data.map((i) => i.price?.id),
     });
     return;
   }
 
+  const priceId = baseItem.price.id;
   const tier = tierFromPriceId(priceId);
   const limits = limitsForTier(tier);
 
@@ -125,8 +150,8 @@ export async function handleSubscriptionCreatedOrUpdated(
       subscription_status: subscription.status,
       stripe_subscription_id: subscription.id,
       stripe_price_id: priceId,
-      subscription_period_start: new Date(firstItem.current_period_start * 1000).toISOString(),
-      subscription_period_end: new Date(firstItem.current_period_end * 1000).toISOString(),
+      subscription_period_start: new Date(baseItem.current_period_start * 1000).toISOString(),
+      subscription_period_end: new Date(baseItem.current_period_end * 1000).toISOString(),
       cards_limit_monthly: limits.cardsLimitMonthly,
       overage_rate_cents: limits.overageRateCents,
     })
@@ -216,9 +241,13 @@ export async function handleInvoicePaid(
     subscription_status: 'active',
   };
 
-  // Update period dates if available from line items
-  if (invoice.lines?.data?.[0]?.period) {
-    const period = invoice.lines.data[0].period;
+  // Update period dates from the subscription line item (not metered/overage).
+  // In Stripe v20, line items use parent.type to distinguish subscription vs invoice_item.
+  const subscriptionLine = invoice.lines?.data?.find(
+    (line) => line.parent?.type === 'subscription_item_details',
+  );
+  if (subscriptionLine?.period) {
+    const period = subscriptionLine.period;
     update['subscription_period_start'] = new Date(period.start * 1000).toISOString();
     update['subscription_period_end'] = new Date(period.end * 1000).toISOString();
   }
@@ -234,7 +263,7 @@ export async function handleInvoicePaid(
       subscriptionId,
       invoiceId: invoice.id,
     });
-    // Don't throw for invoice events — they're less critical than subscription events
+    // Don't throw for invoice.paid — subscription events are the primary source of truth
   }
 }
 
@@ -265,6 +294,7 @@ export async function handleInvoicePaymentFailed(
       subscriptionId,
       invoiceId: invoice.id,
     });
+    throw error; // Rethrow so Stripe retries — user must be marked past_due
   }
 }
 

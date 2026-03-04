@@ -1030,4 +1030,208 @@ describe('POST /cards/generate', () => {
       expect(json.cards).toHaveLength(1);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Domain coverage — parametric test for all 10 domains
+  // ---------------------------------------------------------------------------
+
+  describe('all domains — registry dispatch and card generation', () => {
+    /** Minimal valid card outputs per domain, just enough to pass validation. */
+    const DOMAIN_CARDS: Record<string, { card: unknown; hookKey?: string }> = {
+      lang: {
+        card: makeValidCardOutput(), // already defined above
+      },
+      general: {
+        card: {
+          front: '<div class="fc-front">What is photosynthesis?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">The process by which plants convert light energy to chemical energy</div></div></div>',
+          card_type: 'basic',
+          tags: ['category::biology', 'difficulty::basic'],
+          notes: '',
+          source_quote: 'Photosynthesis is the process by which plants convert sunlight',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          general_metadata: {
+            category: 'Biology',
+            difficulty_level: 'basic',
+          },
+        },
+      },
+      med: {
+        card: {
+          front: '<div class="fc-front">What is the mechanism of action of metformin?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Decreases hepatic gluconeogenesis and increases insulin sensitivity</div></div></div>',
+          card_type: 'basic',
+          tags: ['sub_domain::pharmacology'],
+          notes: '',
+          source_quote: 'Metformin decreases hepatic gluconeogenesis via AMP-kinase',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          med_metadata: {
+            sub_domain: 'pharmacology',
+            card_subtype: 'drug_card',
+            drug_class: 'biguanide',
+          },
+        },
+        hookKey: 'med',
+      },
+      'stem-m': {
+        card: {
+          front: '<div class="fc-front">What is the quadratic formula?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-formula"><div class="fc-heading">Formula</div><div class="fc-content">$$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$$</div></div></div>',
+          card_type: 'basic',
+          tags: ['field::algebra'],
+          notes: '',
+          source_quote: 'The quadratic formula solves ax^2 + bx + c = 0',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          stem_m_metadata: {
+            card_subtype: 'formula_card',
+            field: 'algebra',
+            difficulty_level: 'precalculus',
+            formula_latex: 'x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}',
+            variables: { a: 'leading coefficient', b: 'linear coefficient', c: 'constant' },
+          },
+        },
+        hookKey: 'stem-m',
+      },
+      'stem-cs': {
+        card: {
+          front: '<div class="fc-front">What does this Python code output?<div class="fc-code"><pre>print([1,2,3][::-1])</pre></div></div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Output</div><div class="fc-content">[3, 2, 1]</div></div></div>',
+          card_type: 'basic',
+          tags: ['field::programming', 'language::python'],
+          notes: '',
+          source_quote: 'Python slice notation supports step argument for reversing',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          stem_cs_metadata: {
+            card_subtype: 'output_prediction',
+            field: 'programming',
+            language: 'python',
+            difficulty_level: 'beginner',
+            runnable: true,
+            expected_output: '[3, 2, 1]',
+          },
+        },
+        hookKey: 'stem-cs',
+      },
+      fin: {
+        card: {
+          front: '<div class="fc-front">What is the formula for Return on Equity (ROE)?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-formula"><div class="fc-heading">Formula</div><div class="fc-content">$$ROE = \\frac{\\text{Net Income}}{\\text{Shareholders Equity}}$$</div></div></div>',
+          card_type: 'basic',
+          tags: ['field::corporate_finance'],
+          notes: '',
+          source_quote: 'Return on Equity measures profitability relative to shareholder investment',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          fin_metadata: {
+            card_subtype: 'formula_card',
+            field: 'corporate_finance',
+            difficulty_level: 'foundational',
+            formula_latex: 'ROE = \\frac{\\text{Net Income}}{\\text{Shareholders Equity}}',
+            variables: { 'Net Income': 'profit after tax', 'Shareholders Equity': 'total equity' },
+          },
+        },
+        hookKey: 'fin',
+      },
+      law: {
+        card: {
+          front: '<div class="fc-front">What are the elements of negligence?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Elements</div><div class="fc-content">Duty, Breach, Causation, Damages</div></div></div>',
+          card_type: 'basic',
+          tags: ['field::torts'],
+          notes: '',
+          source_quote: 'Negligence requires proving duty, breach, causation, and damages',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          law_metadata: {
+            card_subtype: 'rule_elements',
+            field: 'torts',
+            difficulty_level: '1L',
+            jurisdiction: 'federal',
+            elements: ['Duty', 'Breach', 'Causation', 'Damages'],
+          },
+        },
+        hookKey: 'law',
+      },
+      arts: {
+        card: {
+          front: '<div class="fc-front">Identify the art movement: emphasis on light, color, and everyday subjects painted en plein air</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">Impressionism (1860s–1880s)</div></div></div>',
+          card_type: 'basic',
+          tags: ['field::art_history'],
+          notes: '',
+          source_quote: 'Impressionism emphasized light and color in outdoor scenes',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          arts_metadata: {
+            card_subtype: 'movement_card',
+            field: 'art_history',
+            difficulty_level: 'survey',
+            movement: 'impressionism',
+          },
+        },
+        hookKey: 'arts',
+      },
+      skill: {
+        card: {
+          front: '<div class="fc-front">In chess, what is the best response to 1.e4 for aggressive play?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">1...e5 (Open Game) or 1...c5 (Sicilian Defense)</div></div></div>',
+          card_type: 'basic',
+          tags: ['category::board_games'],
+          notes: '',
+          source_quote: 'The Sicilian Defense (1...c5) is the most popular response to 1.e4',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          skill_metadata: {
+            card_subtype: 'situation_response',
+            category: 'board_games',
+            specific_skill: 'Opening Theory',
+            difficulty_level: 'beginner',
+          },
+        },
+        hookKey: 'skill',
+      },
+      mem: {
+        card: {
+          front: '<div class="fc-front">What is the Method of Loci?</div>',
+          back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">A mnemonic technique that uses spatial memory of familiar places to encode information</div></div></div>',
+          card_type: 'basic',
+          tags: ['technique::method_of_loci'],
+          notes: '',
+          source_quote: 'The Method of Loci dates back to ancient Greek orators',
+          confidence_scores: { atomicity: 0.9, self_contained: 0.9 },
+          mem_metadata: {
+            card_subtype: 'technique_definition',
+            technique: 'method_of_loci',
+            difficulty_level: 'beginner',
+            requires_personal_imagery: false,
+          },
+        },
+        hookKey: 'mem',
+      },
+    };
+
+    const domains = Object.keys(DOMAIN_CARDS);
+
+    it.each(domains)('%s — route accepts domain and returns valid card', async (domain) => {
+      const { card, hookKey } = DOMAIN_CARDS[domain]!;
+      const claudeContent = makeClaudeOutput([card]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const body: Record<string, unknown> = {
+        content: 'Test content for domain dispatch verification.',
+        content_type: 'text',
+        domain,
+        product_source: 'web_app',
+      };
+      if (hookKey) {
+        body['hook_key'] = hookKey;
+      }
+
+      const res = await postGenerate(app, body);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+      expect(json.usage?.tokens_used).toBeGreaterThan(0);
+    });
+  });
 });

@@ -33,7 +33,16 @@ export function auth(): MiddlewareHandler<{
 
     const token = match[1]!;
     const adminClient = createSupabaseAdminClient(c.env);
-    const user = await validateSupabaseToken(adminClient, token);
+
+    let user: { id: string; email: string } | null;
+    try {
+      user = await validateSupabaseToken(adminClient, token);
+    } catch {
+      // Network/service error (not an auth error) — return 503
+      throw new HTTPException(503, {
+        message: 'Authentication service temporarily unavailable',
+      });
+    }
 
     if (!user) {
       throw new HTTPException(401, {
