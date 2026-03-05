@@ -30,6 +30,25 @@ Sub-hooks extend the composable hook architecture by adding new specialization a
 
 ---
 
+## Multi-Language Support (Complete — Session 55)
+
+All domains now support multi-language generation:
+
+- **Non-LANG domains**: Accept `source_language` (content hint) and `output_language` (generation language) in POST /cards/generate. Server resolves fallback chain: `output_language` → `user_language` (DB) → null (match source). Language instruction injected into all 9 domain user messages.
+- **LANG domain**: Accepts `source_language` for explanation language (meanings, notes, production card fronts). Defaults to `user_language` → `'en'`. `output_language` is ignored (LANG always outputs in both languages).
+- **Database**: `user_language TEXT NOT NULL DEFAULT 'en'` column on `public.users` — stores user's preferred BCP-47 language code.
+- **Response**: `detected_language: string | null` in generate response (auto-detected for non-LANG, null for LANG).
+- **Enhancement**: Language preservation instruction added — enhancer doesn't translate existing cards.
+- **Tags + image_search_query**: Always English regardless of output language.
+
+### Remaining UI work (not this session)
+- [ ] Web app: output language selector defaulting to `user_language` setting
+- [ ] Web app: LANG domain source language selector
+- [ ] Anki add-on: language preference in settings
+- [ ] Account settings endpoint for updating `user_language`
+
+---
+
 ## Testing Infrastructure
 
 ### Vitest 3→4 upgrade (blocked)

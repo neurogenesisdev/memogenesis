@@ -276,7 +276,7 @@ export function buildGeneralOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for GENERAL generation.
  */
-export function buildGeneralUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildGeneralUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -289,7 +289,7 @@ Configuration:
 - Card style preference: ${cardStyle}
 - Target difficulty: ${difficulty}
 - Include context notes: ${includeContext}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

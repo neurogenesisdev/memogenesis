@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import { createStripeClient } from '../services/stripe';
-import { DeleteAccountSchema } from '../lib/validation/account';
+import { DeleteAccountSchema, UpdateLanguageSchema } from '../lib/validation/account';
 
 export const accountRoutes = new Hono<{
   Bindings: Env;
@@ -105,6 +105,67 @@ accountRoutes.delete('/', async (c) => {
   }
 
   return c.json({ request_id: requestId, deleted: true });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /account/language — update user language preference
+// ---------------------------------------------------------------------------
+
+accountRoutes.patch('/language', async (c) => {
+  const requestId = c.get('requestId');
+  const userId = c.get('userId');
+
+  if (!userId) {
+    return c.json(
+      { request_id: requestId, error: 'Authentication required', code: 'UNAUTHORIZED' },
+      401,
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json(
+      { request_id: requestId, error: 'Invalid JSON body', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
+
+  const parsed = UpdateLanguageSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(
+      {
+        request_id: requestId,
+        error: 'Validation failed',
+        code: 'VALIDATION_ERROR',
+        details: { issues: parsed.error.issues },
+      },
+      400,
+    );
+  }
+
+  const storedLanguage = parsed.data.user_language ?? 'en';
+
+  const supabase = createSupabaseAdminClient(c.env);
+  const { error: updateError } = await supabase
+    .from('users')
+    .update({ user_language: storedLanguage })
+    .eq('id', userId);
+
+  if (updateError) {
+    console.error('[account] Language update failed', {
+      requestId,
+      userId,
+      error: updateError.message,
+    });
+    return c.json(
+      { request_id: requestId, error: 'Failed to update language', code: 'INTERNAL_ERROR' },
+      500,
+    );
+  }
+
+  return c.json({ request_id: requestId, user_language: storedLanguage });
 });
 
 // ---------------------------------------------------------------------------

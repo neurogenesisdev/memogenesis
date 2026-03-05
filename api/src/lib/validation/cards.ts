@@ -59,6 +59,17 @@ export type GenerateOptions = z.infer<typeof GenerateOptionsSchema>;
 /**
  * POST /cards/generate request body.
  */
+/**
+ * BCP-47 language code pattern (e.g., 'en', 'ja', 'zh-TW', 'pt-BR').
+ */
+export const Bcp47Schema = z.string().regex(
+  /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/,
+  'Must be a valid BCP-47 language code (e.g., "en", "ja", "zh-TW")',
+);
+
+/**
+ * POST /cards/generate request body.
+ */
 export const GenerateRequestSchema = z
   .object({
     content: z.string().min(1, 'Content is required').max(102400, 'Content exceeds 100KB limit'),
@@ -73,6 +84,8 @@ export const GenerateRequestSchema = z
     }),
     hook_key: z.string().optional(),
     user_guidance: z.string().max(500).optional(),
+    source_language: Bcp47Schema.optional(),
+    output_language: Bcp47Schema.optional(),
   })
   .strict();
 

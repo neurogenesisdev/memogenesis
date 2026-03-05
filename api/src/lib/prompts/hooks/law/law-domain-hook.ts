@@ -327,7 +327,7 @@ export function buildLawOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for LAW generation.
  */
-export function buildLawUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildLawUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'bar_prep';
@@ -346,7 +346,7 @@ Configuration:
 - Default jurisdiction: ${jurisdiction}
 - Include citations: ${includeCitations}
 - Bar exam focus: ${barFocus}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

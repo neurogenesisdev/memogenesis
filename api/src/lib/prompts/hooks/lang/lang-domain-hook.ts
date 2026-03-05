@@ -233,7 +233,12 @@ export function buildLangUserMessage(
     difficulty: string;
     include_context: boolean;
   },
+  sourceLanguage?: string,
 ): string {
+  const sourceLangLine = sourceLanguage
+    ? `- Source/explanation language: ${sourceLanguage} (use this language for meanings, translations, notes, and production card fronts)`
+    : '- Source/explanation language: English (default)';
+
   return `Generate flashcards from the following ${subHook.displayName} learning content.
 
 Configuration:
@@ -242,6 +247,9 @@ Configuration:
 - Card style preference: ${options.card_style}
 - Target difficulty: ${options.difficulty}
 - Include context notes: ${options.include_context}
+${sourceLangLine}
+
+Input content may be in any language. Extract target-language (${subHook.langCode}) vocabulary and concepts regardless of input language.
 
 Source content:
 """

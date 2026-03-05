@@ -366,7 +366,7 @@ export function buildMemOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for MEM generation.
  */
-export function buildMemUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildMemUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'beginner';
@@ -385,7 +385,7 @@ Configuration:
 - Technique focus: ${techniqueFocus}
 - Include history cards: ${includeHistory}
 - Include application cards: ${includeApplications}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

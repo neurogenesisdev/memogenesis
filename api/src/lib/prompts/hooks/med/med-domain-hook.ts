@@ -183,7 +183,7 @@ export function buildMedOutputSchema(subHook?: DomainHook): Record<string, unkno
 /**
  * Build the user message for MED generation.
  */
-export function buildMedUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildMedUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'board-prep';
@@ -198,7 +198,7 @@ Configuration:
 - Target level: ${difficulty}
 - Include context notes: ${includeContext}
 - Include clinical pearls: ${includePearls}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

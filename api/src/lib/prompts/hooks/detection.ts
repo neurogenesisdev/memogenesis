@@ -132,6 +132,15 @@ export interface DetectionResult {
 }
 
 /**
+ * Content language detection result combining user hint with auto-detection.
+ */
+export interface ContentLanguageResult {
+  langCode: string | null;
+  confidence: number;
+  source: 'detection' | 'user_hint';
+}
+
+/**
  * Run all language detectors and return ranked results.
  * Only returns results above minConfidence threshold.
  */
@@ -152,4 +161,48 @@ export function detectAllLanguages(
     .map(({ langCode, detect }) => ({ langCode, confidence: detect(content) }))
     .filter((r) => r.confidence >= minConfidence)
     .sort((a, b) => b.confidence - a.confidence);
+}
+
+/**
+ * Detect content language, combining user hint with auto-detection.
+ * - If `userHint` provided → return it (confidence 1.0, source 'user_hint')
+ * - Otherwise → run `detectAllLanguages()`, return top result if confidence ≥ 0.3
+ * - Returns null langCode if neither hint nor detection yields a result
+ */
+export function detectContentLanguage(
+  content: string,
+  userHint?: string,
+): ContentLanguageResult {
+  if (userHint) {
+    return { langCode: userHint, confidence: 1.0, source: 'user_hint' };
+  }
+
+  const [top] = detectAllLanguages(content, 0.3);
+  if (top) {
+    return { langCode: top.langCode, confidence: top.confidence, source: 'detection' };
+  }
+
+  return { langCode: null, confidence: 0, source: 'detection' };
+}
+
+/**
+ * Build language instruction string for non-LANG domain prompts.
+ * Receives already-resolved values — no fallback logic inside.
+ *
+ * @param detectedLang - Result from `detectContentLanguage()`
+ * @param resolvedOutputLanguage - The resolved output language (from request → user setting → null)
+ */
+export function buildLanguageInstruction(
+  detectedLang: ContentLanguageResult,
+  resolvedOutputLanguage: string | null,
+): string {
+  if (resolvedOutputLanguage) {
+    return `Generate all card content (front, back, notes, examples) in ${resolvedOutputLanguage}. The source content may be in a different language — extract and present concepts in ${resolvedOutputLanguage}. Tags (namespace::value) and image_search_query MUST remain in English.`;
+  }
+
+  if (detectedLang.langCode) {
+    return `Generate all card content in ${detectedLang.langCode}. Tags (namespace::value) and image_search_query MUST remain in English.`;
+  }
+
+  return 'Generate all card content in the same language as the source content. Tags (namespace::value) and image_search_query MUST remain in English.';
 }

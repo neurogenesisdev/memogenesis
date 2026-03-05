@@ -29,6 +29,8 @@ import {
 import { persistGeneratedCards } from '../services/cards';
 import { rateLimit } from '../middleware/rateLimit';
 import { tieredRateLimit } from '../middleware/tieredRateLimit';
+import { getUserLanguage } from '../services/user';
+import { detectContentLanguage, buildLanguageInstruction } from '../lib/prompts/hooks/detection';
 
 /**
  * Compose a sub-hook with its parent domain config.
@@ -53,7 +55,7 @@ export function composeWithSubHook(
 /**
  * Build domain config for LANG (hook system) — special case
  */
-function getLangGenerationPromptConfig(hookKey?: string): GenerationPromptConfig {
+function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string): GenerationPromptConfig {
   const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
   const schema = buildLangOutputSchema(subHook);
   return {
@@ -61,7 +63,7 @@ function getLangGenerationPromptConfig(hookKey?: string): GenerationPromptConfig
     buildUserMessage: (
       content: string,
       options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean },
-    ) => buildLangHookUserMessage(content, subHook, options),
+    ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage),
     promptVersion: '2.0.0',
     zodSchema: LANGv2GenerateOutputSchema,
     validateAndFilter: (output): FilterResult => {
@@ -131,14 +133,29 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content, domain, product_source, options, hook_key, user_guidance } = parsed.data;
+  const { content, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
 
-  // 2. Get domain configuration
+  // 2. Resolve language settings
+  const supabaseForLang = createSupabaseAdminClient(c.env);
+  const userLanguage = await getUserLanguage(userId, supabaseForLang);
+
+  let languageInstruction: string | undefined;
+  let detectedLanguage: string | null = null;
+
+  if (domain !== 'lang') {
+    const contentLang = detectContentLanguage(content, source_language);
+    detectedLanguage = contentLang.langCode;
+    const resolvedOutputLanguage = output_language ?? userLanguage ?? null;
+    languageInstruction = buildLanguageInstruction(contentLang, resolvedOutputLanguage);
+  }
+
+  // 3. Get domain configuration
   let domainConfig: GenerationPromptConfig;
   if (domain === 'lang') {
     // LANG: special path — LangHook interface, custom schema/validator/user message
+    const resolvedSourceLanguage = source_language ?? userLanguage ?? 'en';
     try {
-      domainConfig = getLangGenerationPromptConfig(hook_key);
+      domainConfig = getLangGenerationPromptConfig(hook_key, resolvedSourceLanguage);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Hook not found')) {
         return c.json(
@@ -189,7 +206,7 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 3. Check usage allowance (atomic check + reserve)
+  // 4. Check usage allowance (atomic check + reserve)
   const supabase = createSupabaseAdminClient(c.env);
   const freeTierEnabled = c.env.FREE_TIER_ENABLED === 'true';
   let reservation: ReservationResult | undefined;
@@ -236,14 +253,14 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 4. Build prompt using domain configuration
+  // 5. Build prompt using domain configuration
   const systemPrompt = domainConfig.buildSystemPrompt();
-  const baseUserMessage = domainConfig.buildUserMessage(content, options);
+  const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction);
   const userMessage = user_guidance
     ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
     : baseUserMessage;
 
-  // 5. Call Claude
+  // 6. Call Claude
   let claudeResponse;
   try {
     claudeResponse = await generateCompletion(
@@ -282,7 +299,7 @@ generateRoutes.post('/generate', async (c) => {
     throw error;
   }
 
-  // 6. Parse Claude output
+  // 7. Parse Claude output
   let rawOutput: unknown;
   try {
     // Strip markdown code fences if present
@@ -316,7 +333,7 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  // 7. Validate with domain-specific Zod schema
+  // 8. Validate with domain-specific Zod schema
   const zodResult = domainConfig.zodSchema.safeParse(rawOutput);
   if (!zodResult.success) {
     // Cancel reservation on validation failure
@@ -342,11 +359,11 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  // 8. Post-process validation using domain-specific validator
+  // 9. Post-process validation using domain-specific validator
   const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
     domainConfig.validateAndFilter(zodResult.data);
 
-  // 9. Finalize or record usage
+  // 10. Finalize or record usage
   const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;
   const validCount = valid.length;
 
@@ -358,7 +375,7 @@ generateRoutes.post('/generate', async (c) => {
     await recordUsage(userId, 'generate', product_source, validCount, totalTokens, supabase);
   }
 
-  // 10. Get updated usage status (best-effort — don't discard generated cards on failure)
+  // 11. Get updated usage status (best-effort — don't discard generated cards on failure)
   let cardsRemaining: number | null = null;
   if (freeTierEnabled) {
     try {
@@ -370,17 +387,18 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 11. Persist cards asynchronously (after response is sent)
+  // 12. Persist cards asynchronously (after response is sent)
   c.executionCtx.waitUntil(
     persistGeneratedCards(supabase, userId, requestId, domain, valid),
   );
 
-  // 12. Return response
+  // 13. Return response
   return c.json({
     request_id: requestId,
     cards: valid,
     ...(rejected.length > 0 ? { rejected } : {}),
     ...(unsuitable.length > 0 ? { unsuitable_content: unsuitable } : {}),
+    detected_language: detectedLanguage,
     usage: {
       cards_generated: validCount,
       cards_rejected: rejected.length,

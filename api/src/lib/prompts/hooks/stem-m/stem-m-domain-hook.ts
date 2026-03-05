@@ -230,7 +230,7 @@ export function buildStemMOutputSchema(subHook?: DomainHook): Record<string, unk
 /**
  * Build the user message for STEM-M generation.
  */
-export function buildStemMUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildStemMUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'undergraduate';
@@ -245,7 +245,7 @@ Configuration:
 - Target difficulty: ${difficulty}
 - Generate application cards: ${includeApplications}
 - LaTeX format preference: ${latexFormat}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

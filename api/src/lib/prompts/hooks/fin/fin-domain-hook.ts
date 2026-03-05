@@ -225,7 +225,7 @@ export function buildFinOutputSchema(subHook?: DomainHook): Record<string, unkno
 /**
  * Build the user message for FIN generation.
  */
-export function buildFinUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildFinUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -244,7 +244,7 @@ Configuration:
 - Certification focus: ${certFocus}
 - Standard preference: ${standardPref}
 - Include formula cards: ${includeFormulas}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

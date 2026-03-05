@@ -466,6 +466,7 @@ enhanceRoutes.post('/enhance', async (c) => {
   // 7. Return response
   return c.json({
     request_id: requestId,
+    detected_language: null,
     enhanced_cards: enhancedCards,
     failed_cards: failedCards as FailedCardOutput[],
     usage: {

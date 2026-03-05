@@ -337,6 +337,8 @@ export function buildEnhanceUserMessage(
 
   return `Enhance the following ${hook.userMessageDomainLabel} flashcards according to the requested enhancement types.${extra}
 
+IMPORTANT: Preserve the language of the existing card content. Do not translate cards to a different language. Tags and image_search_query must remain in English.
+
 Input:
 ${JSON.stringify(input, null, 2)}
 

@@ -87,7 +87,7 @@ export interface FilterResult {
 export interface GenerationPromptConfig {
   buildSystemPrompt: () => string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildUserMessage: (content: string, options: any) => string;
+  buildUserMessage: (content: string, options: any, languageInstruction?: string) => string;
   promptVersion: string;
   zodSchema: z.ZodTypeAny;
   validateAndFilter: (output: unknown) => FilterResult;

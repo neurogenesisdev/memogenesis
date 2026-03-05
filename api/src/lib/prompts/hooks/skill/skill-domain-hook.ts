@@ -332,7 +332,7 @@ export function buildSkillOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for SKILL generation.
  */
-export function buildSkillUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildSkillUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -351,7 +351,7 @@ Configuration:
 - Category: ${category}
 - Include safety notes: ${includeSafetyNotes}
 - Include common mistakes: ${includeCommonMistakes}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

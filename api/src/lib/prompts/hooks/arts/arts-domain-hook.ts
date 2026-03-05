@@ -358,7 +358,7 @@ export function buildArtsOutputSchema(subHook?: DomainHook): Record<string, unkn
 /**
  * Build the user message for ARTS generation.
  */
-export function buildArtsUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildArtsUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'survey';
@@ -377,7 +377,7 @@ Configuration:
 - Field focus: ${fieldFocus}
 - Include date cards: ${includeDates}
 - Include location cards: ${includeLocations}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}

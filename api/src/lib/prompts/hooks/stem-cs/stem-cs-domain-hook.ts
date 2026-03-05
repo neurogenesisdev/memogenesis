@@ -214,7 +214,7 @@ export function buildStemCSOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for STEM-CS generation.
  */
-export function buildStemCSUserMessage(content: string, options: GenerateOptions = {}): string {
+export function buildStemCSUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -229,7 +229,7 @@ Configuration:
 - Target difficulty: ${difficulty}
 - Target language: ${targetLanguage}
 - Include gotcha cards: ${includeGotchas}
-
+${languageInstruction ? `\n${languageInstruction}\n` : ''}
 Source content:
 """
 ${content}
