@@ -28,7 +28,7 @@
 				"LOG_LEVEL": "debug",
 				"RATE_LIMIT_ENABLED": "false",
 				"FREE_TIER_ENABLED": "false",
-				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev"
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev,https://memogenesis-web-staging.luiswgordon.workers.dev"
 			},
 			"r2_buckets": [
 				{

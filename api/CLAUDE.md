@@ -218,11 +218,12 @@ Location: `test/fixtures/`
 2. `npm run lint:fix` — fix warnings
 3. `npm run test` — all tests pass
 4. If schema changed: `npm run db:generate`
-5. Append to `docs/session-log.md`
-6. Update `docs/architecture.md` if structure changed
-7. Update `README.md` if setup or commands changed
-8. Update "Current Status" above
-9. **Commit and push** — work is not complete until pushed
+5. **If request/response schemas changed** (files in `src/lib/validation/`): deploy backend to staging **before** any client deploy. See root CLAUDE.md § Deployment Coordination. `.strict()` Zod schemas reject unknown fields — any new request field is a breaking change.
+6. Append to `docs/session-log.md`
+7. Update `docs/architecture.md` if structure changed
+8. Update `README.md` if setup or commands changed
+9. Update "Current Status" above
+10. **Commit and push** — work is not complete until pushed
 
 ## Non-Goals (This Phase)
 - WebSocket connections
