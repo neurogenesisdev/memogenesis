@@ -235,6 +235,20 @@ export async function checkAndReserveUsage(
     );
   }
 
+  if (!data || typeof data !== 'object') {
+    console.error(JSON.stringify({
+      event: 'usage_rpc_unexpected_response',
+      user_id: userId,
+      data_type: typeof data,
+      data_value: data,
+      raw_error: error,
+    }));
+    throw new UsageServiceError(
+      'Usage check returned unexpected response',
+      'RESERVATION_FAILED',
+    );
+  }
+
   const result = data as {
     allowed: boolean;
     reason?: string;

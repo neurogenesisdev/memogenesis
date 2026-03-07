@@ -254,11 +254,27 @@ generateRoutes.post('/generate', async (c) => {
   }
 
   // 5. Build prompt using domain configuration
-  const systemPrompt = domainConfig.buildSystemPrompt();
-  const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction);
-  const userMessage = user_guidance
-    ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
-    : baseUserMessage;
+  let systemPrompt: string;
+  let userMessage: string;
+  try {
+    systemPrompt = domainConfig.buildSystemPrompt();
+    const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction);
+    userMessage = user_guidance
+      ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
+      : baseUserMessage;
+  } catch (err) {
+    console.error(JSON.stringify({
+      event: 'prompt_build_failed',
+      domain,
+      hook_key,
+      error: err instanceof Error ? err.message : String(err),
+      request_id: requestId,
+    }));
+    if (reservation?.reservationId) {
+      await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+    }
+    throw err;
+  }
 
   // 6. Call Claude
   let claudeResponse;
