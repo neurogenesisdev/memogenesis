@@ -83,7 +83,7 @@ export function checkAnswerLength(text: string): string | null {
  * - Context leakage detection ("this", "that", "the above", etc.)
  * - Cloze syntax for cloze cards
  */
-export function validateGeneralCard(card: GeneralCard): ValidationResult {
+export function validateGeneralCard(card: GeneralCard, options?: { isDirective?: boolean }): ValidationResult {
   const errors: string[] = [];
   const frontText = stripHtmlTags(card.front);
   const backText = stripHtmlTags(card.back);
@@ -98,8 +98,8 @@ export function validateGeneralCard(card: GeneralCard): ValidationResult {
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -130,7 +130,7 @@ export function validateGeneralCard(card: GeneralCard): ValidationResult {
  * Filters and validates all cards from a Claude GENERAL generation output.
  * Returns valid cards, rejected cards with reasons, and unsuitable content.
  */
-export function filterAndValidateGeneralCards(output: GeneralGenerateOutput): {
+export function filterAndValidateGeneralCards(output: GeneralGenerateOutput, options?: { isDirective?: boolean }): {
   valid: GeneralCard[];
   rejected: Array<{ card: GeneralCard; errors: string[] }>;
   unsuitable: GeneralUnsuitableContent[];
@@ -139,7 +139,7 @@ export function filterAndValidateGeneralCards(output: GeneralGenerateOutput): {
   const rejected: Array<{ card: GeneralCard; errors: string[] }> = [];
 
   for (const card of output.cards) {
-    const result = validateGeneralCard(card);
+    const result = validateGeneralCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -165,7 +165,7 @@ export function filterAndValidateGeneralCards(output: GeneralGenerateOutput): {
  * - Cloze syntax for cloze cards
  * - Drug class presence for pharmacology drug cards
  */
-export function validateMedCard(card: MedCard): ValidationResult & { warnings: string[] } {
+export function validateMedCard(card: MedCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -181,8 +181,8 @@ export function validateMedCard(card: MedCard): ValidationResult & { warnings: s
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -241,7 +241,7 @@ export function validateMedCard(card: MedCard): ValidationResult & { warnings: s
  * Filters and validates all cards from a Claude MED generation output.
  * Returns valid cards, rejected cards with reasons, and unsuitable content.
  */
-export function filterAndValidateMedCards(output: MedGenerateOutput): {
+export function filterAndValidateMedCards(output: MedGenerateOutput, options?: { isDirective?: boolean }): {
   valid: MedCard[];
   rejected: Array<{ card: MedCard; errors: string[] }>;
   unsuitable: MedUnsuitableContent[];
@@ -252,7 +252,7 @@ export function filterAndValidateMedCards(output: MedGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateMedCard(card);
+    const result = validateMedCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -321,7 +321,7 @@ export function validateLatex(content: string): { valid: boolean; issues: string
  * - Cloze syntax for cloze cards
  * - Context leakage detection
  */
-export function validateStemMCard(card: StemMCard): ValidationResult & { warnings: string[] } {
+export function validateStemMCard(card: StemMCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -337,8 +337,8 @@ export function validateStemMCard(card: StemMCard): ValidationResult & { warning
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -380,7 +380,7 @@ export function validateStemMCard(card: StemMCard): ValidationResult & { warning
  * Filters and validates all cards from a Claude STEM-M generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateStemMCards(output: StemMGenerateOutput): {
+export function filterAndValidateStemMCards(output: StemMGenerateOutput, options?: { isDirective?: boolean }): {
   valid: StemMCard[];
   rejected: Array<{ card: StemMCard; errors: string[] }>;
   unsuitable: StemMUnsuitableContent[];
@@ -391,7 +391,7 @@ export function filterAndValidateStemMCards(output: StemMGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateStemMCard(card);
+    const result = validateStemMCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -484,7 +484,7 @@ export function isIDEAnswerable(content: string): boolean {
  * - Cloze syntax (should be rare in STEM-CS)
  * - Context leakage detection
  */
-export function validateStemCSCard(card: StemCSCard): ValidationResult & { warnings: string[] } {
+export function validateStemCSCard(card: StemCSCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -500,8 +500,8 @@ export function validateStemCSCard(card: StemCSCard): ValidationResult & { warni
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -547,7 +547,7 @@ export function validateStemCSCard(card: StemCSCard): ValidationResult & { warni
  * Filters and validates all cards from a Claude STEM-CS generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateStemCSCards(output: StemCSGenerateOutput): {
+export function filterAndValidateStemCSCards(output: StemCSGenerateOutput, options?: { isDirective?: boolean }): {
   valid: StemCSCard[];
   rejected: Array<{ card: StemCSCard; errors: string[] }>;
   unsuitable: StemCSUnsuitableContent[];
@@ -558,7 +558,7 @@ export function filterAndValidateStemCSCards(output: StemCSGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateStemCSCard(card);
+    const result = validateStemCSCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -635,7 +635,7 @@ export function validateFormula(
  * - Cloze syntax for cloze cards
  * - Context leakage detection
  */
-export function validateFinCard(card: FinCard): ValidationResult & { warnings: string[] } {
+export function validateFinCard(card: FinCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -651,8 +651,8 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -697,7 +697,7 @@ export function validateFinCard(card: FinCard): ValidationResult & { warnings: s
  * Filters and validates all cards from a Claude FIN generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateFinCards(output: FinGenerateOutput): {
+export function filterAndValidateFinCards(output: FinGenerateOutput, options?: { isDirective?: boolean }): {
   valid: FinCard[];
   rejected: Array<{ card: FinCard; errors: string[] }>;
   unsuitable: FinUnsuitableContent[];
@@ -708,7 +708,7 @@ export function filterAndValidateFinCards(output: FinGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateFinCard(card);
+    const result = validateFinCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -790,7 +790,7 @@ export function validateCitation(citation: string): { valid: boolean; issues: st
  * - Cloze syntax for cloze cards
  * - Context leakage detection
  */
-export function validateLawCard(card: LawCard): ValidationResult & { warnings: string[] } {
+export function validateLawCard(card: LawCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -805,8 +805,8 @@ export function validateLawCard(card: LawCard): ValidationResult & { warnings: s
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -857,7 +857,7 @@ export function validateLawCard(card: LawCard): ValidationResult & { warnings: s
  * Filters and validates all cards from a Claude LAW generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateLawCards(output: LawGenerateOutput): {
+export function filterAndValidateLawCards(output: LawGenerateOutput, options?: { isDirective?: boolean }): {
   valid: LawCard[];
   rejected: Array<{ card: LawCard; errors: string[] }>;
   unsuitable: LawUnsuitableContent[];
@@ -868,7 +868,7 @@ export function filterAndValidateLawCards(output: LawGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateLawCard(card);
+    const result = validateLawCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -904,7 +904,7 @@ export function filterAndValidateLawCards(output: LawGenerateOutput): {
  * - Cloze syntax (should be rare in ARTS)
  * - Context leakage detection
  */
-export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings: string[] } {
+export function validateArtsCard(card: ArtsCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -920,8 +920,8 @@ export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings:
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -960,7 +960,7 @@ export function validateArtsCard(card: ArtsCard): ValidationResult & { warnings:
  * Filters and validates all cards from a Claude ARTS generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateArtsCards(output: ArtsGenerateOutput): {
+export function filterAndValidateArtsCards(output: ArtsGenerateOutput, options?: { isDirective?: boolean }): {
   valid: ArtsCard[];
   rejected: Array<{ card: ArtsCard; errors: string[] }>;
   unsuitable: ArtsUnsuitableContent[];
@@ -971,7 +971,7 @@ export function filterAndValidateArtsCards(output: ArtsGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateArtsCard(card);
+    const result = validateArtsCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -1006,7 +1006,7 @@ export function filterAndValidateArtsCards(output: ArtsGenerateOutput): {
  * - Cloze syntax (should be rare in SKILL)
  * - Context leakage detection
  */
-export function validateSkillCard(card: SkillCard): ValidationResult & { warnings: string[] } {
+export function validateSkillCard(card: SkillCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -1022,8 +1022,8 @@ export function validateSkillCard(card: SkillCard): ValidationResult & { warning
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -1062,7 +1062,7 @@ export function validateSkillCard(card: SkillCard): ValidationResult & { warning
  * Filters and validates all cards from a Claude SKILL generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
+export function filterAndValidateSkillCards(output: SkillGenerateOutput, options?: { isDirective?: boolean }): {
   valid: SkillCard[];
   rejected: Array<{ card: SkillCard; errors: string[] }>;
   unsuitable: SkillUnsuitableContent[];
@@ -1073,7 +1073,7 @@ export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateSkillCard(card);
+    const result = validateSkillCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -1119,7 +1119,7 @@ export function filterAndValidateSkillCards(output: SkillGenerateOutput): {
  * - Encoding cards should NOT require personal imagery
  * - Context leakage detection
  */
-export function validateMemCard(card: MemCard): ValidationResult & { warnings: string[] } {
+export function validateMemCard(card: MemCard, options?: { isDirective?: boolean }): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const frontText = stripHtmlTags(card.front);
@@ -1134,8 +1134,8 @@ export function validateMemCard(card: MemCard): ValidationResult & { warnings: s
     );
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Source quote is missing or too short');
   }
 
@@ -1172,7 +1172,7 @@ export function validateMemCard(card: MemCard): ValidationResult & { warnings: s
  * Filters and validates all cards from a Claude MEM generation output.
  * Returns valid cards, rejected cards with reasons, unsuitable content, and warnings.
  */
-export function filterAndValidateMemCards(output: MemGenerateOutput): {
+export function filterAndValidateMemCards(output: MemGenerateOutput, options?: { isDirective?: boolean }): {
   valid: MemCard[];
   rejected: Array<{ card: MemCard; errors: string[] }>;
   unsuitable: MemUnsuitableContent[];
@@ -1183,7 +1183,7 @@ export function filterAndValidateMemCards(output: MemGenerateOutput): {
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateMemCard(card);
+    const result = validateMemCard(card, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -1270,6 +1270,7 @@ export function syncImageFieldsAcrossPairs(cards: LANGv2Card[]): void {
 export function validateLANGv2Card(
   card: LANGv2Card,
   hook?: LangHook,
+  options?: { isDirective?: boolean },
 ): ValidationResult & { warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -1282,8 +1283,8 @@ export function validateLANGv2Card(
     errors.push('Self-containment score below 0.7 threshold');
   }
 
-  // Required source quote
-  if (!card.source_quote || card.source_quote.length < 10) {
+  // Required source quote (skip in directive mode — no source document)
+  if (!options?.isDirective && (!card.source_quote || card.source_quote.length < 10)) {
     errors.push('Missing or insufficient source quote');
   }
 
@@ -1358,6 +1359,7 @@ export function validateLANGv2Card(
 export function filterAndValidateLANGv2Cards(
   output: LANGv2GenerateOutput,
   hook?: LangHook,
+  options?: { isDirective?: boolean },
 ): {
   valid: LANGv2Card[];
   rejected: Array<{ card: LANGv2Card; errors: string[] }>;
@@ -1369,7 +1371,7 @@ export function filterAndValidateLANGv2Cards(
   const allWarnings: string[] = [];
 
   for (const card of output.cards) {
-    const result = validateLANGv2Card(card, hook);
+    const result = validateLANGv2Card(card, hook, options);
     if (result.valid) {
       valid.push(card);
     } else {
@@ -1378,8 +1380,12 @@ export function filterAndValidateLANGv2Cards(
     allWarnings.push(...result.warnings);
   }
 
-  // Sync image fields across bidirectional pairs before returning
-  syncImageFieldsAcrossPairs(valid);
+  // Sync image fields across bidirectional pairs before returning.
+  // Skip in directive mode — all cards have source_quote: "" which would
+  // incorrectly collapse unrelated cards into the same pair group.
+  if (!options?.isDirective) {
+    syncImageFieldsAcrossPairs(valid);
+  }
 
   return { valid, rejected, unsuitable: output.unsuitable_content, warnings: allWarnings };
 }

@@ -1385,6 +1385,41 @@ describe('POST /cards/generate', () => {
       expect(userMessage).toContain('Target language:');
     });
 
+    it('directive mode produces valid cards when Claude emits empty source_quote', async () => {
+      // Regression: previously, the validator rejected all directive cards because
+      // source_quote: "" is < 10 chars. The fix makes validators directive-aware.
+      const cardOutput = {
+        front: '<div class="fc-front"><div class="fc-word">What was the turning point of WWII?</div></div>',
+        back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">The Battle of Stalingrad (1942-1943)</div></div></div>',
+        card_type: 'basic',
+        tags: ['category::history', 'difficulty::intermediate', 'type::fact'],
+        notes: '',
+        source_quote: '',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        general_metadata: {
+          category: 'history',
+          difficulty_level: 'intermediate',
+        },
+      };
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'WWII key battles and turning points',
+        content_type: 'prompt',
+        domain: 'general',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      expect(json.cards![0]).toBeDefined();
+      expect((json.cards as Array<{ source_quote: string }>)[0]!.source_quote).toBe('');
+      expect(json.rejected).toBeUndefined(); // No rejected cards
+    });
+
     it('does NOT normalize source_quote for content_type text (regression guard)', async () => {
       const cardOutput = {
         front: 'What is photosynthesis?',

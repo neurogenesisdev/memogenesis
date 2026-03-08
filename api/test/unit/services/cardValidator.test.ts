@@ -11,6 +11,8 @@ import {
   validateArtsCard,
   validateSkillCard,
   validateMemCard,
+  validateLANGv2Card,
+  filterAndValidateLANGv2Cards,
   isCJKDominant,
   checkAnswerLength,
 } from '../../../src/services/cardValidator';
@@ -26,6 +28,8 @@ import type {
   ArtsCard,
   SkillCard,
   MemCard,
+  LANGv2Card,
+  LANGv2GenerateOutput,
 } from '../../../src/lib/validation/cards';
 
 // --- GENERAL domain helpers ---
@@ -955,5 +959,206 @@ describe('optional audio_recommended and image_recommended fields', () => {
       const result = validateMedCard(card);
       expect(result.valid).toBe(true);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Directive mode — source_quote bypass
+// ---------------------------------------------------------------------------
+
+describe('directive mode — accepts empty source_quote', () => {
+  const directiveOpts = { isDirective: true };
+
+  it('GENERAL: accepts empty source_quote in directive mode', () => {
+    const card = makeValidGeneralCard({ source_quote: '' });
+    const result = validateGeneralCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+    expect(result.errors).not.toContain('Source quote is missing or too short');
+  });
+
+  it('GENERAL: still rejects empty source_quote without directive flag', () => {
+    const card = makeValidGeneralCard({ source_quote: '' });
+    const result = validateGeneralCard(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Source quote is missing or too short');
+  });
+
+  it('MED: accepts empty source_quote in directive mode', () => {
+    const card = makeValidMedCard({ source_quote: '' });
+    const result = validateMedCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('STEM-M: accepts empty source_quote in directive mode', () => {
+    const card = makeValidStemMCard({ source_quote: '' });
+    const result = validateStemMCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('STEM-CS: accepts empty source_quote in directive mode', () => {
+    const card = makeValidStemCSCard({ source_quote: '' });
+    const result = validateStemCSCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('FIN: accepts empty source_quote in directive mode', () => {
+    const card = makeValidFinCard({ source_quote: '' });
+    const result = validateFinCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('LAW: accepts empty source_quote in directive mode', () => {
+    const card = makeValidLawCard({ source_quote: '' });
+    const result = validateLawCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('ARTS: accepts empty source_quote in directive mode', () => {
+    const card = makeValidArtsCard({ source_quote: '' });
+    const result = validateArtsCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('SKILL: accepts empty source_quote in directive mode', () => {
+    const card = makeValidSkillCard({ source_quote: '' });
+    const result = validateSkillCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('MEM: accepts empty source_quote in directive mode', () => {
+    const card = makeValidMemCard({ source_quote: '' });
+    const result = validateMemCard(card, directiveOpts);
+    expect(result.valid).toBe(true);
+  });
+
+  it('GENERAL filterAndValidate: directive mode passes cards with empty source_quote', () => {
+    const output: GeneralGenerateOutput = {
+      cards: [makeValidGeneralCard({ source_quote: '' })],
+      unsuitable_content: [],
+    };
+    const result = filterAndValidateGeneralCards(output, directiveOpts);
+    expect(result.valid).toHaveLength(1);
+    expect(result.rejected).toHaveLength(0);
+  });
+
+  it('MED filterAndValidate: directive mode passes cards with empty source_quote', () => {
+    const output: MedGenerateOutput = {
+      cards: [makeValidMedCard({ source_quote: '' })],
+      unsuitable_content: [],
+    };
+    const result = filterAndValidateMedCards(output, directiveOpts);
+    expect(result.valid).toHaveLength(1);
+    expect(result.rejected).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LANG directive mode — validator + pair-sync regression
+// ---------------------------------------------------------------------------
+
+function makeValidLangCard(overrides: Partial<LANGv2Card> = {}): LANGv2Card {
+  return {
+    front: '<div class="fc-front"><div class="fc-word">食べる</div></div>',
+    back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-content">to eat</div></div></div>',
+    card_type: 'basic',
+    tags: ['pos::verb', 'direction::recognition'],
+    notes: '',
+    source_quote: 'Valid source quote for testing',
+    confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+    lang_metadata: {
+      reading: 'たべる',
+      example_sentence: '毎朝パンを食べます。',
+      example_translation: 'I eat bread every morning.',
+      register: 'neutral',
+      target_language: 'ja',
+      proficiency_level: 'N5',
+      word_type: 'vocab',
+    },
+    ...overrides,
+  };
+}
+
+describe('LANG directive mode — validator + pair-sync', () => {
+  it('LANG: accepts empty source_quote in directive mode', () => {
+    const card = makeValidLangCard({ source_quote: '' });
+    const result = validateLANGv2Card(card, undefined, { isDirective: true });
+    expect(result.valid).toBe(true);
+    expect(result.errors).not.toContain('Missing or insufficient source quote');
+  });
+
+  it('LANG: still rejects empty source_quote without directive flag', () => {
+    const card = makeValidLangCard({ source_quote: '' });
+    const result = validateLANGv2Card(card);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain('Missing or insufficient source quote');
+  });
+
+  it('filterAndValidateLANGv2Cards in directive mode returns valid cards with empty source_quote', () => {
+    const output: LANGv2GenerateOutput = {
+      cards: [
+        makeValidLangCard({ source_quote: '' }),
+        makeValidLangCard({
+          source_quote: '',
+          tags: ['pos::verb', 'direction::production'],
+          lang_metadata: {
+            reading: 'たべる',
+            example_sentence: '毎朝パンを食べます。',
+            example_translation: 'I eat bread every morning.',
+            register: 'neutral',
+            target_language: 'ja',
+            proficiency_level: 'N5',
+            word_type: 'vocab',
+          },
+        }),
+      ],
+      unsuitable_content: [],
+    };
+    const result = filterAndValidateLANGv2Cards(output, undefined, { isDirective: true });
+    expect(result.valid).toHaveLength(2);
+    expect(result.rejected).toHaveLength(0);
+  });
+
+  it('syncImageFieldsAcrossPairs is skipped in directive mode (no false pair grouping)', () => {
+    // Two unrelated cards with source_quote: "" — if pair-sync ran, they'd be grouped together
+    const card1 = makeValidLangCard({
+      source_quote: '',
+      tags: ['pos::verb', 'direction::recognition'],
+      lang_metadata: {
+        reading: 'たべる',
+        example_sentence: '食べます',
+        example_translation: 'eat',
+        register: 'neutral',
+        target_language: 'ja',
+        proficiency_level: 'N5',
+        word_type: 'vocab',
+        image_search_query: 'person eating food',
+        image_recommended: true,
+      },
+    });
+    const card2 = makeValidLangCard({
+      source_quote: '',
+      tags: ['pos::noun', 'direction::production'],
+      lang_metadata: {
+        reading: 'たべる',
+        example_sentence: '飲みます',
+        example_translation: 'drink',
+        register: 'neutral',
+        target_language: 'ja',
+        proficiency_level: 'N5',
+        word_type: 'vocab',
+      },
+    });
+
+    const output: LANGv2GenerateOutput = {
+      cards: [card1, card2],
+      unsuitable_content: [],
+    };
+
+    const result = filterAndValidateLANGv2Cards(output, undefined, { isDirective: true });
+    expect(result.valid).toHaveLength(2);
+    // Card2 should NOT have image fields from card1 (pair-sync was skipped)
+    const validCard2 = result.valid[1] as LANGv2Card;
+    expect(validCard2.lang_metadata.image_search_query).toBeUndefined();
+    expect(validCard2.lang_metadata.image_recommended).toBeUndefined();
   });
 });

@@ -68,9 +68,9 @@ function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string
     ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions),
     promptVersion: '2.0.0',
     zodSchema: LANGv2GenerateOutputSchema,
-    validateAndFilter: (output): FilterResult => {
+    validateAndFilter: (output, options): FilterResult => {
       const parsed = LANGv2GenerateOutputSchema.parse(output);
-      return filterAndValidateLANGv2Cards(parsed, subHook);
+      return filterAndValidateLANGv2Cards(parsed, subHook, options);
     },
   };
 }
@@ -381,7 +381,7 @@ generateRoutes.post('/generate', async (c) => {
 
   // 9. Post-process validation using domain-specific validator
   const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
-    domainConfig.validateAndFilter(zodResult.data);
+    domainConfig.validateAndFilter(zodResult.data, { isDirective });
 
   // 9b. Normalize source_quote in directive mode — enforce empty string contract
   // at the server boundary rather than relying on prompt instructions alone.

@@ -90,7 +90,7 @@ export interface GenerationPromptConfig {
   buildUserMessage: (content: string, options: any, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }) => string;
   promptVersion: string;
   zodSchema: z.ZodTypeAny;
-  validateAndFilter: (output: unknown) => FilterResult;
+  validateAndFilter: (output: unknown, options?: { isDirective?: boolean }) => FilterResult;
   /** Hook metadata for sub-hook composition. Present on all hook-based domains. */
   hookMeta?: {
     domainHook: DomainHook;
@@ -105,9 +105,9 @@ registry.set('general', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildGeneralUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: GeneralGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = GeneralGenerateOutputSchema.parse(output);
-    const result = filterAndValidateGeneralCards(parsed);
+    const result = filterAndValidateGeneralCards(parsed, options);
     return { ...result, warnings: [] };
   },
   hookMeta: { domainHook: GENERAL_DOMAIN_HOOK, buildOutputSchema: buildGeneralOutputSchema },
@@ -118,9 +118,9 @@ registry.set('med', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildMedUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: MedGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = MedGenerateOutputSchema.parse(output);
-    return filterAndValidateMedCards(parsed);
+    return filterAndValidateMedCards(parsed, options);
   },
   hookMeta: { domainHook: MED_DOMAIN_HOOK, buildOutputSchema: buildMedOutputSchema },
 });
@@ -130,9 +130,9 @@ registry.set('stem-m', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildStemMUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: StemMGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = StemMGenerateOutputSchema.parse(output);
-    return filterAndValidateStemMCards(parsed);
+    return filterAndValidateStemMCards(parsed, options);
   },
   hookMeta: { domainHook: STEM_M_DOMAIN_HOOK, buildOutputSchema: buildStemMOutputSchema },
 });
@@ -142,9 +142,9 @@ registry.set('stem-cs', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildStemCSUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: StemCSGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = StemCSGenerateOutputSchema.parse(output);
-    return filterAndValidateStemCSCards(parsed);
+    return filterAndValidateStemCSCards(parsed, options);
   },
   hookMeta: { domainHook: STEM_CS_DOMAIN_HOOK, buildOutputSchema: buildStemCSOutputSchema },
 });
@@ -154,9 +154,9 @@ registry.set('fin', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildFinUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: FinGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = FinGenerateOutputSchema.parse(output);
-    return filterAndValidateFinCards(parsed);
+    return filterAndValidateFinCards(parsed, options);
   },
   hookMeta: { domainHook: FIN_DOMAIN_HOOK, buildOutputSchema: buildFinOutputSchema },
 });
@@ -166,9 +166,9 @@ registry.set('law', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildLawUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: LawGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = LawGenerateOutputSchema.parse(output);
-    return filterAndValidateLawCards(parsed);
+    return filterAndValidateLawCards(parsed, options);
   },
   hookMeta: { domainHook: LAW_DOMAIN_HOOK, buildOutputSchema: buildLawOutputSchema },
 });
@@ -178,9 +178,9 @@ registry.set('arts', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildArtsUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: ArtsGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = ArtsGenerateOutputSchema.parse(output);
-    return filterAndValidateArtsCards(parsed);
+    return filterAndValidateArtsCards(parsed, options);
   },
   hookMeta: { domainHook: ARTS_DOMAIN_HOOK, buildOutputSchema: buildArtsOutputSchema },
 });
@@ -190,9 +190,9 @@ registry.set('skill', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildSkillUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: SkillGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = SkillGenerateOutputSchema.parse(output);
-    return filterAndValidateSkillCards(parsed);
+    return filterAndValidateSkillCards(parsed, options);
   },
   hookMeta: { domainHook: SKILL_DOMAIN_HOOK, buildOutputSchema: buildSkillOutputSchema },
 });
@@ -202,9 +202,9 @@ registry.set('mem', {
   buildUserMessage: (content, options, langInst, dirOpts) => buildMemUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: MemGenerateOutputSchema,
-  validateAndFilter: (output): FilterResult => {
+  validateAndFilter: (output, options): FilterResult => {
     const parsed = MemGenerateOutputSchema.parse(output);
-    return filterAndValidateMemCards(parsed);
+    return filterAndValidateMemCards(parsed, options);
   },
   hookMeta: { domainHook: MEM_DOMAIN_HOOK, buildOutputSchema: buildMemOutputSchema },
 });
