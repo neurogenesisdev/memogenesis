@@ -327,7 +327,7 @@ export function buildLawOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for LAW generation.
  */
-export function buildLawUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildLawUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'bar_prep';
@@ -335,8 +335,9 @@ export function buildLawUserMessage(content: string, options: GenerateOptions = 
   const jurisdiction = options.jurisdiction ?? 'mbe';
   const includeCitations = options.include_citations ?? true;
   const barFocus = options.bar_focus ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following legal content.
+  return `Generate flashcards ${isDirective ? 'based on the following legal directive' : 'from the following legal content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -347,7 +348,7 @@ Configuration:
 - Include citations: ${includeCitations}
 - Bar exam focus: ${barFocus}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

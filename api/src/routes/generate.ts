@@ -47,8 +47,8 @@ export function composeWithSubHook(
   }
   return {
     ...parentConfig,
-    buildSystemPrompt: () =>
-      buildMasterPrompt(hookMeta.domainHook, subHook, hookMeta.buildOutputSchema(subHook)),
+    buildSystemPrompt: (opts) =>
+      buildMasterPrompt(hookMeta.domainHook, subHook, hookMeta.buildOutputSchema(subHook), opts),
   };
 }
 
@@ -59,11 +59,13 @@ function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string
   const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
   const schema = buildLangOutputSchema(subHook);
   return {
-    buildSystemPrompt: () => buildMasterPrompt(LANG_DOMAIN_HOOK, subHook, schema),
+    buildSystemPrompt: (opts) => buildMasterPrompt(LANG_DOMAIN_HOOK, subHook, schema, opts),
     buildUserMessage: (
       content: string,
       options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean },
-    ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage),
+      _languageInstruction?: string,
+      directiveOptions?: { isDirective?: boolean },
+    ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions),
     promptVersion: '2.0.0',
     zodSchema: LANGv2GenerateOutputSchema,
     validateAndFilter: (output): FilterResult => {
@@ -133,7 +135,8 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
+  const { content, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
+  const isDirective = content_type === 'prompt';
 
   // 2. Resolve language settings
   const supabaseForLang = createSupabaseAdminClient(c.env);
@@ -257,9 +260,10 @@ generateRoutes.post('/generate', async (c) => {
   let systemPrompt: string;
   let userMessage: string;
   try {
-    systemPrompt = domainConfig.buildSystemPrompt();
-    const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction);
-    userMessage = user_guidance
+    systemPrompt = domainConfig.buildSystemPrompt({ isDirective });
+    const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction, { isDirective });
+    // Skip user_guidance in directive mode — the directive IS the guidance
+    userMessage = !isDirective && user_guidance
       ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
       : baseUserMessage;
   } catch (err) {
@@ -378,6 +382,14 @@ generateRoutes.post('/generate', async (c) => {
   // 9. Post-process validation using domain-specific validator
   const { valid, rejected, unsuitable, warnings: validationWarnings = [] } =
     domainConfig.validateAndFilter(zodResult.data);
+
+  // 9b. Normalize source_quote in directive mode — enforce empty string contract
+  // at the server boundary rather than relying on prompt instructions alone.
+  if (isDirective) {
+    for (const card of valid) {
+      (card as { source_quote: string }).source_quote = '';
+    }
+  }
 
   // 10. Finalize or record usage
   const totalTokens = claudeResponse.usage.inputTokens + claudeResponse.usage.outputTokens;

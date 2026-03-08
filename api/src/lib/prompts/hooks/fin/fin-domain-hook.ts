@@ -225,7 +225,7 @@ export function buildFinOutputSchema(subHook?: DomainHook): Record<string, unkno
 /**
  * Build the user message for FIN generation.
  */
-export function buildFinUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildFinUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -233,8 +233,9 @@ export function buildFinUserMessage(content: string, options: GenerateOptions = 
   const certFocus = options.certification_focus ?? 'general';
   const standardPref = options.standard_preference ?? 'auto-detect';
   const includeFormulas = options.include_formulas ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following finance/business content.
+  return `Generate flashcards ${isDirective ? 'based on the following finance/business directive' : 'from the following finance/business content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -245,7 +246,7 @@ Configuration:
 - Standard preference: ${standardPref}
 - Include formula cards: ${includeFormulas}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

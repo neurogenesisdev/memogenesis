@@ -276,13 +276,14 @@ export function buildGeneralOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for GENERAL generation.
  */
-export function buildGeneralUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildGeneralUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
   const includeContext = options.include_context ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following general knowledge content.
+  return `Generate flashcards ${isDirective ? 'based on the following general knowledge directive' : 'from the following general knowledge content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -290,7 +291,7 @@ Configuration:
 - Target difficulty: ${difficulty}
 - Include context notes: ${includeContext}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

@@ -166,7 +166,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 |-----------|--------|-------|
 | Hook type system | ✅ Created | `src/lib/prompts/hooks/types.ts` — `DomainHook`, `LangHook`, `FewShotExample`, `MismatchWarning` |
 | Language detection | ✅ Created | `src/lib/prompts/hooks/detection.ts` — Unicode-block detectors (JA, ZH, KO, Devanagari, Arabic, Cyrillic) |
-| Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly |
+| Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly, directive mode (`DIRECTIVE_FIDELITY_RULE`) |
 | Hook registry | ✅ Created | `src/lib/prompts/hooks/hook-registry.ts` — `getHook()`, `getHookOptionsForUI()`, `detectHookMismatch()` |
 | LANG domain hook | ✅ Created | `src/lib/prompts/hooks/lang/lang-domain-hook.ts` — language-universal rules, schema builder, `image_search_query` in JSON Schema |
 | Japanese sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ja.ts` — furigana (explicit section enumeration), JLPT, ruby annotations, 6 examples with `image_search_query` |
@@ -320,7 +320,7 @@ CREATE INDEX idx_usage_records_billing
 CREATE TABLE public.generation_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf')),
+  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf', 'prompt')),
   domain TEXT NOT NULL,
   content_size_bytes INTEGER NOT NULL,
   source_content_hash TEXT NOT NULL,

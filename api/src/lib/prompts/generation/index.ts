@@ -85,9 +85,9 @@ export interface FilterResult {
 }
 
 export interface GenerationPromptConfig {
-  buildSystemPrompt: () => string;
+  buildSystemPrompt: (options?: { isDirective?: boolean }) => string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  buildUserMessage: (content: string, options: any, languageInstruction?: string) => string;
+  buildUserMessage: (content: string, options: any, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }) => string;
   promptVersion: string;
   zodSchema: z.ZodTypeAny;
   validateAndFilter: (output: unknown) => FilterResult;
@@ -101,8 +101,8 @@ export interface GenerationPromptConfig {
 const registry = new Map<CardDomain, GenerationPromptConfig>();
 
 registry.set('general', {
-  buildSystemPrompt: () => buildMasterPrompt(GENERAL_DOMAIN_HOOK, undefined, buildGeneralOutputSchema()),
-  buildUserMessage: buildGeneralUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(GENERAL_DOMAIN_HOOK, undefined, buildGeneralOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildGeneralUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: GeneralGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -114,8 +114,8 @@ registry.set('general', {
 });
 
 registry.set('med', {
-  buildSystemPrompt: () => buildMasterPrompt(MED_DOMAIN_HOOK, undefined, buildMedOutputSchema()),
-  buildUserMessage: buildMedUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(MED_DOMAIN_HOOK, undefined, buildMedOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildMedUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: MedGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -126,8 +126,8 @@ registry.set('med', {
 });
 
 registry.set('stem-m', {
-  buildSystemPrompt: () => buildMasterPrompt(STEM_M_DOMAIN_HOOK, undefined, buildStemMOutputSchema()),
-  buildUserMessage: buildStemMUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(STEM_M_DOMAIN_HOOK, undefined, buildStemMOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildStemMUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: StemMGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -138,8 +138,8 @@ registry.set('stem-m', {
 });
 
 registry.set('stem-cs', {
-  buildSystemPrompt: () => buildMasterPrompt(STEM_CS_DOMAIN_HOOK, undefined, buildStemCSOutputSchema()),
-  buildUserMessage: buildStemCSUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(STEM_CS_DOMAIN_HOOK, undefined, buildStemCSOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildStemCSUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: StemCSGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -150,8 +150,8 @@ registry.set('stem-cs', {
 });
 
 registry.set('fin', {
-  buildSystemPrompt: () => buildMasterPrompt(FIN_DOMAIN_HOOK, undefined, buildFinOutputSchema()),
-  buildUserMessage: buildFinUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(FIN_DOMAIN_HOOK, undefined, buildFinOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildFinUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: FinGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -162,8 +162,8 @@ registry.set('fin', {
 });
 
 registry.set('law', {
-  buildSystemPrompt: () => buildMasterPrompt(LAW_DOMAIN_HOOK, undefined, buildLawOutputSchema()),
-  buildUserMessage: buildLawUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(LAW_DOMAIN_HOOK, undefined, buildLawOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildLawUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: LawGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -174,8 +174,8 @@ registry.set('law', {
 });
 
 registry.set('arts', {
-  buildSystemPrompt: () => buildMasterPrompt(ARTS_DOMAIN_HOOK, undefined, buildArtsOutputSchema()),
-  buildUserMessage: buildArtsUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(ARTS_DOMAIN_HOOK, undefined, buildArtsOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildArtsUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: ArtsGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -186,8 +186,8 @@ registry.set('arts', {
 });
 
 registry.set('skill', {
-  buildSystemPrompt: () => buildMasterPrompt(SKILL_DOMAIN_HOOK, undefined, buildSkillOutputSchema()),
-  buildUserMessage: buildSkillUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(SKILL_DOMAIN_HOOK, undefined, buildSkillOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildSkillUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: SkillGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {
@@ -198,8 +198,8 @@ registry.set('skill', {
 });
 
 registry.set('mem', {
-  buildSystemPrompt: () => buildMasterPrompt(MEM_DOMAIN_HOOK, undefined, buildMemOutputSchema()),
-  buildUserMessage: buildMemUserMessage,
+  buildSystemPrompt: (opts) => buildMasterPrompt(MEM_DOMAIN_HOOK, undefined, buildMemOutputSchema(), opts),
+  buildUserMessage: (content, options, langInst, dirOpts) => buildMemUserMessage(content, options, langInst, dirOpts),
   promptVersion: '2.0.0',
   zodSchema: MemGenerateOutputSchema,
   validateAndFilter: (output): FilterResult => {

@@ -230,14 +230,15 @@ export function buildStemMOutputSchema(subHook?: DomainHook): Record<string, unk
 /**
  * Build the user message for STEM-M generation.
  */
-export function buildStemMUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildStemMUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'undergraduate';
   const includeApplications = options.include_applications ?? true;
   const latexFormat = options.latex_format ?? 'mixed';
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following mathematics content.
+  return `Generate flashcards ${isDirective ? 'based on the following mathematics directive' : 'from the following mathematics content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -246,7 +247,7 @@ Configuration:
 - Generate application cards: ${includeApplications}
 - LaTeX format preference: ${latexFormat}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

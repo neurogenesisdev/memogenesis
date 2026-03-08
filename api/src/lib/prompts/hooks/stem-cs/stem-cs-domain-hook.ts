@@ -214,14 +214,15 @@ export function buildStemCSOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for STEM-CS generation.
  */
-export function buildStemCSUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildStemCSUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
   const targetLanguage = options.target_language ?? 'auto-detect';
   const includeGotchas = options.include_gotchas ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following programming/CS content.
+  return `Generate flashcards ${isDirective ? 'based on the following programming/CS directive' : 'from the following programming/CS content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -230,7 +231,7 @@ Configuration:
 - Target language: ${targetLanguage}
 - Include gotcha cards: ${includeGotchas}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

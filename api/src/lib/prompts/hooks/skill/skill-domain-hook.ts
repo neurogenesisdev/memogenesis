@@ -332,7 +332,7 @@ export function buildSkillOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for SKILL generation.
  */
-export function buildSkillUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildSkillUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'intermediate';
@@ -340,8 +340,9 @@ export function buildSkillUserMessage(content: string, options: GenerateOptions 
   const category = options.category ?? 'auto-detect';
   const includeSafetyNotes = options.include_safety_notes ?? true;
   const includeCommonMistakes = options.include_common_mistakes ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following skills/hobbies content.
+  return `Generate flashcards ${isDirective ? 'based on the following skills/hobbies directive' : 'from the following skills/hobbies content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -352,7 +353,7 @@ Configuration:
 - Include safety notes: ${includeSafetyNotes}
 - Include common mistakes: ${includeCommonMistakes}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

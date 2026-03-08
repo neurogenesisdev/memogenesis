@@ -366,7 +366,7 @@ export function buildMemOutputSchema(): Record<string, unknown> {
 /**
  * Build the user message for MEM generation.
  */
-export function buildMemUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildMemUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'beginner';
@@ -374,8 +374,9 @@ export function buildMemUserMessage(content: string, options: GenerateOptions = 
   const techniqueFocus = options.technique_focus ?? 'auto-detect';
   const includeHistory = options.include_history ?? true;
   const includeApplications = options.include_applications ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following memory technique content.
+  return `Generate flashcards ${isDirective ? 'based on the following memory technique directive' : 'from the following memory technique content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -386,7 +387,7 @@ Configuration:
 - Include history cards: ${includeHistory}
 - Include application cards: ${includeApplications}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

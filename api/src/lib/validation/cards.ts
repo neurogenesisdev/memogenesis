@@ -28,7 +28,7 @@ export type CardDomain = z.infer<typeof CardDomainSchema>;
 
 export const CardStyleSchema = z.enum(['basic', 'cloze', 'mixed']);
 export const DifficultySchema = z.enum(['beginner', 'intermediate', 'advanced']);
-export const ContentTypeSchema = z.enum(['text', 'url', 'pdf']);
+export const ContentTypeSchema = z.enum(['text', 'url', 'pdf', 'prompt']);
 export const ProductSourceSchema = z.enum([
   'anki_addon',
   'browser_extension',
@@ -87,7 +87,21 @@ export const GenerateRequestSchema = z
     source_language: Bcp47Schema.optional(),
     output_language: Bcp47Schema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if ((data.content_type === 'prompt' || data.content_type === 'text') && data.content.length < 10) {
+      ctx.addIssue({
+        code: 'too_small',
+        minimum: 10,
+        origin: 'string',
+        inclusive: true,
+        message: data.content_type === 'prompt'
+          ? 'Directive must be at least 10 characters'
+          : 'Content must be at least 10 characters',
+        path: ['content'],
+      });
+    }
+  });
 
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
 

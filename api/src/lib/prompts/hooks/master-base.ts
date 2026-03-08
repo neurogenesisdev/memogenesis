@@ -30,6 +30,13 @@ export const SOURCE_FIDELITY_RULE = `### Rule 3: Source Fidelity
 - Do NOT invent facts not supported by the input.
 - If the input provides an example, use it. If not, you may create a natural example BUT the source_quote must note that the example is generated.`;
 
+export const DIRECTIVE_FIDELITY_RULE = `### Rule 3: Directive Fidelity
+- Cards are generated from your expert knowledge based on the user's directive — there is no source document.
+- Set source_quote to an empty string "" for every card (there is no source to cite).
+- Stick to well-established, commonly taught material.
+- Honor the topic, difficulty, and scope constraints from the directive.
+- Do NOT invent obscure or speculative facts — prefer canonical, widely accepted knowledge.`;
+
 export const CONFIDENCE_SCORING_SECTION = `## CONFIDENCE SCORING
 
 Score each card on these dimensions (0.0 to 1.0):
@@ -112,14 +119,16 @@ export function buildMasterPrompt(
   domainHook: DomainHook,
   subHook?: DomainHook,
   outputSchema?: Record<string, unknown>,
+  options?: { isDirective?: boolean },
 ): string {
   const sections: string[] = [];
+  const isDirective = options?.isDirective ?? false;
 
   // 1. Role preamble
   sections.push(
     `You are an expert ${domainHook.displayName} flashcard generator with deep knowledge of SRS (spaced repetition system) principles and Anki flashcard design best practices.
 
-Your task: Transform ${domainHook.displayName.toLowerCase()} learning content into high-quality Anki-compatible flashcards with structured HTML output.`,
+Your task: ${isDirective ? `Generate ${domainHook.displayName.toLowerCase()} flashcards based on the user's directive` : `Transform ${domainHook.displayName.toLowerCase()} learning content into high-quality Anki-compatible flashcards with structured HTML output`}.`,
   );
 
   // Separator
@@ -129,7 +138,7 @@ Your task: Transform ${domainHook.displayName.toLowerCase()} learning content in
   sections.push('## CORE RULES (MANDATORY — violating any of these rules produces invalid output)');
   sections.push(ATOMICITY_RULE);
   sections.push(SELF_CONTAINMENT_RULE);
-  sections.push(SOURCE_FIDELITY_RULE);
+  sections.push(isDirective ? DIRECTIVE_FIDELITY_RULE : SOURCE_FIDELITY_RULE);
 
   // 3. Domain-specific specialized rules
   if (domainHook.specializedRules) {

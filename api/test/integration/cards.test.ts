@@ -333,7 +333,7 @@ describe('POST /cards/generate', () => {
     it('returns 400 for unsupported domain', async () => {
       const app = await createTestApp();
       const res = await postGenerate(app, {
-        content: 'Test',
+        content: 'Test content for unsupported domain',
         content_type: 'text',
         domain: 'stem', // Invalid domain - only lang, general, med are supported
         product_source: 'api',
@@ -1208,7 +1208,7 @@ describe('POST /cards/generate', () => {
 
     const domains = Object.keys(DOMAIN_CARDS);
 
-    it.each(domains)('%s — route accepts domain and returns valid card', async (domain) => {
+    it.each(domains)('%s — route accepts domain and returns valid card (regression guard)', async (domain) => {
       const { card, hookKey } = DOMAIN_CARDS[domain]!;
       const claudeContent = makeClaudeOutput([card]);
       mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
@@ -1232,6 +1232,189 @@ describe('POST /cards/generate', () => {
       expect(json.cards).toHaveLength(1);
       expect(json.usage?.cards_generated).toBe(1);
       expect(json.usage?.tokens_used).toBeGreaterThan(0);
+    });
+  });
+
+  describe('directive mode (content_type: prompt)', () => {
+    function makeValidDirectiveGeneralCard() {
+      return {
+        front: '<div class="fc-front"><div class="fc-word">What is the Battle of Stalingrad known for?</div></div>',
+        back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content">A major turning point on the Eastern Front in WWII (1942-1943)</div></div></div>',
+        card_type: 'basic',
+        tags: ['category::history', 'difficulty::intermediate', 'type::fact', 'topic::world-war-2'],
+        notes: 'One of the bloodiest battles in history.',
+        source_quote: 'The model might emit something here despite instructions',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        general_metadata: {
+          category: 'history',
+          difficulty_level: 'intermediate',
+        },
+      };
+    }
+
+    it('returns 200 with well-formed cards for a valid directive', async () => {
+      const cardOutput = makeValidDirectiveGeneralCard();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'WWII key battles and turning points',
+        content_type: 'prompt',
+        domain: 'general',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.request_id).toBeDefined();
+      expect(json.cards).toHaveLength(1);
+      expect(json.usage?.cards_generated).toBe(1);
+      expect(json.usage?.tokens_used).toBeGreaterThan(0);
+    });
+
+    it('normalizes source_quote to empty string on all returned cards', async () => {
+      // Claude output has non-empty source_quote — server must normalize to ""
+      const cardOutput = makeValidDirectiveGeneralCard();
+      expect(cardOutput.source_quote).not.toBe(''); // Precondition: mock has non-empty quote
+      const claudeContent = makeClaudeOutput([cardOutput, { ...cardOutput, front: 'Another card' }]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'WWII key battles and turning points',
+        content_type: 'prompt',
+        domain: 'general',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(2);
+      for (const card of json.cards as Array<{ source_quote: string }>) {
+        expect(card.source_quote).toBe('');
+      }
+    });
+
+    it('does not append user_guidance to Claude request in directive mode', async () => {
+      const cardOutput = makeValidDirectiveGeneralCard();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      await postGenerate(app, {
+        content: 'WWII key battles and turning points',
+        content_type: 'prompt',
+        domain: 'general',
+        product_source: 'web_app',
+        user_guidance: 'This guidance should be ignored in directive mode',
+      });
+
+      // Inspect the fetch call to Claude — the user message is in messages[0].content
+      expect(mockFetch).toHaveBeenCalled();
+      const claudeCall = mockFetch.mock.calls[0]!;
+      const requestBody = JSON.parse(claudeCall[1].body as string);
+      const userMessage = requestBody.messages[0].content;
+      expect(userMessage).not.toContain('User guidance:');
+      expect(userMessage).not.toContain('This guidance should be ignored');
+      // Should contain directive framing instead
+      expect(userMessage).toContain('Directive:');
+    });
+
+    it('returns 400 for directive content shorter than 10 chars', async () => {
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'short',
+        content_type: 'prompt',
+        domain: 'general',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(400);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('lang domain directive preserves target language and normalizes source_quote', async () => {
+      const langCard = {
+        front: '<div class="fc-front"><div class="fc-word">道</div><div class="fc-reading">みち</div></div>',
+        back: '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">road, street, way</div></div></div>',
+        card_type: 'basic',
+        tags: ['jlpt::n5', 'pos::noun', 'direction::recognition'],
+        notes: 'Common word for road/street.',
+        source_quote: 'Should be normalized away',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        lang_metadata: {
+          reading: 'みち',
+          example_sentence: '道を渡ってください。',
+          example_translation: 'Please cross the road.',
+          register: 'neutral',
+          target_language: 'ja',
+          proficiency_level: 'N5',
+          jlpt_level: 'N5',
+          word_type: 'vocab',
+        },
+      };
+      const claudeContent = makeClaudeOutput([langCard]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Japanese directions and navigation vocabulary',
+        content_type: 'prompt',
+        domain: 'lang',
+        hook_key: 'ja',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+
+      // source_quote normalized to ""
+      const card = (json.cards as Array<{ source_quote: string }>)[0]!;
+      expect(card.source_quote).toBe('');
+
+      // Verify Claude request preserves target language info
+      expect(mockFetch).toHaveBeenCalled();
+      const claudeCall = mockFetch.mock.calls[0]!;
+      const requestBody = JSON.parse(claudeCall[1].body as string);
+      const userMessage = requestBody.messages[0].content;
+      expect(userMessage).toContain('Directive:');
+      expect(userMessage).toContain('(ja)');
+      expect(userMessage).toContain('Target language:');
+    });
+
+    it('does NOT normalize source_quote for content_type text (regression guard)', async () => {
+      const cardOutput = {
+        front: 'What is photosynthesis?',
+        back: 'Process converting sunlight to glucose',
+        card_type: 'basic',
+        tags: ['category::biology'],
+        notes: '',
+        source_quote: 'Photosynthesis is the process...',
+        confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
+        general_metadata: {
+          category: 'biology',
+          difficulty_level: 'basic',
+        },
+      };
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: 'Photosynthesis is the process by which plants convert sunlight.',
+        content_type: 'text',
+        domain: 'general',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+      const card = (json.cards as Array<{ source_quote: string }>)[0]!;
+      expect(card.source_quote).toBe('Photosynthesis is the process...');
     });
   });
 });

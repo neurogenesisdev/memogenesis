@@ -234,12 +234,18 @@ export function buildLangUserMessage(
     include_context: boolean;
   },
   sourceLanguage?: string,
+  directiveOptions?: { isDirective?: boolean },
 ): string {
+  const isDirective = directiveOptions?.isDirective ?? false;
   const sourceLangLine = sourceLanguage
     ? `- Source/explanation language: ${sourceLanguage} (use this language for meanings, translations, notes, and production card fronts)`
     : '- Source/explanation language: English (default)';
 
-  return `Generate flashcards from the following ${subHook.displayName} learning content.
+  const inputLine = isDirective
+    ? `The directive describes what ${subHook.displayName} (${subHook.langCode}) flashcards to generate.`
+    : `Input content may be in any language. Extract target-language (${subHook.langCode}) vocabulary and concepts regardless of input language.`;
+
+  return `Generate flashcards ${isDirective ? 'based on the following' : 'from the following'} ${subHook.displayName} ${isDirective ? 'directive' : 'learning content'}.
 
 Configuration:
 - Target language: ${subHook.displayName} (${subHook.langCode})
@@ -249,9 +255,9 @@ Configuration:
 - Include context notes: ${options.include_context}
 ${sourceLangLine}
 
-Input content may be in any language. Extract target-language (${subHook.langCode}) vocabulary and concepts regardless of input language.
+${inputLine}
 
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

@@ -358,7 +358,7 @@ export function buildArtsOutputSchema(subHook?: DomainHook): Record<string, unkn
 /**
  * Build the user message for ARTS generation.
  */
-export function buildArtsUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildArtsUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
   const difficulty = options.difficulty ?? 'survey';
@@ -366,8 +366,9 @@ export function buildArtsUserMessage(content: string, options: GenerateOptions =
   const fieldFocus = options.field_focus ?? 'auto-detect';
   const includeDates = options.include_dates ?? true;
   const includeLocations = options.include_locations ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following arts/humanities content.
+  return `Generate flashcards ${isDirective ? 'based on the following arts/humanities directive' : 'from the following arts/humanities content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -378,7 +379,7 @@ Configuration:
 - Include date cards: ${includeDates}
 - Include location cards: ${includeLocations}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """
