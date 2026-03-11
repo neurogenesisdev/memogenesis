@@ -14,6 +14,8 @@ Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
 - **NEVER** process oversized content — validate Content-Length when present
+- **NEVER** use `git clean` — it permanently deletes untracked files (audit docs, plans, configs). Use `git checkout -- .` to revert tracked file changes only.
+- **NEVER** make code changes during a `/review` — reviews are read-only; report findings and stop.
 - **ALWAYS** include `request_id` in every response (success and error)
 - **ALWAYS** track `product_source` in UsageRecords
 - **ALWAYS** validate input with Zod before any processing
