@@ -17,6 +17,8 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - **NEVER** modify cards without user confirmation
 - **NEVER** make API calls during Anki sync
 - **NEVER** block the main thread during API calls
+- **NEVER** use `git clean` — it permanently deletes untracked files (audit docs, plans, configs). Use `git checkout -- .` to revert tracked file changes only.
+- **NEVER** make code changes during a `/review` — reviews are read-only; report findings and stop.
 - **ALWAYS** include `product_source: 'anki_addon'` in all API requests
 - **ALWAYS** preserve original card content (enhancements are additive)
 - **ALWAYS** support undo via Anki's checkpoint system
