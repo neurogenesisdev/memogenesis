@@ -34,9 +34,20 @@ DIFFICULTIES: List[Tuple[str, str]] = [
 ]
 
 LANG_HOOKS: List[Tuple[str, str]] = [
-    ("Japanese \u2192 English", "ja"),
+    ("Japanese", "ja"),
+    ("Chinese", "zh"),
+    ("Korean", "ko"),
+    ("Arabic", "ar"),
+    ("Russian", "ru"),
     ("Other Language (CEFR)", "default"),
 ]
+
+# Content type options: (display name, API value)
+CONTENT_TYPES: List[Tuple[str, str]] = [
+    ("Source Material", "text"),
+    ("Directive / Prompt", "prompt"),
+]
+CONTENT_TYPE_VALUES: Set[str] = {v for _, v in CONTENT_TYPES}
 
 # Derived sets for validation (used by config.py)
 DOMAIN_VALUES: Set[str] = {v for _, v in DOMAINS}

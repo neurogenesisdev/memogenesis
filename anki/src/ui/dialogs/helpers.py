@@ -52,12 +52,19 @@ def detach_worker(
         worker.setParent(parent)
 
 
-def format_api_error(exc: Exception, action: str) -> str:
+def format_api_error(
+    exc: Exception,
+    action: str,
+    web_app_url: str = "https://memogenesis.com",
+) -> str:
     """Map an API exception to a user-facing error message.
 
     *action* should be a gerund describing the operation, e.g.
     ``"generating cards"`` or ``"enhancing cards"``.  It is spliced
     into timeout and 402 messages.
+
+    *web_app_url* is the base URL of the web app, used for the
+    upgrade link in 402 messages.
     """
     if isinstance(exc, AuthenticationError):
         return "Authentication failed. Please log in again."
@@ -79,8 +86,9 @@ def format_api_error(exc: Exception, action: str) -> str:
         status = getattr(exc, "status_code", 0)
         if status == 402:
             return (
-                "Free tier limit reached. "
-                f"Please upgrade to continue {action}."
+                "Free tier limit reached.\n"
+                f"Upgrade at: {web_app_url}/pricing\n"
+                f"to continue {action}."
             )
         if status == 400:
             return (

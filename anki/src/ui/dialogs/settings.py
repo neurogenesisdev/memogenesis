@@ -25,7 +25,13 @@ from aqt.qt import (
 from aqt.utils import qconnect
 
 from ...utils.config import AddonConfig
-from ..constants import CARD_STYLES, DIFFICULTIES, DOMAINS, LANG_HOOKS
+from ..constants import (
+    CARD_STYLES,
+    CONTENT_TYPES,
+    DIFFICULTIES,
+    DOMAINS,
+    LANG_HOOKS,
+)
 from .helpers import set_combo_by_data
 
 
@@ -103,12 +109,24 @@ class SettingsDialog(QDialog):
             self._lang_combo.addItem(display, value)
         self._lang_label_widget = QLabel("Language:")
 
+        self._content_type_combo = QComboBox()
+        for display, value in CONTENT_TYPES:
+            self._content_type_combo.addItem(display, value)
+
+        self._source_lang_edit = QLineEdit()
+        self._source_lang_edit.setPlaceholderText("auto-detect")
+        self._output_lang_edit = QLineEdit()
+        self._output_lang_edit.setPlaceholderText("same as source")
+
         gen_form = QFormLayout()
         gen_form.addRow("Default domain:", self._domain_combo)
         gen_form.addRow(self._lang_label_widget, self._lang_combo)
+        gen_form.addRow("Default mode:", self._content_type_combo)
         gen_form.addRow("Card style:", self._style_combo)
         gen_form.addRow("Difficulty:", self._difficulty_combo)
         gen_form.addRow("Max cards:", self._max_cards_spin)
+        gen_form.addRow("Source language:", self._source_lang_edit)
+        gen_form.addRow("Output language:", self._output_lang_edit)
         scroll_layout.addLayout(gen_form)
 
         scroll_layout.addWidget(self._separator())
@@ -200,6 +218,10 @@ class SettingsDialog(QDialog):
         )
         self._update_lang_visibility()
         set_combo_by_data(
+            self._content_type_combo,
+            self._config.get_default_content_type(),
+        )
+        set_combo_by_data(
             self._style_combo, self._config.get_default_card_style()
         )
         set_combo_by_data(
@@ -207,6 +229,12 @@ class SettingsDialog(QDialog):
         )
         self._max_cards_spin.setValue(
             self._config.get_default_max_cards()
+        )
+        self._source_lang_edit.setText(
+            self._config.get_default_source_language()
+        )
+        self._output_lang_edit.setText(
+            self._config.get_default_output_language()
         )
 
         defaults = self._config.get_default_enhancements()
@@ -245,6 +273,9 @@ class SettingsDialog(QDialog):
         self._config.set_default_lang_hook(
             str(self._lang_combo.currentData())
         )
+        self._config.set_default_content_type(
+            str(self._content_type_combo.currentData())
+        )
         self._config.set_default_card_style(
             str(self._style_combo.currentData())
         )
@@ -253,6 +284,12 @@ class SettingsDialog(QDialog):
         )
         self._config.set_default_max_cards(
             self._max_cards_spin.value()
+        )
+        self._config.set_default_source_language(
+            self._source_lang_edit.text()
+        )
+        self._config.set_default_output_language(
+            self._output_lang_edit.text()
         )
 
         self._config.set_default_enhancements(
@@ -280,6 +317,10 @@ class SettingsDialog(QDialog):
         )
         self._update_lang_visibility()
         set_combo_by_data(
+            self._content_type_combo,
+            str(defaults.get("default_content_type", "text")),
+        )
+        set_combo_by_data(
             self._style_combo,
             str(defaults.get("default_card_style", "mixed")),
         )
@@ -289,6 +330,12 @@ class SettingsDialog(QDialog):
         )
         self._max_cards_spin.setValue(
             int(defaults.get("default_max_cards", 10))
+        )
+        self._source_lang_edit.setText(
+            str(defaults.get("default_source_language", ""))
+        )
+        self._output_lang_edit.setText(
+            str(defaults.get("default_output_language", ""))
         )
 
         enh = defaults.get("default_enhancements", {})

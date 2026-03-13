@@ -66,12 +66,21 @@ class TestFormatApiError:
         assert "Invalid request" in result
 
     def test_api_error_402(self) -> None:
-        """402 ApiError maps to upgrade message with action."""
+        """402 ApiError maps to upgrade message with action and URL."""
         result = format_api_error(
             ApiError("limit", status_code=402), "generating cards"
         )
-        assert "upgrade" in result
         assert "generating cards" in result
+        assert "memogenesis.com/pricing" in result
+
+    def test_api_error_402_custom_url(self) -> None:
+        """402 uses custom web_app_url when provided."""
+        result = format_api_error(
+            ApiError("limit", status_code=402),
+            "enhancing cards",
+            web_app_url="https://staging.memogenesis.com",
+        )
+        assert "staging.memogenesis.com/pricing" in result
 
     def test_api_error_413(self) -> None:
         """413 ApiError maps to 'too large' message."""

@@ -2,12 +2,13 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: Feature-complete + audit hardened (Session 26). Generation with assets pipeline, CSS stylesheet injection, language hook selector all complete.
+- **Phase**: Feature parity with web app (Session 28). All 6 client discrepancy gaps implemented: directive mode, 6 lang hooks, source/output language, usage display, upgrade path, rejected/unsuitable display.
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. Manual smoke test — Profile close/reopen, enhance 10+ cards, generate with TTS temp file cleanup
+1. Manual smoke test in Anki — all 6 new features (directive mode, lang hooks, languages, usage, 402 upgrade, rejected/unsuitable)
+2. Manual smoke test — Profile close/reopen, enhance 10+ cards, generate with TTS temp file cleanup
 
 ## CRITICAL Constraints
 - **NEVER** store passwords — only JWT tokens

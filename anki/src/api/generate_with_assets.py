@@ -8,7 +8,13 @@ Chains: generate → enhance (asset-only) → download TTS/image bytes.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from .cards import GeneratedCard, UsageInfo, generate_cards
+from .cards import (
+    GeneratedCard,
+    RejectedCard,
+    UnsuitableContent,
+    UsageInfo,
+    generate_cards,
+)
 from .client import FlashcardApiClient
 from .enhance import enhance_cards
 from ..enhance.media import download_image, download_tts
@@ -35,6 +41,10 @@ class GenerateWithAssetsResult:
     usage: UsageInfo
     warnings: List[str] = field(default_factory=list)
     asset_warnings: List[str] = field(default_factory=list)
+    rejected: List[RejectedCard] = field(default_factory=list)
+    unsuitable_content: List[UnsuitableContent] = field(
+        default_factory=list
+    )
 
 
 def _filter_tts_by_direction(
@@ -68,6 +78,9 @@ def generate_with_assets(
     add_images: bool = False,
     tts_language: str = "en",
     is_interrupted: Optional[Callable[[], bool]] = None,
+    content_type: str = "text",
+    source_language: Optional[str] = None,
+    output_language: Optional[str] = None,
 ) -> GenerateWithAssetsResult:
     """
     Generate cards, then optionally enrich with TTS/images.
@@ -88,7 +101,12 @@ def generate_with_assets(
     Returns:
         GenerateWithAssetsResult with cards, media, and warnings.
     """
-    gen_result = generate_cards(client, content, domain, options, hook_key)
+    gen_result = generate_cards(
+        client, content, domain, options, hook_key,
+        content_type=content_type,
+        source_language=source_language,
+        output_language=output_language,
+    )
 
     empty_media: List[Optional[CardMedia]] = [
         None for _ in gen_result.cards
@@ -101,6 +119,8 @@ def generate_with_assets(
             media=empty_media,
             usage=gen_result.usage,
             warnings=gen_result.warnings,
+            rejected=gen_result.rejected,
+            unsuitable_content=gen_result.unsuitable_content,
         )
 
     # Build enhance payload with temp IDs
@@ -142,6 +162,8 @@ def generate_with_assets(
             asset_warnings=[
                 "Could not add TTS/images. Cards were still generated."
             ],
+            rejected=gen_result.rejected,
+            unsuitable_content=gen_result.unsuitable_content,
         )
 
     # Build ID → index map for matching enhanced cards back
@@ -208,4 +230,6 @@ def generate_with_assets(
         media=media_list,
         usage=gen_result.usage,
         warnings=gen_result.warnings,
+        rejected=gen_result.rejected,
+        unsuitable_content=gen_result.unsuitable_content,
     )

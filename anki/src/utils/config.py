@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from ..ui.constants import (
     CARD_STYLE_VALUES,
+    CONTENT_TYPE_VALUES,
     DIFFICULTY_VALUES,
     DOMAIN_VALUES,
     LANG_HOOK_VALUES,
@@ -44,6 +45,10 @@ _DEFAULTS: Dict[str, Any] = {
     "default_max_cards": 10,
     "generate_add_tts": False,
     "generate_add_images": False,
+    "default_content_type": "text",
+    "default_source_language": "",
+    "default_output_language": "",
+    "web_app_url": "https://memogenesis.com",
     # Deferred feature — not yet wired to any production code path
     "auto_enhance_on_review": False,
     "enhance_batch_size": 10,
@@ -249,6 +254,37 @@ class AddonConfig:
 
     def set_generate_add_images(self, value: bool) -> None:
         self._set("generate_add_images", bool(value))
+
+    def get_default_content_type(self) -> str:
+        return str(self._get("default_content_type", "text"))
+
+    def set_default_content_type(self, value: str) -> None:
+        if value in CONTENT_TYPE_VALUES:
+            self._set("default_content_type", value)
+
+    def get_default_source_language(self) -> str:
+        return str(self._get("default_source_language", ""))
+
+    def set_default_source_language(self, value: str) -> None:
+        self._set("default_source_language", str(value).strip())
+
+    def get_default_output_language(self) -> str:
+        return str(self._get("default_output_language", ""))
+
+    def set_default_output_language(self, value: str) -> None:
+        self._set("default_output_language", str(value).strip())
+
+    def get_web_app_url(self) -> str:
+        return str(self._get(
+            "web_app_url", "https://memogenesis.com"
+        ))
+
+    def set_web_app_url(self, value: str) -> None:
+        url = value.strip().rstrip("/")
+        if url.startswith("https://") or url.startswith(
+            "http://localhost"
+        ):
+            self._set("web_app_url", url)
 
     def set_default_max_cards(self, value: int) -> None:
         self._set("default_max_cards", max(1, min(50, int(value))))

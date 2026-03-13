@@ -13,10 +13,14 @@ AUTH_ME = "/auth/me"
 CARDS_GENERATE = "/cards/generate"
 CARDS_ENHANCE = "/cards/enhance"
 
+# Usage endpoints
+USAGE_CURRENT = "/usage/current"
+
 # Timeout categories (seconds)
 TIMEOUT_AUTH = 10
 TIMEOUT_GENERATE = 60
 TIMEOUT_ENHANCE = 120
 TIMEOUT_TTS = 15
 TIMEOUT_IMAGE = 10
+TIMEOUT_USAGE = 10
 TIMEOUT_DEFAULT = 10

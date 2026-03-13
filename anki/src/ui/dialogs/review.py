@@ -267,17 +267,28 @@ class ReviewDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        # Header
+        # Header — include rejection/unsuitable counts when non-zero
         usage = self._result.usage
         if usage.free_remaining is not None:
             remaining_text = f"({usage.free_remaining} free remaining)"
         else:
             remaining_text = "(paid plan)"
 
-        header = QLabel(
+        header_parts = [
             f"Generated {len(self._result.cards)} cards "
             f"{remaining_text}"
-        )
+        ]
+        extras: List[str] = []
+        if self._result.rejected:
+            extras.append(f"{len(self._result.rejected)} rejected")
+        if self._result.unsuitable_content:
+            extras.append(
+                f"{len(self._result.unsuitable_content)} unsuitable"
+            )
+        if extras:
+            header_parts.append(f"({', '.join(extras)})")
+
+        header = QLabel(" ".join(header_parts))
         header.setStyleSheet("font-size: 14px; font-weight: bold;")
         header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(header)
@@ -303,6 +314,55 @@ class ReviewDialog(QDialog):
             )
             asset_label.setWordWrap(True)
             layout.addWidget(asset_label)
+
+        # Unsuitable content section
+        if self._result.unsuitable_content:
+            unsuitable_lines: List[str] = []
+            for u in self._result.unsuitable_content:
+                unsuitable_lines.append(
+                    f"<b>{html.escape(u.reason)}</b>: "
+                    f"{html.escape(u.explanation)}"
+                )
+                if u.content:
+                    unsuitable_lines.append(
+                        f"&nbsp;&nbsp;Content: "
+                        f"<i>{html.escape(u.content[:200])}</i>"
+                    )
+            unsuitable_label = QLabel("<br>".join(unsuitable_lines))
+            unsuitable_label.setStyleSheet(
+                "background-color: #FFEEBA; color: #856404; "
+                "padding: 8px; border-radius: 4px;"
+            )
+            unsuitable_label.setWordWrap(True)
+            unsuitable_label.setTextFormat(
+                Qt.TextFormat.RichText
+            )
+            layout.addWidget(unsuitable_label)
+
+        # Rejected cards section
+        if self._result.rejected:
+            rejected_lines: List[str] = []
+            for r in self._result.rejected:
+                front_preview = html.escape(r.card_front[:100])
+                errors_str = ", ".join(
+                    html.escape(e) for e in r.errors
+                )
+                rejected_lines.append(
+                    f"<b>{front_preview}</b>: {errors_str}"
+                )
+            rejected_label = QLabel(
+                "<b>Rejected cards:</b><br>"
+                + "<br>".join(rejected_lines)
+            )
+            rejected_label.setStyleSheet(
+                "background-color: #F8D7DA; color: #721C24; "
+                "padding: 8px; border-radius: 4px;"
+            )
+            rejected_label.setWordWrap(True)
+            rejected_label.setTextFormat(
+                Qt.TextFormat.RichText
+            )
+            layout.addWidget(rejected_label)
 
         layout.addSpacing(5)
 

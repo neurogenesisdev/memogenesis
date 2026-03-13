@@ -13,6 +13,7 @@ from aqt.qt import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
@@ -32,13 +33,26 @@ from ...api.client import (
     FlashcardApiClient,
     NetworkError,
 )
+from ...api.usage import UsageSummary, fetch_current_usage
 from ...api.worker import ApiWorker
 from ...utils.config import AddonConfig
 from ...utils.logging import logger
-from ..constants import CARD_STYLES, DIFFICULTIES, DOMAINS, LANG_HOOKS
+from ..constants import (
+    CARD_STYLES,
+    CONTENT_TYPES,
+    DIFFICULTIES,
+    DOMAINS,
+    LANG_HOOKS,
+)
 from .helpers import detach_worker, format_api_error, set_combo_by_data
 
 _MAX_CONTENT_CHARS = 100_000
+
+# Map hook_key → TTS language code
+_HOOK_TO_TTS: Dict[str, str] = {
+    "ja": "ja", "zh": "zh", "ko": "ko",
+    "ar": "ar", "ru": "ru", "default": "en",
+}
 
 
 class GenerateDialog(QDialog):
@@ -67,6 +81,7 @@ class GenerateDialog(QDialog):
 
         self._setup_ui()
         self._connect_signals()
+        self._fetch_usage()
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout()
@@ -78,15 +93,35 @@ class GenerateDialog(QDialog):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
+        # Usage label (populated async on dialog open)
+        self._usage_label = QLabel("")
+        self._usage_label.setStyleSheet(
+            "color: #555; font-size: 11px;"
+        )
+        self._usage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._usage_label.hide()
+        layout.addWidget(self._usage_label)
+
         layout.addSpacing(10)
+
+        # Content type selector
+        mode_layout = QHBoxLayout()
+        mode_layout.addWidget(QLabel("Mode:"))
+        self._content_type_combo = QComboBox()
+        for display, value in CONTENT_TYPES:
+            self._content_type_combo.addItem(display, value)
+        set_combo_by_data(
+            self._content_type_combo,
+            self._config.get_default_content_type(),
+        )
+        mode_layout.addWidget(self._content_type_combo)
+        layout.addLayout(mode_layout)
 
         # Content input
         content_label = QLabel("Content:")
         layout.addWidget(content_label)
         self._content_input = QPlainTextEdit()
-        self._content_input.setPlaceholderText(
-            "Paste your study content here..."
-        )
+        self._update_content_placeholder()
         self._content_input.setMinimumHeight(120)
         layout.addWidget(self._content_input)
 
@@ -121,6 +156,28 @@ class GenerateDialog(QDialog):
         lang_layout.addWidget(self._lang_label)
         lang_layout.addWidget(self._lang_combo)
         layout.addLayout(lang_layout)
+
+        # Source/output language (visible only when domain != "lang")
+        self._source_lang_label = QLabel("Source language (e.g. en):")
+        self._source_lang_edit = QLineEdit(
+            self._config.get_default_source_language()
+        )
+        self._source_lang_edit.setPlaceholderText("auto-detect")
+        source_lang_layout = QHBoxLayout()
+        source_lang_layout.addWidget(self._source_lang_label)
+        source_lang_layout.addWidget(self._source_lang_edit)
+        layout.addLayout(source_lang_layout)
+
+        self._output_lang_label = QLabel("Output language (e.g. es):")
+        self._output_lang_edit = QLineEdit(
+            self._config.get_default_output_language()
+        )
+        self._output_lang_edit.setPlaceholderText("same as source")
+        output_lang_layout = QHBoxLayout()
+        output_lang_layout.addWidget(self._output_lang_label)
+        output_lang_layout.addWidget(self._output_lang_edit)
+        layout.addLayout(output_lang_layout)
+
         self._update_lang_visibility()
 
         # Card style selector
@@ -201,11 +258,31 @@ class GenerateDialog(QDialog):
             self._domain_combo.currentIndexChanged,
             self._update_lang_visibility,
         )
+        qconnect(
+            self._content_type_combo.currentIndexChanged,
+            self._update_content_placeholder,
+        )
 
     def _update_lang_visibility(self) -> None:
         is_lang = self._domain_combo.currentData() == "lang"
         self._lang_label.setVisible(is_lang)
         self._lang_combo.setVisible(is_lang)
+        # Source/output language fields: visible only for non-lang domains
+        self._source_lang_label.setVisible(not is_lang)
+        self._source_lang_edit.setVisible(not is_lang)
+        self._output_lang_label.setVisible(not is_lang)
+        self._output_lang_edit.setVisible(not is_lang)
+
+    def _update_content_placeholder(self) -> None:
+        ct = self._content_type_combo.currentData()
+        if ct == "prompt":
+            self._content_input.setPlaceholderText(
+                "Describe what cards you want..."
+            )
+        else:
+            self._content_input.setPlaceholderText(
+                "Paste your study content here..."
+            )
 
     # ------------------------------------------------------------------
     # Character count
@@ -260,8 +337,24 @@ class GenerateDialog(QDialog):
 
         # Derive TTS language from hook_key for lang domain
         tts_language = "en"
-        if domain == "lang" and hook_key == "ja":
-            tts_language = "ja"
+        if domain == "lang" and hook_key:
+            tts_language = _HOOK_TO_TTS.get(hook_key, "en")
+
+        # Content type
+        content_type = str(
+            self._content_type_combo.currentData() or "text"
+        )
+
+        # Source/output language (only for non-lang domains)
+        source_language: Optional[str] = None
+        output_language: Optional[str] = None
+        if domain != "lang":
+            sl = self._source_lang_edit.text().strip()
+            ol = self._output_lang_edit.text().strip()
+            if sl:
+                source_language = sl
+            if ol:
+                output_language = ol
 
         # Persist checkbox state
         self._config.set_generate_add_tts(add_tts)
@@ -279,11 +372,17 @@ class GenerateDialog(QDialog):
             at: bool,
             ai: bool,
             tl: str,
+            ctype: str,
+            sl_arg: Optional[str],
+            ol_arg: Optional[str],
         ) -> GenerateWithAssetsResult:
             w = holder[0]
             cb = w.is_interrupted if w else None
             return generate_with_assets(
                 c, ct, d, o, hk, at, ai, tl, is_interrupted=cb,
+                content_type=ctype,
+                source_language=sl_arg,
+                output_language=ol_arg,
             )
 
         self._worker = ApiWorker(
@@ -296,6 +395,9 @@ class GenerateDialog(QDialog):
             add_tts,
             add_images,
             tts_language,
+            content_type,
+            source_language,
+            output_language,
             parent=self,
         )
         holder[0] = self._worker
@@ -318,11 +420,45 @@ class GenerateDialog(QDialog):
 
         self._set_loading(False)
         exc: Exception = error  # type: ignore[assignment]
-        message = format_api_error(exc, "generating cards")
+        message = format_api_error(
+            exc, "generating cards",
+            web_app_url=self._config.get_web_app_url(),
+        )
         self._show_error(message)
         if not isinstance(exc, (ApiError, NetworkError,
                                 AuthenticationError)):
             logger.error("Generate error: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Usage fetch (non-blocking, informational)
+    # ------------------------------------------------------------------
+
+    def _fetch_usage(self) -> None:
+        """Fire a background request to show usage on dialog open."""
+        self._usage_worker = ApiWorker(
+            fetch_current_usage,
+            self._client,
+            parent=self,
+        )
+        self._usage_worker.success.connect(self._handle_usage_success)
+        self._usage_worker.error.connect(self._handle_usage_error)
+        self._usage_worker.start()
+
+    def _handle_usage_success(self, result: object) -> None:
+        if not self.isVisible():
+            return
+        summary: UsageSummary = result  # type: ignore[assignment]
+        tier = summary.tier.capitalize()
+        remaining = summary.usage.cards_remaining
+        limit = summary.usage.cards_limit
+        self._usage_label.setText(
+            f"{tier}: {remaining}/{limit} remaining"
+        )
+        self._usage_label.show()
+
+    def _handle_usage_error(self, error: object) -> None:
+        # Non-blocking — just hide the label on failure
+        self._usage_label.hide()
 
     # ------------------------------------------------------------------
     # Cancel-while-worker guard
@@ -346,8 +482,11 @@ class GenerateDialog(QDialog):
 
     def _set_loading(self, loading: bool) -> None:
         self._content_input.setEnabled(not loading)
+        self._content_type_combo.setEnabled(not loading)
         self._domain_combo.setEnabled(not loading)
         self._lang_combo.setEnabled(not loading)
+        self._source_lang_edit.setEnabled(not loading)
+        self._output_lang_edit.setEnabled(not loading)
         self._style_combo.setEnabled(not loading)
         self._difficulty_combo.setEnabled(not loading)
         self._max_cards_spin.setEnabled(not loading)
