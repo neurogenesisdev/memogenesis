@@ -31,6 +31,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { tieredRateLimit } from '../middleware/tieredRateLimit';
 import { getUserLanguage } from '../services/user';
 import { detectContentLanguage, buildLanguageInstruction } from '../lib/prompts/hooks/detection';
+import { fetchAndExtractUrl, UrlFetchError, URL_ERROR_MESSAGES } from '../services/urlFetcher';
 
 /**
  * Compose a sub-hook with its parent domain config.
@@ -135,22 +136,16 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
+  const { content: rawContent, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
+  let content = rawContent;
   const isDirective = content_type === 'prompt';
+  const warnings: string[] = [];
 
-  // 2. Resolve language settings
+  // 2a. Resolve user language setting
   const supabaseForLang = createSupabaseAdminClient(c.env);
   const userLanguage = await getUserLanguage(userId, supabaseForLang);
 
-  let languageInstruction: string | undefined;
-  let detectedLanguage: string | null = null;
-
-  if (domain !== 'lang') {
-    const contentLang = detectContentLanguage(content, source_language);
-    detectedLanguage = contentLang.langCode;
-    const resolvedOutputLanguage = output_language ?? userLanguage ?? null;
-    languageInstruction = buildLanguageInstruction(contentLang, resolvedOutputLanguage);
-  }
+  // NOTE: Language detection moved to step 5a (after URL/PDF content resolution)
 
   // 3. Get domain configuration
   let domainConfig: GenerationPromptConfig;
@@ -256,7 +251,74 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 5. Build prompt using domain configuration
+  // 4a. URL processing: fetch + extract text
+  if (content_type === 'url') {
+    try {
+      const result = await fetchAndExtractUrl(content, { timeoutMs: 10_000, maxBytes: 10 * 1024 * 1024 });
+      content = result.text;
+      if (result.truncated) {
+        warnings.push('URL content was truncated to 100KB.');
+      }
+    } catch (error) {
+      if (reservation?.reservationId) {
+        await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+      }
+      if (error instanceof UrlFetchError) {
+        return c.json(
+          {
+            request_id: requestId,
+            error: URL_ERROR_MESSAGES[error.code],
+            code: 'VALIDATION_ERROR' as const,
+          },
+          422,
+        );
+      }
+      throw error;
+    }
+  }
+
+  // 4b. PDF processing: validate base64
+  if (content_type === 'pdf') {
+    try {
+      // Validate base64 by decoding a prefix (256 chars is 4-byte aligned)
+      atob(content.slice(0, 256));
+    } catch {
+      if (reservation?.reservationId) {
+        await cancelReservation(reservation.reservationId, supabase).catch(() => {});
+      }
+      return c.json(
+        {
+          request_id: requestId,
+          error: 'Invalid PDF: content is not valid base64',
+          code: 'VALIDATION_ERROR' as const,
+        },
+        400,
+      );
+    }
+  }
+
+  // 5a. Language detection (after content resolution so URL text is used, not URL string)
+  let languageInstruction: string | undefined;
+  let detectedLanguage: string | null = null;
+
+  if (domain !== 'lang') {
+    if (content_type === 'pdf') {
+      // PDF: can't detect language from base64; skip auto-detection
+      detectedLanguage = source_language ?? null;
+      const resolvedOutputLanguage = output_language ?? userLanguage ?? null;
+      languageInstruction = buildLanguageInstruction(
+        { langCode: detectedLanguage, confidence: detectedLanguage ? 1.0 : 0, source: detectedLanguage ? 'user_hint' : 'detection' },
+        resolvedOutputLanguage,
+      );
+    } else {
+      const contentLang = detectContentLanguage(content, source_language);
+      detectedLanguage = contentLang.langCode;
+      const resolvedOutputLanguage = output_language ?? userLanguage ?? null;
+      languageInstruction = buildLanguageInstruction(contentLang, resolvedOutputLanguage);
+    }
+  }
+
+  // 5b. Build prompt using domain configuration
   let systemPrompt: string;
   let userMessage: string;
   try {
@@ -283,10 +345,26 @@ generateRoutes.post('/generate', async (c) => {
   // 6. Call Claude
   let claudeResponse;
   try {
+    // PDF: send document as multimodal content block alongside text prompt
+    const userContentBlocks = content_type === 'pdf'
+      ? [
+          {
+            type: 'document',
+            source: {
+              type: 'base64',
+              media_type: 'application/pdf',
+              data: rawContent,
+            },
+          },
+          { type: 'text', text: userMessage },
+        ]
+      : undefined;
+
     claudeResponse = await generateCompletion(
       {
         systemPrompt,
         userContent: userMessage,
+        userContentBlocks,
         promptVersion: domainConfig.promptVersion,
         requestId,
         maxTokens: 8192,
@@ -433,6 +511,6 @@ generateRoutes.post('/generate', async (c) => {
       cards_remaining: cardsRemaining,
       tokens_used: totalTokens,
     },
-    warnings: validationWarnings,
+    warnings: [...warnings, ...validationWarnings],
   });
 });

@@ -149,6 +149,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | TTS service | ✅ Created | `src/services/tts.ts` — OpenAI TTS, R2 caching, 15s timeout |
 | Unsplash service | ✅ Created | `src/services/unsplash.ts` — 10s timeout, ToS compliance |
 | Image query extractor | ✅ Created | `src/services/imageQueryExtractor.ts` — non-Latin translation |
+| URL fetcher service | ✅ Created | `src/services/urlFetcher.ts` — fetch + HTML strip, 10s timeout, 100KB text limit |
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
 | Enhance integration | ✅ Updated | Per-section TTS (front/answer/example), `tts_back_url` always null; tts_voice/tts_language/tts_speed params |

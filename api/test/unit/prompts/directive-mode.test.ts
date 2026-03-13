@@ -94,9 +94,9 @@ describe('GenerateRequestSchema — directive mode validation', () => {
     expect(result.success).toBe(true);
   });
 
-  it('allows content_type url with min 1 char (no min-10 enforcement)', () => {
+  it('allows content_type url with valid URL (no min-10 enforcement)', () => {
     const result = GenerateRequestSchema.safeParse({
-      content: 'x',
+      content: 'https://example.com',
       content_type: 'url',
       domain: 'general',
       product_source: 'web_app',
@@ -104,9 +104,9 @@ describe('GenerateRequestSchema — directive mode validation', () => {
     expect(result.success).toBe(true);
   });
 
-  it('allows content_type pdf with min 1 char (no min-10 enforcement)', () => {
+  it('allows content_type pdf with sufficient base64 (no min-10 enforcement)', () => {
     const result = GenerateRequestSchema.safeParse({
-      content: 'x',
+      content: 'A'.repeat(200),
       content_type: 'pdf',
       domain: 'general',
       product_source: 'web_app',

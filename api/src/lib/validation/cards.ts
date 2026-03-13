@@ -72,7 +72,7 @@ export const Bcp47Schema = z.string().regex(
  */
 export const GenerateRequestSchema = z
   .object({
-    content: z.string().min(1, 'Content is required').max(102400, 'Content exceeds 100KB limit'),
+    content: z.string().min(1, 'Content is required'),
     content_type: ContentTypeSchema,
     domain: CardDomainSchema,
     product_source: ProductSourceSchema,
@@ -89,17 +89,80 @@ export const GenerateRequestSchema = z
   })
   .strict()
   .superRefine((data, ctx) => {
-    if ((data.content_type === 'prompt' || data.content_type === 'text') && data.content.length < 10) {
-      ctx.addIssue({
-        code: 'too_small',
-        minimum: 10,
-        origin: 'string',
-        inclusive: true,
-        message: data.content_type === 'prompt'
-          ? 'Directive must be at least 10 characters'
-          : 'Content must be at least 10 characters',
-        path: ['content'],
-      });
+    const { content, content_type } = data;
+    const contentBytes = new TextEncoder().encode(content).length;
+
+    switch (content_type) {
+      case 'text':
+      case 'prompt': {
+        if (content.length < 10) {
+          ctx.addIssue({
+            code: 'too_small',
+            minimum: 10,
+            origin: 'string',
+            inclusive: true,
+            message: content_type === 'prompt'
+              ? 'Directive must be at least 10 characters'
+              : 'Content must be at least 10 characters',
+            path: ['content'],
+          });
+        }
+        if (contentBytes > 102_400) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Content exceeds 100KB limit',
+            path: ['content'],
+          });
+        }
+        break;
+      }
+      case 'url': {
+        if (content.length > 2048) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'URL exceeds 2048 character limit',
+            path: ['content'],
+          });
+        }
+        try {
+          const parsed = new URL(content);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'URL must use http or https protocol',
+              path: ['content'],
+            });
+          }
+        } catch {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Content must be a valid URL when content_type is "url"',
+            path: ['content'],
+          });
+        }
+        break;
+      }
+      case 'pdf': {
+        // ~13.9MB: ceil(10MB / 3) * 4 for base64 encoding overhead
+        if (contentBytes > 14_680_064) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'PDF content exceeds maximum size (~10MB file)',
+            path: ['content'],
+          });
+        }
+        if (content.length < 100) {
+          ctx.addIssue({
+            code: 'too_small',
+            minimum: 100,
+            origin: 'string',
+            inclusive: true,
+            message: 'PDF content is too short to be valid',
+            path: ['content'],
+          });
+        }
+        break;
+      }
     }
   });
 

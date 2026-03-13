@@ -8,6 +8,8 @@ const TIMEOUT_MS = 60_000;
 export interface ClaudeRequest {
   systemPrompt: string;
   userContent: string;
+  /** Multimodal content blocks (e.g., PDF document + text). Overrides userContent when provided. */
+  userContentBlocks?: Array<Record<string, unknown>>;
   promptVersion: string;
   requestId: string;
   maxTokens?: number;
@@ -51,7 +53,12 @@ export async function generateCompletion(
     model: CLAUDE_MODEL,
     max_tokens: maxTokens,
     system: request.systemPrompt,
-    messages: [{ role: 'user', content: request.userContent }],
+    messages: [{
+      role: 'user',
+      content: request.userContentBlocks?.length
+        ? request.userContentBlocks
+        : request.userContent,
+    }],
   };
 
   const headers: Record<string, string> = {

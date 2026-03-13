@@ -52,3 +52,154 @@ describe('GenerateRequestSchema — user_guidance field', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('GenerateRequestSchema — content_type-specific validation', () => {
+  const base = {
+    domain: 'general',
+    product_source: 'web_app',
+  };
+
+  describe('text content_type', () => {
+    it('enforces min 10 characters', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'short',
+        content_type: 'text',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('enforces 100KB max', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'a'.repeat(102_401),
+        content_type: 'text',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('accepts valid text content', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'Some study material about biology that is long enough',
+        content_type: 'text',
+      });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe('prompt content_type', () => {
+    it('enforces min 10 characters', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'short',
+        content_type: 'prompt',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('enforces 100KB max', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'a'.repeat(102_401),
+        content_type: 'prompt',
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe('url content_type', () => {
+    it('accepts valid http URL', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'http://example.com/article',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('accepts valid https URL', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'https://example.com/article',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects ftp URL', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'ftp://example.com/file',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects javascript: URL', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'javascript:alert(1)',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects data: URL', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'data:text/html,<h1>hi</h1>',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects URL exceeding 2048 chars', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'https://example.com/' + 'a'.repeat(2040),
+        content_type: 'url',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects non-URL string', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'not a url at all',
+        content_type: 'url',
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe('pdf content_type', () => {
+    it('accepts valid base64 string of sufficient length', () => {
+      // Generate a valid-looking base64 string (100+ chars)
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'A'.repeat(200),
+        content_type: 'pdf',
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects content shorter than 100 chars', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'A'.repeat(50),
+        content_type: 'pdf',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects oversized content (>~13.9MB)', () => {
+      const result = GenerateRequestSchema.safeParse({
+        ...base,
+        content: 'A'.repeat(14_680_065),
+        content_type: 'pdf',
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+});

@@ -2,13 +2,14 @@
 Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
 ## Current Status
-- **Phase**: All phases complete (Auth, Generation, Enhancement, Assets, Billing, Library/GDPR). All 10 domains hook-based. All priority sub-hooks complete. Directive mode (`content_type: 'prompt'`). Multi-language support.
+- **Phase**: All phases complete (Auth, Generation, Enhancement, Assets, Billing, Library/GDPR). All 10 domains hook-based. All priority sub-hooks complete. Directive mode (`content_type: 'prompt'`). Multi-language support. URL fetch + PDF multimodal support (`content_type: 'url'` and `'pdf'`).
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
 1. **Apply Supabase migration** — `npx supabase login` then `npm run db:migrate` (adds `'prompt'` to `content_type` CHECK constraint)
-2. **Phase 5a (Export) postponed** — deferred until browser extension/Android app need it
+2. **Deploy to staging** — URL/PDF support changes need deployment + smoke test before production
+3. **Phase 5a (Export) postponed** — deferred until browser extension/Android app need it
 
 ## CRITICAL Constraints
 - **NEVER** return internal error details to clients (stack traces, DB errors)
