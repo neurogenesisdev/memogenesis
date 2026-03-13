@@ -298,3 +298,60 @@ class TestConfigSetters:
         assert "default_source_language" in defaults
         assert "default_output_language" in defaults
         assert "web_app_url" in defaults
+
+    # --- BCP-47 validation ---
+
+    def test_set_source_language_valid_simple(self) -> None:
+        """Simple BCP-47 tag returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_source_language("en") is True
+        assert config.get_default_source_language() == "en"
+
+    def test_set_source_language_valid_subtag(self) -> None:
+        """BCP-47 tag with subtag returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_source_language("zh-Hant") is True
+        assert config.get_default_source_language() == "zh-Hant"
+
+    def test_set_source_language_empty_valid(self) -> None:
+        """Empty string (auto-detect) returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_source_language("") is True
+        assert config.get_default_source_language() == ""
+
+    def test_set_source_language_numeric_invalid(self) -> None:
+        """Numeric-only string returns False."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_source_language("123") is False
+
+    def test_set_source_language_too_short_invalid(self) -> None:
+        """Single character returns False."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_source_language("a") is False
+
+    def test_set_output_language_valid_simple(self) -> None:
+        """Simple BCP-47 tag returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_output_language("es") is True
+        assert config.get_default_output_language() == "es"
+
+    def test_set_output_language_valid_subtag(self) -> None:
+        """BCP-47 tag with subtag returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_output_language("zh-Hant") is True
+        assert config.get_default_output_language() == "zh-Hant"
+
+    def test_set_output_language_empty_valid(self) -> None:
+        """Empty string (same as source) returns True."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_output_language("") is True
+
+    def test_set_output_language_numeric_invalid(self) -> None:
+        """Numeric-only string returns False."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_output_language("123") is False
+
+    def test_set_output_language_too_short_invalid(self) -> None:
+        """Single character returns False."""
+        config = AddonConfig.create_test_config()
+        assert config.set_default_output_language("a") is False

@@ -356,9 +356,10 @@ class GenerateDialog(QDialog):
             if ol:
                 output_language = ol
 
-        # Persist checkbox state
+        # Persist checkbox state and content type
         self._config.set_generate_add_tts(add_tts)
         self._config.set_generate_add_images(add_images)
+        self._config.set_default_content_type(content_type)
 
         # Use mutable holder so lambda captures worker reference
         holder: List[Optional[ApiWorker]] = [None]

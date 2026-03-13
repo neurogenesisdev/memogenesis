@@ -8,6 +8,7 @@ created by the controller and passed as constructor args.
 In tests, use AddonConfig.create_test_config() to avoid Anki deps.
 """
 
+import re
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -55,6 +56,16 @@ _DEFAULTS: Dict[str, Any] = {
     "styled_note_types": [],
     "auto_prompt_styles": True,
 }
+
+
+_BCP47_RE = re.compile(r"^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$")
+
+
+def _is_valid_bcp47(value: str) -> bool:
+    """Check if value is a valid BCP-47 language tag (simplified)."""
+    if not value:
+        return True  # empty = auto-detect
+    return bool(_BCP47_RE.match(value))
 
 
 class AddonConfig:
@@ -265,14 +276,22 @@ class AddonConfig:
     def get_default_source_language(self) -> str:
         return str(self._get("default_source_language", ""))
 
-    def set_default_source_language(self, value: str) -> None:
-        self._set("default_source_language", str(value).strip())
+    def set_default_source_language(self, value: str) -> bool:
+        cleaned = str(value).strip()
+        if not _is_valid_bcp47(cleaned):
+            return False
+        self._set("default_source_language", cleaned)
+        return True
 
     def get_default_output_language(self) -> str:
         return str(self._get("default_output_language", ""))
 
-    def set_default_output_language(self, value: str) -> None:
-        self._set("default_output_language", str(value).strip())
+    def set_default_output_language(self, value: str) -> bool:
+        cleaned = str(value).strip()
+        if not _is_valid_bcp47(cleaned):
+            return False
+        self._set("default_output_language", cleaned)
+        return True
 
     def get_web_app_url(self) -> str:
         return str(self._get(

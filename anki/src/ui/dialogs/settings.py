@@ -267,6 +267,39 @@ class SettingsDialog(QDialog):
 
     def _on_save(self) -> None:
         """Write all widget values to config and close."""
+        # Clear previous validation styles
+        self._source_lang_edit.setStyleSheet("")
+        self._source_lang_edit.setToolTip("")
+        self._output_lang_edit.setStyleSheet("")
+        self._output_lang_edit.setToolTip("")
+
+        # Validate BCP-47 language fields before saving
+        _bad_lang_style = "border: 1px solid red;"
+        _bad_lang_tip = (
+            "Enter a valid BCP-47 tag (e.g. en, zh-Hant) "
+            "or leave empty."
+        )
+        has_error = False
+
+        source_ok = self._config.set_default_source_language(
+            self._source_lang_edit.text()
+        )
+        if not source_ok:
+            self._source_lang_edit.setStyleSheet(_bad_lang_style)
+            self._source_lang_edit.setToolTip(_bad_lang_tip)
+            has_error = True
+
+        output_ok = self._config.set_default_output_language(
+            self._output_lang_edit.text()
+        )
+        if not output_ok:
+            self._output_lang_edit.setStyleSheet(_bad_lang_style)
+            self._output_lang_edit.setToolTip(_bad_lang_tip)
+            has_error = True
+
+        if has_error:
+            return
+
         self._config.set_default_domain(
             str(self._domain_combo.currentData())
         )
@@ -284,12 +317,6 @@ class SettingsDialog(QDialog):
         )
         self._config.set_default_max_cards(
             self._max_cards_spin.value()
-        )
-        self._config.set_default_source_language(
-            self._source_lang_edit.text()
-        )
-        self._config.set_default_output_language(
-            self._output_lang_edit.text()
         )
 
         self._config.set_default_enhancements(

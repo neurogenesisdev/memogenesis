@@ -18,6 +18,16 @@ Items specific to the Anki add-on. For cross-product features requiring API chan
 - [ ] Phase 7d — note type templates (optional, deferred from Phase 7)
 - [ ] AnkiWeb submission packaging and listing
 
+## Audit Findings (Unaddressed)
+
+Items from `docs/audits/addon-architecture-audit.md` that remain open:
+
+- [ ] M-2: `auto_enhance_on_review` dead placeholder in config — intentionally deferred, wire up when feature is built
+- [ ] M-4: `skipped_enhancements` parsed in enhance response but never displayed to user
+- [ ] M-5 (partial): Response fields silently ignored — `source_quote`, `confidence_scores`, `lang_metadata`, `usage.cards_rejected`, `usage.tokens_used` not yet consumed
+- [ ] M-6: Enhancement request missing `tts_voice` field — backend uses default voice; add when per-language voice selection is implemented
+- [ ] M-8: `product_source` not sent with `/auth/refresh` request (M-7 resolved in Session 24)
+
 ## Prompt Improvements
 - [ ] Audit granularity behavior per domain — are prompts producing keyword-level or concept-level cards? Document current behavior, adjust per domain
 - [ ] Tune quality gate thresholds if rejection analysis shows overzealous filtering

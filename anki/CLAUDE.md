@@ -2,7 +2,7 @@
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
 ## Current Status
-- **Phase**: Feature parity with web app (Session 28). All 6 client discrepancy gaps implemented: directive mode, 6 lang hooks, source/output language, usage display, upgrade path, rejected/unsuitable display.
+- **Phase**: Feature parity with web app (Session 28) + review findings (Session 29). All 6 client discrepancy gaps implemented. Review findings: content type persistence, BCP-47 validation feedback, audit backlog.
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
