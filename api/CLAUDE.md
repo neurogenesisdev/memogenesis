@@ -7,7 +7,7 @@ Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, 
 - **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
 
 ## Next Session Tasks
-1. **Deploy to production** — `npm run deploy:production` when ready
+1. **Apply Supabase migration** — `npx supabase login` then `npm run db:migrate` (adds `'prompt'` to `content_type` CHECK constraint)
 2. **Phase 5a (Export) postponed** — deferred until browser extension/Android app need it
 
 ## CRITICAL Constraints
