@@ -41,7 +41,7 @@ All domains now support multi-language generation:
 - **Enhancement**: Language preservation instruction added — enhancer doesn't translate existing cards.
 - **Tags + image_search_query**: Always English regardless of output language.
 
-### Remaining UI work (not this session)
+### Remaining UI work
 - [ ] Web app: output language selector defaulting to `user_language` setting
 - [ ] Web app: LANG domain source language selector
 - [ ] Anki add-on: language preference in settings
