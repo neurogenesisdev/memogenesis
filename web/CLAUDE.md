@@ -1,7 +1,7 @@
 # Flashcard Tools Web App
 React SPA for card generation, library management, .apkg export, and billing. Vite + TypeScript + Cloudflare Workers.
 
-See `docs/backlog.md` for planned work and `docs/session-log.md` for recent context.
+See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for recent context.
 
 ## CRITICAL Constraints
 - **NEVER** handle credit card details — Stripe Checkout (redirect) only
@@ -49,7 +49,7 @@ npm run deploy:staging           # Build --mode staging + deploy
 5. **Deploy with correct mode**: Use `npm run deploy:staging` (not manual `build` + `deploy`)
 6. Append to `docs/session-log.md`
 7. Update `docs/architecture.md` if structure changed
-8. Update `docs/backlog.md` — mark done items, add new items
+8. Update `BACKLOG.md` (repo root) — mark done items, add new items
 9. **Commit and push** — work is not complete until pushed
 
 ## Documentation
