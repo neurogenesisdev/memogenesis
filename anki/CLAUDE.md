@@ -1,7 +1,7 @@
 # Flashcard Tools — Anki Add-on
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
-See `docs/backlog.md` for planned work and `docs/session-log.md` for recent context.
+See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for recent context.
 
 **Backend URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 
@@ -48,7 +48,7 @@ python tools/package.py        # Build .ankiaddon
 3. `pytest tests/` — all tests pass
 4. Append to `docs/session-log.md`
 5. Update `docs/architecture.md` if structure changed
-6. Update `docs/backlog.md` — mark done items, add new items
+6. Update `BACKLOG.md` (repo root) — mark done items, add new items
 7. **Commit and push** — work is not complete until pushed
 
 ## Documentation
