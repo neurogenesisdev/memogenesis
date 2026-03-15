@@ -44,7 +44,7 @@ Companion to `addon-architecture-audit.md`. Focuses on test quality: dead tests,
 |---|------|---------|----------|
 | 1 | Redundant | `test_generate_cards_hook_key_sent` and `test_generate_cards_default_hook_key` — same code path, trivially different value | lines 220, 258 |
 | 2 | Redundant | `test_generate_cards_product_source_injected` duplicates client-level test in `test_api.py` | line 175 |
-| 3 | Weak | `test_generated_card_fields`, `test_usage_info_free_remaining_none`, `test_generate_result_card_count` — all test Python dataclass construction, not application logic | lines 286-312 |
+| 3 | Weak | `test_generated_card_fields`, `test_usage_info_cards_remaining_none`, `test_generate_result_card_count` — all test Python dataclass construction, not application logic | lines 286-312 |
 | 4 | Missing | Missing/malformed card fields — `str(raw.get("front", ""))` fallback never tested | `cards.py:91-97` |
 | 5 | Missing | Missing `request_id` in response — `""` fallback never tested | `cards.py:114` |
 | 6 | Missing | **`src/generate/processor.py` has ZERO test coverage** — `create_notes_in_anki()`, `create_notes_with_media()`, `_get_notetype()` all untested | entire file |

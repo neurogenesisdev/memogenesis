@@ -300,14 +300,14 @@ class TestGenerateDataclasses:
         assert card.tags == ["science", "physics"]
         assert card.notes == "Fundamental concept."
 
-    def test_usage_info_free_remaining_none(self) -> None:
-        """Paid user has free_remaining=None."""
+    def test_usage_info_cards_remaining_none(self) -> None:
+        """Paid user has cards_remaining=None."""
         usage = UsageInfo(
             cards_generated=5,
-            free_remaining=None,
+            cards_remaining=None,
             cost_cents=10,
         )
-        assert usage.free_remaining is None
+        assert usage.cards_remaining is None
         assert usage.cards_generated == 5
         assert usage.cost_cents == 10
 
@@ -321,7 +321,11 @@ class TestGenerateDataclasses:
         result = GenerateResult(
             request_id="req-123",
             cards=cards,
-            usage=UsageInfo(3, 47, 0),
+            usage=UsageInfo(
+                cards_generated=3,
+                cards_remaining=47,
+                cost_cents=0,
+            ),
         )
         assert len(result.cards) == 3
         assert result.request_id == "req-123"
@@ -331,7 +335,11 @@ class TestGenerateDataclasses:
         result = GenerateResult(
             request_id="req-x",
             cards=[],
-            usage=UsageInfo(0, 50, 0),
+            usage=UsageInfo(
+                cards_generated=0,
+                cards_remaining=50,
+                cost_cents=0,
+            ),
         )
         assert result.rejected == []
         assert result.unsuitable_content == []
@@ -572,3 +580,126 @@ class TestRejectedUnsuitable:
             )
             assert result.rejected == []
             assert result.unsuitable_content == []
+
+
+# ===================================================================
+# TestCardsRemainingAndRejected — renamed field + new field
+# ===================================================================
+
+
+class TestCardsRemainingAndRejected:
+    """Tests for cards_remaining (renamed) and cards_rejected (new)."""
+
+    def _default_options(self) -> dict:
+        return {
+            "max_cards": 10,
+            "card_style": "mixed",
+            "difficulty": "intermediate",
+        }
+
+    def test_cards_remaining_field_name(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """cards_remaining parsed correctly from backend response."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            result = generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+            )
+            assert result.usage.cards_remaining == 48
+
+    def test_cards_rejected_parsed_from_usage(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """cards_rejected parsed from usage in response."""
+        resp = make_generate_response()
+        resp["usage"]["cards_rejected"] = 3
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=resp)
+            result = generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+            )
+            assert result.usage.cards_rejected == 3
+
+
+# ===================================================================
+# TestUserGuidance — user_guidance parameter
+# ===================================================================
+
+
+class TestUserGuidance:
+    """Tests for user_guidance parameter in generate_cards()."""
+
+    def _default_options(self) -> dict:
+        return {
+            "max_cards": 10,
+            "card_style": "mixed",
+            "difficulty": "intermediate",
+        }
+
+    def test_user_guidance_included(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """user_guidance is present in request body when provided."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                user_guidance="emphasize drug mechanisms",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["user_guidance"] == (
+                "emphasize drug mechanisms"
+            )
+
+    def test_user_guidance_omitted_when_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """user_guidance absent from body when None."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+            )
+            sent_body = m.last_request.json()
+            assert "user_guidance" not in sent_body
+
+    def test_user_guidance_omitted_when_empty(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """user_guidance absent from body when empty string."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                user_guidance="",
+            )
+            sent_body = m.last_request.json()
+            assert "user_guidance" not in sent_body

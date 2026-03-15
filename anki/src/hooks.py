@@ -207,6 +207,7 @@ def _on_generate() -> None:
         review = ReviewDialog(
             result=dialog.result,
             mw_ref=mw,
+            max_cards_requested=dialog.max_cards_requested,
             parent=mw,
         )
         mw._flashcard_review_dialog = review  # type: ignore[attr-defined]

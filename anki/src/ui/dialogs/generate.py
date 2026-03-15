@@ -73,6 +73,7 @@ class GenerateDialog(QDialog):
         self._worker: Optional[ApiWorker] = None
         self.result: Optional[GenerateWithAssetsResult] = None
         self._assets_requested = False
+        self.max_cards_requested: Optional[int] = None
 
         self.setWindowTitle("Flashcard Tools - Generate Cards")
         self.setMinimumWidth(self.MIN_WIDTH)
@@ -224,6 +225,23 @@ class GenerateDialog(QDialog):
         asset_layout.addStretch()
         layout.addLayout(asset_layout)
 
+        # Guidance (optional)
+        self._guidance_label = QLabel("Guidance (optional):")
+        layout.addWidget(self._guidance_label)
+        self._guidance_input = QPlainTextEdit()
+        self._guidance_input.setPlaceholderText(
+            'Describe what to focus on (e.g. "emphasize drug mechanisms")'
+        )
+        self._guidance_input.setMaximumHeight(60)
+        layout.addWidget(self._guidance_input)
+        self._guidance_char_label = QLabel("0/500")
+        self._guidance_char_label.setStyleSheet(
+            "color: gray; font-size: 11px;"
+        )
+        layout.addWidget(self._guidance_char_label)
+
+        self._update_guidance_visibility()
+
         layout.addSpacing(5)
 
         # Error label (hidden by default)
@@ -262,6 +280,14 @@ class GenerateDialog(QDialog):
             self._content_type_combo.currentIndexChanged,
             self._update_content_placeholder,
         )
+        qconnect(
+            self._content_type_combo.currentIndexChanged,
+            self._update_guidance_visibility,
+        )
+        qconnect(
+            self._guidance_input.textChanged,
+            self._update_guidance_char_count,
+        )
 
     def _update_lang_visibility(self) -> None:
         is_lang = self._domain_combo.currentData() == "lang"
@@ -282,6 +308,24 @@ class GenerateDialog(QDialog):
         else:
             self._content_input.setPlaceholderText(
                 "Paste your study content here..."
+            )
+
+    def _update_guidance_visibility(self) -> None:
+        is_directive = self._content_type_combo.currentData() == "prompt"
+        self._guidance_label.setVisible(not is_directive)
+        self._guidance_input.setVisible(not is_directive)
+        self._guidance_char_label.setVisible(not is_directive)
+
+    def _update_guidance_char_count(self) -> None:
+        count = len(self._guidance_input.toPlainText())
+        self._guidance_char_label.setText(f"{count}/500")
+        if count > 500:
+            self._guidance_char_label.setStyleSheet(
+                "color: red; font-size: 11px;"
+            )
+        else:
+            self._guidance_char_label.setStyleSheet(
+                "color: gray; font-size: 11px;"
             )
 
     # ------------------------------------------------------------------
@@ -325,8 +369,9 @@ class GenerateDialog(QDialog):
         hook_key = None
         if domain == "lang":
             hook_key = self._lang_combo.currentData()
+        self.max_cards_requested = self._max_cards_spin.value()
         options = {
-            "max_cards": self._max_cards_spin.value(),
+            "max_cards": self.max_cards_requested,
             "card_style": self._style_combo.currentData(),
             "difficulty": self._difficulty_combo.currentData(),
         }
@@ -356,6 +401,13 @@ class GenerateDialog(QDialog):
             if ol:
                 output_language = ol
 
+        # Read guidance (skip in directive mode)
+        user_guidance: Optional[str] = None
+        if content_type != "prompt":
+            raw_guidance = self._guidance_input.toPlainText().strip()
+            if raw_guidance:
+                user_guidance = raw_guidance[:500]
+
         # Persist checkbox state and content type
         self._config.set_generate_add_tts(add_tts)
         self._config.set_generate_add_images(add_images)
@@ -384,6 +436,7 @@ class GenerateDialog(QDialog):
                 content_type=ctype,
                 source_language=sl_arg,
                 output_language=ol_arg,
+                user_guidance=user_guidance,
             )
 
         self._worker = ApiWorker(
@@ -493,6 +546,7 @@ class GenerateDialog(QDialog):
         self._max_cards_spin.setEnabled(not loading)
         self._tts_cb.setEnabled(not loading)
         self._images_cb.setEnabled(not loading)
+        self._guidance_input.setEnabled(not loading)
         self._generate_button.setEnabled(not loading)
         self._cancel_button.setEnabled(True)
         if loading:

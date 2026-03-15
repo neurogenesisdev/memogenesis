@@ -33,6 +33,7 @@ from ...api.cards import GeneratedCard
 from ...api.generate_with_assets import CardMedia, GenerateWithAssetsResult
 from ...generate.processor import create_notes_in_anki, create_notes_with_media
 from ...utils.logging import logger
+from .review_utils import build_header_text
 
 
 # Try to import multimedia support — not available on all platforms
@@ -245,11 +246,13 @@ class ReviewDialog(QDialog):
         self,
         result: GenerateWithAssetsResult,
         mw_ref: Any,
+        max_cards_requested: Optional[int] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._result = result
         self._mw = mw_ref
+        self._max_cards_requested = max_cards_requested
         self._card_widgets: List[_CardWidget] = []
         self._created_cards: List[GeneratedCard] = []
 
@@ -267,28 +270,15 @@ class ReviewDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        # Header — include rejection/unsuitable counts when non-zero
-        usage = self._result.usage
-        if usage.free_remaining is not None:
-            remaining_text = f"({usage.free_remaining} free remaining)"
-        else:
-            remaining_text = "(paid plan)"
-
-        header_parts = [
-            f"Generated {len(self._result.cards)} cards "
-            f"{remaining_text}"
-        ]
-        extras: List[str] = []
-        if self._result.rejected:
-            extras.append(f"{len(self._result.rejected)} rejected")
-        if self._result.unsuitable_content:
-            extras.append(
-                f"{len(self._result.unsuitable_content)} unsuitable"
-            )
-        if extras:
-            header_parts.append(f"({', '.join(extras)})")
-
-        header = QLabel(" ".join(header_parts))
+        # Header — "Generated X of Y" with shortfall explanation
+        header_text = build_header_text(
+            cards_count=len(self._result.cards),
+            max_cards_requested=self._max_cards_requested,
+            rejected_count=len(self._result.rejected),
+            unsuitable_count=len(self._result.unsuitable_content),
+            cards_remaining=self._result.usage.cards_remaining,
+        )
+        header = QLabel(header_text)
         header.setStyleSheet("font-size: 14px; font-weight: bold;")
         header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(header)

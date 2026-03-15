@@ -27,8 +27,9 @@ class GeneratedCard:
 class UsageInfo:
     """Usage information from a generation response."""
     cards_generated: int
-    free_remaining: Optional[int]
+    cards_remaining: Optional[int]
     cost_cents: int
+    cards_rejected: int = 0
 
 
 @dataclass
@@ -70,6 +71,7 @@ def generate_cards(
     content_type: str = "text",
     source_language: Optional[str] = None,
     output_language: Optional[str] = None,
+    user_guidance: Optional[str] = None,
 ) -> GenerateResult:
     """
     Generate flashcards from content via the backend API.
@@ -105,6 +107,8 @@ def generate_cards(
         body["source_language"] = source_language
     if output_language:
         body["output_language"] = output_language
+    if user_guidance:
+        body["user_guidance"] = user_guidance
 
     response: Dict[str, Any] = client.request(
         "POST",
@@ -125,13 +129,15 @@ def generate_cards(
         ))
 
     raw_usage = response.get("usage", {})
-    free_remaining = raw_usage.get("free_remaining")
+    cards_remaining_raw = raw_usage.get("cards_remaining")
     usage = UsageInfo(
         cards_generated=int(raw_usage.get("cards_generated", 0)),
-        free_remaining=(
-            int(free_remaining) if free_remaining is not None else None
+        cards_remaining=(
+            int(cards_remaining_raw)
+            if cards_remaining_raw is not None else None
         ),
         cost_cents=int(raw_usage.get("cost_cents", 0)),
+        cards_rejected=int(raw_usage.get("cards_rejected", 0)),
     )
 
     # Parse rejected cards (nested { card: {...}, errors: [] } shape)

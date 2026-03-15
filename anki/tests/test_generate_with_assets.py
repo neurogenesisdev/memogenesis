@@ -668,6 +668,25 @@ class TestGenerateWithAssets:
             assert sent_body["source_language"] == "de"
             assert sent_body["output_language"] == "en"
 
+    def test_user_guidance_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """user_guidance forwarded to generate_cards."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_with_assets(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                user_guidance="focus on mechanisms",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["user_guidance"] == "focus on mechanisms"
+
     def test_rejected_propagated(
         self, api_client_authed: FlashcardApiClient,
     ) -> None:
