@@ -56,7 +56,7 @@ export function composeWithSubHook(
 /**
  * Build domain config for LANG (hook system) — special case
  */
-function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string): GenerationPromptConfig {
+function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string, targetLanguage?: string): GenerationPromptConfig {
   const subHook = getHook('lang', hookKey ?? 'ja') as LangHook;
   const schema = buildLangOutputSchema(subHook);
   return {
@@ -66,7 +66,7 @@ function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string
       options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean },
       _languageInstruction?: string,
       directiveOptions?: { isDirective?: boolean },
-    ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions),
+    ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions, targetLanguage),
     promptVersion: '2.0.0',
     zodSchema: LANGv2GenerateOutputSchema,
     validateAndFilter: (output, options): FilterResult => {
@@ -136,7 +136,7 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content: rawContent, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language } = parsed.data;
+  const { content: rawContent, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language, target_language } = parsed.data;
   let content = rawContent;
   const isDirective = content_type === 'prompt';
   const warnings: string[] = [];
@@ -153,7 +153,7 @@ generateRoutes.post('/generate', async (c) => {
     // LANG: special path — LangHook interface, custom schema/validator/user message
     const resolvedSourceLanguage = source_language ?? userLanguage ?? 'en';
     try {
-      domainConfig = getLangGenerationPromptConfig(hook_key, resolvedSourceLanguage);
+      domainConfig = getLangGenerationPromptConfig(hook_key, resolvedSourceLanguage, target_language);
     } catch (error) {
       if (error instanceof Error && error.message.includes('Hook not found')) {
         return c.json(

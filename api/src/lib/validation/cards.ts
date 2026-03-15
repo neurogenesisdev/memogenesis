@@ -86,6 +86,7 @@ export const GenerateRequestSchema = z
     user_guidance: z.string().max(500).optional(),
     source_language: Bcp47Schema.optional(),
     output_language: Bcp47Schema.optional(),
+    target_language: Bcp47Schema.optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

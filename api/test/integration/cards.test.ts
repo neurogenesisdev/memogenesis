@@ -958,6 +958,35 @@ describe('POST /cards/generate', () => {
     });
   });
 
+  describe('target_language override for default lang hook', () => {
+    it('generates cards with target_language override for default lang hook', async () => {
+      const app = await createTestApp();
+      const cardOutput = {
+        ...makeValidCardOutput(),
+        lang_metadata: {
+          ...makeValidCardOutput().lang_metadata,
+          target_language: 'fr',
+          proficiency_level: 'B1',
+          jlpt_level: null,
+        },
+      };
+      mockFetch.mockResolvedValueOnce(makeClaudeApiResponse(makeClaudeOutput([cardOutput])));
+
+      const res = await postGenerate(app, {
+        content: 'French vocabulary for beginners including bonjour and merci',
+        content_type: 'text',
+        domain: 'lang',
+        hook_key: 'default',
+        target_language: 'fr',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.cards).toHaveLength(1);
+    });
+  });
+
   describe('non-LANG hook_key handling', () => {
     function makeValidMedCardForHookTest() {
       return {

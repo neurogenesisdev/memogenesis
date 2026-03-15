@@ -203,3 +203,58 @@ describe('GenerateRequestSchema — content_type-specific validation', () => {
     });
   });
 });
+
+describe('GenerateRequestSchema — target_language field', () => {
+  const validBase = {
+    content: 'Some study material about biology',
+    content_type: 'text',
+    domain: 'general',
+    product_source: 'web_app',
+  };
+
+  it('accepts valid BCP-47 language code "fr"', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      target_language: 'fr',
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.target_language).toBe('fr');
+    }
+  });
+
+  it('accepts valid BCP-47 language code with region subtag "zh-TW"', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      target_language: 'zh-TW',
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.target_language).toBe('zh-TW');
+    }
+  });
+
+  it('target_language is optional — undefined when omitted', () => {
+    const result = GenerateRequestSchema.safeParse(validBase);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.target_language).toBeUndefined();
+    }
+  });
+
+  it('rejects invalid BCP-47 code with special characters', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      target_language: 'invalid!',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects empty string', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      target_language: '',
+    });
+    expect(result.success).toBe(false);
+  });
+});
