@@ -1,7 +1,7 @@
 # Flashcard Tools Backend
 Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
-See `docs/backlog.md` for planned work and `docs/session-log.md` for recent context.
+See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for recent context.
 
 **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 
@@ -58,7 +58,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 5. **If validation schemas changed**: deploy backend to staging before any client deploy
 6. Append to `docs/session-log.md`
 7. Update `docs/architecture.md` if structure changed
-8. Update `docs/backlog.md` — mark done items, add new items
+8. Update `BACKLOG.md` (repo root) — mark done items, add new items
 9. **Commit and push** — work is not complete until pushed
 
 ## Documentation
