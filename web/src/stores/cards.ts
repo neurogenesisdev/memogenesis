@@ -55,6 +55,7 @@ interface CardState {
     userGuidance?: string;
     sourceLanguage?: string;
     outputLanguage?: string;
+    targetLanguage?: string;
     contentType?: "text" | "url" | "pdf" | "prompt";
   }) => Promise<void>;
   clearPendingCards: () => void;
@@ -99,7 +100,7 @@ export const useCardStore = create<CardState>((set, get) => ({
   enhanceError: null,
   exportCards: [],
 
-  generateCards: async ({ content, domain, cardStyle, difficulty, maxCards, hookKey, userGuidance, sourceLanguage, outputLanguage, contentType }) => {
+  generateCards: async ({ content, domain, cardStyle, difficulty, maxCards, hookKey, userGuidance, sourceLanguage, outputLanguage, targetLanguage, contentType }) => {
     set({ isGenerating: true, generateError: null });
 
     try {
@@ -116,6 +117,7 @@ export const useCardStore = create<CardState>((set, get) => ({
         ...(userGuidance ? { user_guidance: userGuidance } : {}),
         ...(sourceLanguage ? { source_language: sourceLanguage } : {}),
         ...(outputLanguage ? { output_language: outputLanguage } : {}),
+        ...(targetLanguage ? { target_language: targetLanguage } : {}),
       });
 
       // Assign client-side IDs to cards (backend response doesn't include persisted IDs)

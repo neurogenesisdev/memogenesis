@@ -107,6 +107,7 @@ export interface GenerateRequest {
   user_guidance?: string;
   source_language?: string;
   output_language?: string;
+  target_language?: string;
 }
 
 /** Response from POST /cards/generate */

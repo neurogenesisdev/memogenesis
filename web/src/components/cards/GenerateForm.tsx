@@ -12,6 +12,7 @@ import { useCardActions } from "@/lib/hooks/useCards";
 import { useSettingsStore } from "@/stores/settings";
 import { ApiError } from "@/lib/api";
 import type { CardDomain } from "@/types/cards";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,19 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
   Sparkles,
   Loader2,
   Languages,
@@ -40,7 +54,14 @@ import {
   Wrench,
   Brain,
   X,
+  Check,
+  ChevronsUpDown,
 } from "lucide-react";
+import {
+  LANGUAGE_OPTIONS,
+  getHookKeyForCode,
+  BCP47_PATTERN,
+} from "@/lib/constants/languages";
 
 // ---------------------------------------------------------------------------
 // Domain configuration
@@ -66,15 +87,6 @@ const DOMAIN_OPTIONS: DomainOption[] = [
   { value: "mem", label: "Memory Techniques", description: "Mnemonics, memory palaces, PAO", icon: Brain },
 ];
 
-/** hook_key mapping for lang domain sub-hooks */
-const LANG_HOOK_OPTIONS = [
-  { value: "ja", label: "Japanese" },
-  { value: "zh", label: "Chinese" },
-  { value: "ko", label: "Korean" },
-  { value: "ar", label: "Arabic" },
-  { value: "ru", label: "Russian" },
-  { value: "default", label: "Other" },
-] as const;
 
 const MAX_HIGHLIGHTS = 5;
 const MAX_HIGHLIGHT_LENGTH = 80;
@@ -128,6 +140,10 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
   // Language state (not in react-hook-form)
   const [sourceLanguage, setSourceLanguage] = useState(() => useSettingsStore.getState().userLanguage ?? "");
   const [outputLanguage, setOutputLanguage] = useState("");
+  const [selectedLangCode, setSelectedLangCode] = useState('ja');
+  const [langOpen, setLangOpen] = useState(false);
+  const [customLangCode, setCustomLangCode] = useState('');
+  const [customLangError, setCustomLangError] = useState('');
 
   // Extension handoff: read URL params on mount
   useEffect(() => {
@@ -243,6 +259,25 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
     const srcLang = values.domain === "lang" ? sourceLanguage.trim() || undefined : undefined;
     const outLang = values.domain !== "lang" ? outputLanguage.trim() || undefined : undefined;
 
+    let hookKey = values.hookKey;
+    let targetLanguage: string | undefined;
+
+    if (values.domain === 'lang') {
+      if (selectedLangCode === 'other') {
+        const code = customLangCode.trim();
+        if (!code || !BCP47_PATTERN.test(code)) {
+          setCustomLangError('Enter a valid language code (e.g., "tl", "sw")');
+          return;
+        }
+        setCustomLangError('');
+        hookKey = 'default';
+        targetLanguage = code;
+      } else {
+        hookKey = getHookKeyForCode(selectedLangCode);
+        targetLanguage = selectedLangCode;
+      }
+    }
+
     try {
       await generateCards({
         content: values.content,
@@ -250,11 +285,12 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
         cardStyle: values.cardStyle,
         difficulty: values.difficulty,
         maxCards: values.maxCards,
-        hookKey: values.hookKey,
+        hookKey,
         userGuidance,
         sourceLanguage: srcLang,
         outputLanguage: outLang,
         contentType: values.contentType,
+        targetLanguage,
       });
     } catch (error) {
       if (error instanceof ApiError) {
@@ -437,6 +473,9 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
                   // Set hookKey to "ja" when switching to lang (before Select mounts),
                   // clear it for non-lang domains so it's not sent in the request
                   setValue("hookKey", val === "lang" ? "ja" : undefined);
+                  setSelectedLangCode("ja");
+                  setCustomLangCode("");
+                  setCustomLangError("");
                 }}
               >
                 <SelectTrigger className="w-full">
@@ -465,31 +504,118 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
           )}
         </div>
 
-        {/* hookKey selector — only for lang domain */}
+        {/* Target language combobox — only for lang domain */}
         {selectedDomain === "lang" && (
           <div className="space-y-2">
-            <Label>Language</Label>
-            <Controller
-              name="hookKey"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={field.onChange}
+            <Label>Target language</Label>
+            <Popover open={langOpen} onOpenChange={setLangOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={langOpen}
+                  className="w-full justify-between font-normal"
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select language" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LANG_HOOK_OPTIONS.map(({ value, label }) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
+                  {selectedLangCode === "other"
+                    ? "Other language"
+                    : LANGUAGE_OPTIONS.find((l) => l.code === selectedLangCode)?.label ?? "Select language"}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[250px] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Search languages..." className="h-9" />
+                  <CommandList>
+                    <CommandEmpty>No language found.</CommandEmpty>
+                    <CommandGroup heading="Specialized">
+                      {LANGUAGE_OPTIONS.filter((l) => l.group === "specialized").map((lang) => (
+                        <CommandItem
+                          key={lang.code}
+                          value={`${lang.label} ${lang.code}`}
+                          onSelect={() => {
+                            setSelectedLangCode(lang.code);
+                            setValue("hookKey", lang.hookKey);
+                            setCustomLangCode("");
+                            setCustomLangError("");
+                            setLangOpen(false);
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedLangCode === lang.code ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                          {lang.label}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                    <CommandGroup heading="Popular">
+                      {LANGUAGE_OPTIONS.filter((l) => l.group === "popular").map((lang) => (
+                        <CommandItem
+                          key={lang.code}
+                          value={`${lang.label} ${lang.code}`}
+                          onSelect={() => {
+                            setSelectedLangCode(lang.code);
+                            setValue("hookKey", lang.hookKey);
+                            setCustomLangCode("");
+                            setCustomLangError("");
+                            setLangOpen(false);
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedLangCode === lang.code ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                          {lang.label}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                    <CommandGroup>
+                      <CommandItem
+                        value="other language custom"
+                        onSelect={() => {
+                          setSelectedLangCode("other");
+                          setValue("hookKey", "default");
+                          setLangOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            selectedLangCode === "other" ? "opacity-100" : "opacity-0",
+                          )}
+                        />
+                        Other language
+                      </CommandItem>
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            {/* Free-text BCP-47 input for "Other" */}
+            {selectedLangCode === "other" && (
+              <div className="space-y-1.5">
+                <Input
+                  placeholder='Language code (e.g., "tl", "sw", "uk")'
+                  value={customLangCode}
+                  onChange={(e) => {
+                    setCustomLangCode(e.target.value);
+                    if (customLangError) setCustomLangError("");
+                  }}
+                  className={customLangError ? "border-destructive" : ""}
+                />
+                {customLangError && (
+                  <p className="text-xs text-destructive">{customLangError}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Enter a BCP-47 language code
+                </p>
+              </div>
+            )}
           </div>
         )}
 
