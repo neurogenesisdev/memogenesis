@@ -41,6 +41,17 @@
 					"binding": "RATE_LIMIT_KV",
 					"id": "d8b7a9f91dac4f0ea423620af03601f6"
 				}
+			],
+			// Workers AI — embedding pipeline (SP2)
+			"ai": {
+				"binding": "AI"
+			},
+			// Vectorize index for card front embeddings (SP2)
+			"vectorize": [
+				{
+					"binding": "CARD_FRONTS_INDEX",
+					"index_name": "card-fronts-staging"
+				}
 			]
 		},
 		"production": {

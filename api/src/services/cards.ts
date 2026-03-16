@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CardDomain } from '../lib/validation/cards';
+import type { Env } from '../types';
+import { indexCards } from './embeddings';
 
 interface GeneratedCard {
   front: string;
@@ -49,6 +51,7 @@ export async function persistGeneratedCards(
   generationRequestId: string,
   domain: CardDomain,
   rawCards: unknown[],
+  env?: Env,
 ): Promise<void> {
   const cards = rawCards.map(asGeneratedCard);
   if (cards.length === 0) return;
@@ -68,7 +71,10 @@ export async function persistGeneratedCards(
   }));
 
   try {
-    const { error } = await supabase.from('cards').insert(rows);
+    const { data, error } = await supabase
+      .from('cards')
+      .insert(rows)
+      .select('id, front, domain');
     if (error) {
       console.error(
         JSON.stringify({
@@ -79,6 +85,16 @@ export async function persistGeneratedCards(
           error: error.message,
         }),
       );
+      return;
+    }
+
+    // Index cards into Vectorize (fire-and-forget within waitUntil)
+    if (env?.CARD_FRONTS_INDEX && data) {
+      try {
+        await indexCards(userId, data, env, supabase, 'generated');
+      } catch {
+        // Never let indexing fail persistence
+      }
     }
   } catch (err) {
     console.error(

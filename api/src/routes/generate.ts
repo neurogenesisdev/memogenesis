@@ -528,7 +528,7 @@ generateRoutes.post('/generate', async (c) => {
 
   // 12. Persist cards asynchronously (after response is sent)
   c.executionCtx.waitUntil(
-    persistGeneratedCards(supabase, userId, requestId, domain, valid),
+    persistGeneratedCards(supabase, userId, requestId, domain, valid, c.env),
   );
 
   // 13. Return response

@@ -75,6 +75,7 @@ interface AccountResponse {
   cards?: unknown[];
   usage_records?: unknown[];
   generation_requests?: unknown[];
+  vector_index?: unknown[];
 }
 
 beforeAll(async () => {
@@ -131,6 +132,13 @@ function setupDefaultMocks() {
       };
     }
     if (table === 'generation_requests') {
+      return {
+        select: () => ({
+          eq: () => Promise.resolve({ data: [], error: null }),
+        }),
+      };
+    }
+    if (table === 'vector_index') {
       return {
         select: () => ({
           eq: () => Promise.resolve({ data: [], error: null }),
@@ -428,5 +436,147 @@ describe('GET /account/export', () => {
     expect(res.status).toBe(500);
     const json = (await res.json()) as AccountResponse;
     expect(json.code).toBe('INTERNAL_ERROR');
+  });
+
+  it('includes vector_index data in export (SP2)', async () => {
+    const vectorRow = { vector_id: 'test-user-id:card-1', user_id: 'test-user-id', source: 'generated', source_ref: 'card-1' };
+
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: () => Promise.resolve({ data: { id: 'test-user-id', subscription_tier: 'free' }, error: null }),
+            }),
+          }),
+        };
+      }
+      if (table === 'vector_index') {
+        return {
+          select: () => ({
+            eq: () => Promise.resolve({ data: [vectorRow], error: null }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => Promise.resolve({ data: [], error: null }),
+        }),
+      };
+    });
+
+    const app = await createTestApp();
+    const req = new Request('http://localhost/account/export', { method: 'GET' });
+    const res = await app.fetch(req, TEST_ENV, createMockExecutionContext());
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as AccountResponse;
+    expect(json.vector_index).toHaveLength(1);
+    expect((json.vector_index as Record<string, unknown>[])[0]?.['vector_id']).toBe('test-user-id:card-1');
+  });
+});
+
+// --- Vector cleanup on account deletion (SP2) ---
+
+describe('DELETE /account — vector cleanup (SP2)', () => {
+  const VECTORIZE_ENV: Env = {
+    ...TEST_ENV,
+    AI: {} as unknown as Ai,
+    CARD_FRONTS_INDEX: {
+      deleteByIds: vi.fn().mockResolvedValue(undefined),
+    } as unknown as VectorizeIndex,
+  };
+
+  it('attempts vector cleanup before user deletion', async () => {
+    const vectorRows = [
+      { vector_id: 'test-user-id:card-1' },
+      { vector_id: 'test-user-id:card-2' },
+    ];
+
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: () => Promise.resolve({
+                data: { id: 'test-user-id', stripe_customer_id: null, stripe_subscription_id: null },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'vector_index') {
+        return {
+          select: () => ({
+            eq: () => Promise.resolve({ data: vectorRows, error: null }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }),
+        }),
+      };
+    });
+
+    const app = await createTestApp();
+    const req = new Request('http://localhost/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_source: 'web_app', confirm: true }),
+    });
+    const res = await app.fetch(req, VECTORIZE_ENV, createMockExecutionContext());
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as AccountResponse;
+    expect(json.deleted).toBe(true);
+
+    // Vectorize deleteByIds should have been called
+    const mockDeleteByIds = (VECTORIZE_ENV.CARD_FRONTS_INDEX as unknown as { deleteByIds: ReturnType<typeof vi.fn> }).deleteByIds;
+    expect(mockDeleteByIds).toHaveBeenCalledWith(['test-user-id:card-1', 'test-user-id:card-2']);
+    expect(mockSupabase.auth.admin.deleteUser).toHaveBeenCalledWith('test-user-id');
+  });
+
+  it('still deletes user when vector cleanup fails (best-effort)', async () => {
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: () => Promise.resolve({
+                data: { id: 'test-user-id', stripe_customer_id: null, stripe_subscription_id: null },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'vector_index') {
+        return {
+          select: () => ({
+            eq: () => { throw new Error('DB down'); },
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }),
+        }),
+      };
+    });
+
+    const app = await createTestApp();
+    const req = new Request('http://localhost/account', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product_source: 'web_app', confirm: true }),
+    });
+    const res = await app.fetch(req, VECTORIZE_ENV, createMockExecutionContext());
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as AccountResponse;
+    expect(json.deleted).toBe(true);
+    expect(mockSupabase.auth.admin.deleteUser).toHaveBeenCalledWith('test-user-id');
   });
 });

@@ -89,7 +89,39 @@ accountRoutes.delete('/', async (c) => {
     }
   }
 
-  // 3. Delete auth user — cascades public.users, usage_records, generation_requests, cards
+  // 3. Best-effort vector cleanup (Vectorize has no FK cascade)
+  if (c.env.CARD_FRONTS_INDEX) {
+    try {
+      const { data: vectorRows } = await supabase
+        .from('vector_index')
+        .select('vector_id')
+        .eq('user_id', userId);
+      if (vectorRows && vectorRows.length > 0) {
+        const vectorIds = vectorRows.map((r: { vector_id: string }) => r.vector_id);
+        for (let i = 0; i < vectorIds.length; i += 1000) {
+          const batch = vectorIds.slice(i, i + 1000);
+          try {
+            await c.env.CARD_FRONTS_INDEX.deleteByIds(batch);
+          } catch (err) {
+            console.error('[account] Vectorize batch delete failed (best-effort)', {
+              requestId,
+              userId,
+              batchStart: i,
+              error: err instanceof Error ? err.message : 'Unknown error',
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[account] Vector cleanup failed (best-effort)', {
+        requestId,
+        userId,
+        error: err instanceof Error ? err.message : 'Unknown error',
+      });
+    }
+  }
+
+  // 4. Delete auth user — cascades public.users, usage_records, generation_requests, cards, vector_index
   const { error: deleteError } = await supabase.auth.admin.deleteUser(userId);
 
   if (deleteError) {
@@ -196,8 +228,8 @@ accountRoutes.get('/export', async (c) => {
     );
   }
 
-  // Fetch all 4 tables in parallel
-  const [usersResult, cardsResult, usageResult, generationResult] = await Promise.all([
+  // Fetch all tables in parallel
+  const [usersResult, cardsResult, usageResult, generationResult, vectorResult] = await Promise.all([
     supabase
       .from('users')
       .select('*')
@@ -213,6 +245,10 @@ accountRoutes.get('/export', async (c) => {
       .eq('user_id', userId),
     supabase
       .from('generation_requests')
+      .select('*')
+      .eq('user_id', userId),
+    supabase
+      .from('vector_index')
       .select('*')
       .eq('user_id', userId),
   ]);
@@ -244,5 +280,6 @@ accountRoutes.get('/export', async (c) => {
     cards: cardsResult.data ?? [],
     usage_records: usageResult.data ?? [],
     generation_requests: generationResult.data ?? [],
+    vector_index: vectorResult.data ?? [],
   });
 });
