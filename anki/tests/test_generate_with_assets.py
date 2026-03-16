@@ -687,6 +687,26 @@ class TestGenerateWithAssets:
             sent_body = m.last_request.json()
             assert sent_body["user_guidance"] == "focus on mechanisms"
 
+    def test_existing_card_fronts_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """existing_card_fronts forwarded to generate_cards."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            fronts = ["What is X?", "Define Y"]
+            generate_with_assets(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                existing_card_fronts=fronts,
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["existing_card_fronts"] == fronts
+
     def test_rejected_propagated(
         self, api_client_authed: FlashcardApiClient,
     ) -> None:

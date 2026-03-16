@@ -276,6 +276,44 @@ class TestGenerateCards:
             sent_body = m.last_request.json()
             assert sent_body["hook_key"] == "default"
 
+    def test_generate_cards_existing_card_fronts_sent(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """existing_card_fronts is included in request body."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            fronts = ["What is mitosis?", "Define osmosis"]
+            generate_cards(
+                api_client_authed,
+                "Biology content.",
+                "general",
+                self._default_options(),
+                existing_card_fronts=fronts,
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["existing_card_fronts"] == fronts
+
+    def test_generate_cards_existing_card_fronts_omitted_when_none(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """existing_card_fronts is absent when not provided."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_cards(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+            )
+            sent_body = m.last_request.json()
+            assert "existing_card_fronts" not in sent_body
+
 
 # ===================================================================
 # TestGenerateDataclasses — no HTTP

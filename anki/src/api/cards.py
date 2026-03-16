@@ -72,6 +72,7 @@ def generate_cards(
     source_language: Optional[str] = None,
     output_language: Optional[str] = None,
     user_guidance: Optional[str] = None,
+    existing_card_fronts: Optional[List[str]] = None,
 ) -> GenerateResult:
     """
     Generate flashcards from content via the backend API.
@@ -109,6 +110,8 @@ def generate_cards(
         body["output_language"] = output_language
     if user_guidance:
         body["user_guidance"] = user_guidance
+    if existing_card_fronts:
+        body["existing_card_fronts"] = existing_card_fronts
 
     response: Dict[str, Any] = client.request(
         "POST",

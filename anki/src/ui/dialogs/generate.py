@@ -7,6 +7,7 @@ Uses ApiWorker to call the backend on a background thread.
 
 from typing import Any, Dict, List, Optional
 
+from aqt import mw as _mw
 from aqt.qt import (
     QCheckBox,
     QComboBox,
@@ -74,6 +75,7 @@ class GenerateDialog(QDialog):
         self.result: Optional[GenerateWithAssetsResult] = None
         self._assets_requested = False
         self.max_cards_requested: Optional[int] = None
+        self.selected_deck_id: Optional[int] = None
 
         self.setWindowTitle("Flashcard Tools - Generate Cards")
         self.setMinimumWidth(self.MIN_WIDTH)
@@ -244,6 +246,17 @@ class GenerateDialog(QDialog):
 
         layout.addSpacing(5)
 
+        # Deck selector for duplicate detection
+        dedup_layout = QHBoxLayout()
+        dedup_layout.addWidget(QLabel("Check for duplicates in:"))
+        self._dedup_deck_combo = QComboBox()
+        self._dedup_deck_combo.addItem("(none)", None)
+        self._populate_dedup_decks()
+        dedup_layout.addWidget(self._dedup_deck_combo)
+        layout.addLayout(dedup_layout)
+
+        layout.addSpacing(5)
+
         # Error label (hidden by default)
         self._error_label = QLabel("")
         self._error_label.setStyleSheet("color: red;")
@@ -329,6 +342,47 @@ class GenerateDialog(QDialog):
             )
 
     # ------------------------------------------------------------------
+    # Deck population for dedup
+    # ------------------------------------------------------------------
+
+    def _populate_dedup_decks(self) -> None:
+        """Populate dedup deck combo from Anki collection."""
+        try:
+            if _mw is None or _mw.col is None:
+                return
+            decks = _mw.col.decks.all_names_and_ids()
+            sorted_decks = sorted(decks, key=lambda d: d.name)
+            for deck in sorted_decks:
+                self._dedup_deck_combo.addItem(deck.name, deck.id)
+        except Exception as exc:
+            logger.error("Failed to load decks for dedup: %s", exc)
+
+    def _read_deck_fronts(self, deck_id: int) -> List[str]:
+        """Read up to 200 card fronts from the specified deck.
+
+        Runs on main thread — fast for <200 notes.
+        """
+        if _mw is None or _mw.col is None:
+            return []
+        try:
+            deck = _mw.col.decks.get(deck_id)
+            if deck is None:
+                return []
+            deck_name = deck["name"]
+            nids = _mw.col.find_notes(f'"deck:{deck_name}"')
+            # Sort by note ID descending (most recent first)
+            nids = sorted(nids, reverse=True)[:200]
+            fronts: List[str] = []
+            for nid in nids:
+                note = _mw.col.get_note(nid)
+                if note.fields:
+                    fronts.append(note.fields[0])
+            return fronts
+        except Exception as exc:
+            logger.error("Failed to read deck fronts: %s", exc)
+            return []
+
+    # ------------------------------------------------------------------
     # Character count
     # ------------------------------------------------------------------
 
@@ -408,6 +462,13 @@ class GenerateDialog(QDialog):
             if raw_guidance:
                 user_guidance = raw_guidance[:500]
 
+        # Read existing card fronts from selected dedup deck
+        existing_card_fronts: Optional[List[str]] = None
+        dedup_deck_id = self._dedup_deck_combo.currentData()
+        if dedup_deck_id is not None:
+            existing_card_fronts = self._read_deck_fronts(dedup_deck_id)
+            self.selected_deck_id = dedup_deck_id
+
         # Persist checkbox state and content type
         self._config.set_generate_add_tts(add_tts)
         self._config.set_generate_add_images(add_images)
@@ -437,6 +498,7 @@ class GenerateDialog(QDialog):
                 source_language=sl_arg,
                 output_language=ol_arg,
                 user_guidance=user_guidance,
+                existing_card_fronts=existing_card_fronts,
             )
 
         self._worker = ApiWorker(
@@ -547,6 +609,7 @@ class GenerateDialog(QDialog):
         self._tts_cb.setEnabled(not loading)
         self._images_cb.setEnabled(not loading)
         self._guidance_input.setEnabled(not loading)
+        self._dedup_deck_combo.setEnabled(not loading)
         self._generate_button.setEnabled(not loading)
         self._cancel_button.setEnabled(True)
         if loading:

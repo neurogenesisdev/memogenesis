@@ -247,12 +247,14 @@ class ReviewDialog(QDialog):
         result: GenerateWithAssetsResult,
         mw_ref: Any,
         max_cards_requested: Optional[int] = None,
+        default_deck_id: Optional[int] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._result = result
         self._mw = mw_ref
         self._max_cards_requested = max_cards_requested
+        self._default_deck_id = default_deck_id
         self._card_widgets: List[_CardWidget] = []
         self._created_cards: List[GeneratedCard] = []
 
@@ -393,6 +395,12 @@ class ReviewDialog(QDialog):
         self._deck_combo = QComboBox()
         self._deck_combo.addItem("-- Select Deck --", None)
         self._populate_decks()
+        # Pre-select deck from generate dialog's dedup selection
+        if self._default_deck_id is not None:
+            for i in range(self._deck_combo.count()):
+                if self._deck_combo.itemData(i) == self._default_deck_id:
+                    self._deck_combo.setCurrentIndex(i)
+                    break
         deck_layout.addWidget(self._deck_combo)
         layout.addLayout(deck_layout)
 

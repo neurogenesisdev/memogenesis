@@ -82,6 +82,7 @@ def generate_with_assets(
     source_language: Optional[str] = None,
     output_language: Optional[str] = None,
     user_guidance: Optional[str] = None,
+    existing_card_fronts: Optional[List[str]] = None,
 ) -> GenerateWithAssetsResult:
     """
     Generate cards, then optionally enrich with TTS/images.
@@ -108,6 +109,7 @@ def generate_with_assets(
         source_language=source_language,
         output_language=output_language,
         user_guidance=user_guidance,
+        existing_card_fronts=existing_card_fronts,
     )
 
     empty_media: List[Optional[CardMedia]] = [
