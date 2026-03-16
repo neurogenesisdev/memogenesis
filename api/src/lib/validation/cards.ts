@@ -87,6 +87,7 @@ export const GenerateRequestSchema = z
     source_language: Bcp47Schema.optional(),
     output_language: Bcp47Schema.optional(),
     target_language: Bcp47Schema.optional(),
+    existing_card_fronts: z.array(z.string().max(500)).max(200).optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

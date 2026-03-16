@@ -128,6 +128,15 @@ function setupDefaultMocks() {
     if (table === 'cards') {
       return {
         insert: () => Promise.resolve({ error: null }),
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => Promise.resolve({ data: [], error: null }),
+              }),
+            }),
+          }),
+        }),
       };
     }
     return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
@@ -216,6 +225,7 @@ interface GenerateResponseBody {
   cards?: unknown[];
   rejected?: unknown[];
   unsuitable_content?: unknown[];
+  dedup_context?: { fronts_in_prompt?: number };
   usage?: {
     cards_generated?: number;
     cards_rejected?: number;
@@ -1479,6 +1489,121 @@ describe('POST /cards/generate', () => {
       expect(json.cards).toHaveLength(1);
       const card = (json.cards as Array<{ source_quote: string }>)[0]!;
       expect(card.source_quote).toBe('Photosynthesis is the process...');
+    });
+  });
+
+  describe('dedup context', () => {
+    it('returns dedup_context with fronts_in_prompt in response', async () => {
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context).toBeDefined();
+      expect(json.dedup_context!.fronts_in_prompt).toBe(0);
+    });
+
+    it('includes client-provided existing_card_fronts in dedup context', async () => {
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'anki_addon',
+        existing_card_fronts: ['飲む', '走る', '食べる'],
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context).toBeDefined();
+      expect(json.dedup_context!.fronts_in_prompt).toBe(3);
+    });
+
+    it('merges server-side Supabase cards with client-provided fronts', async () => {
+      // Override cards mock to return existing cards from DB
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'cards') {
+          return {
+            insert: () => Promise.resolve({ error: null }),
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  order: () => ({
+                    limit: () => Promise.resolve({
+                      data: [
+                        { front: 'What is mitosis?' },
+                        { front: 'Define osmosis' },
+                      ],
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'users') {
+          return {
+            select: () => ({
+              eq: () => ({
+                single: () =>
+                  Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'usage_records') {
+          return {
+            select: () => ({
+              eq: (_col: string, _val: string) => ({
+                eq: (_col2: string, _val2: string) => ({
+                  gte: () => Promise.resolve({ data: [], error: null }),
+                }),
+              }),
+            }),
+            insert: () => Promise.resolve({ error: null }),
+            update: () => ({
+              eq: () => Promise.resolve({ error: null }),
+            }),
+            delete: () => ({
+              eq: () => Promise.resolve({ error: null }),
+            }),
+          };
+        }
+        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      });
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'anki_addon',
+        existing_card_fronts: ['New card front'],
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context).toBeDefined();
+      // 2 from Supabase + 1 from client = 3
+      expect(json.dedup_context!.fronts_in_prompt).toBe(3);
     });
   });
 });

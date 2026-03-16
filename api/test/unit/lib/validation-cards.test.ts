@@ -258,3 +258,84 @@ describe('GenerateRequestSchema — target_language field', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('GenerateRequestSchema — existing_card_fronts field', () => {
+  const validBase = {
+    content: 'Some study material about biology',
+    content_type: 'text',
+    domain: 'general',
+    product_source: 'anki_addon',
+  };
+
+  it('accepts request with valid existing_card_fronts array', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: ['What is mitosis?', 'Define osmosis'],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.existing_card_fronts).toEqual([
+        'What is mitosis?',
+        'Define osmosis',
+      ]);
+    }
+  });
+
+  it('accepts request without existing_card_fronts (optional)', () => {
+    const result = GenerateRequestSchema.safeParse(validBase);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.existing_card_fronts).toBeUndefined();
+    }
+  });
+
+  it('accepts empty array', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: [],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects array exceeding 200 items', () => {
+    const fronts = Array.from({ length: 201 }, (_, i) => `Card ${i}`);
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: fronts,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts array at exactly 200 items', () => {
+    const fronts = Array.from({ length: 200 }, (_, i) => `Card ${i}`);
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: fronts,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects individual front exceeding 500 characters', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: ['x'.repeat(501)],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts individual front at exactly 500 characters', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: ['x'.repeat(500)],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects non-array value', () => {
+    const result = GenerateRequestSchema.safeParse({
+      ...validBase,
+      existing_card_fronts: 'not an array',
+    });
+    expect(result.success).toBe(false);
+  });
+});

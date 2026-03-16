@@ -32,6 +32,7 @@ import { tieredRateLimit } from '../middleware/tieredRateLimit';
 import { getUserLanguage } from '../services/user';
 import { detectContentLanguage, buildLanguageInstruction } from '../lib/prompts/hooks/detection';
 import { fetchAndExtractUrl, UrlFetchError, URL_ERROR_MESSAGES } from '../services/urlFetcher';
+import { buildDedupContext } from '../lib/prompts/dedup-context';
 
 /**
  * Compose a sub-hook with its parent domain config.
@@ -136,7 +137,7 @@ generateRoutes.post('/generate', async (c) => {
     );
   }
 
-  const { content: rawContent, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language, target_language } = parsed.data;
+  const { content: rawContent, content_type, domain, product_source, options, hook_key, user_guidance, source_language, output_language, target_language, existing_card_fronts } = parsed.data;
   let content = rawContent;
   const isDirective = content_type === 'prompt';
   const warnings: string[] = [];
@@ -318,7 +319,35 @@ generateRoutes.post('/generate', async (c) => {
     }
   }
 
-  // 5b. Build prompt using domain configuration
+  // 5b. Collect existing card fronts for dedup context
+  const allFronts: string[] = [];
+
+  // Server-side: query user's recent cards from Supabase (web users)
+  try {
+    const { data: recentCards } = await supabase
+      .from('cards')
+      .select('front')
+      .eq('user_id', userId)
+      .eq('is_deleted', false)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (recentCards) {
+      for (const row of recentCards) {
+        allFronts.push(row.front);
+      }
+    }
+  } catch {
+    // Non-fatal — dedup is best-effort
+  }
+
+  // Client-provided fronts (Anki add-on sends target deck fronts)
+  if (existing_card_fronts) {
+    allFronts.push(...existing_card_fronts);
+  }
+
+  const dedupResult = buildDedupContext(allFronts);
+
+  // 5c. Build prompt using domain configuration
   let systemPrompt: string;
   let userMessage: string;
   try {
@@ -328,6 +357,10 @@ generateRoutes.post('/generate', async (c) => {
     userMessage = !isDirective && user_guidance
       ? `${baseUserMessage}\n\nUser guidance: ${user_guidance}`
       : baseUserMessage;
+    // Append dedup context after user message (all domains)
+    if (dedupResult) {
+      userMessage += '\n\n' + dedupResult.text;
+    }
   } catch (err) {
     console.error(JSON.stringify({
       event: 'prompt_build_failed',
@@ -505,6 +538,9 @@ generateRoutes.post('/generate', async (c) => {
     ...(rejected.length > 0 ? { rejected } : {}),
     ...(unsuitable.length > 0 ? { unsuitable_content: unsuitable } : {}),
     detected_language: detectedLanguage,
+    dedup_context: {
+      fronts_in_prompt: dedupResult?.frontsInPrompt ?? 0,
+    },
     usage: {
       cards_generated: validCount,
       cards_rejected: rejected.length,
