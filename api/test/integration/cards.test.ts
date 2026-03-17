@@ -38,6 +38,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
   vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   mockFetch.mockReset();
   setupDefaultMocks();
@@ -225,7 +226,7 @@ interface GenerateResponseBody {
   cards?: unknown[];
   rejected?: unknown[];
   unsuitable_content?: unknown[];
-  dedup_context?: { fronts_in_prompt?: number };
+  dedup_context?: { fronts_in_prompt?: number; source?: string };
   usage?: {
     cards_generated?: number;
     cards_rejected?: number;
@@ -1510,6 +1511,7 @@ describe('POST /cards/generate', () => {
       const json = (await res.json()) as GenerateResponseBody;
       expect(json.dedup_context).toBeDefined();
       expect(json.dedup_context!.fronts_in_prompt).toBe(0);
+      expect(json.dedup_context!.source).toBe('none');
     });
 
     it('includes client-provided existing_card_fronts in dedup context', async () => {
@@ -1530,6 +1532,7 @@ describe('POST /cards/generate', () => {
       const json = (await res.json()) as GenerateResponseBody;
       expect(json.dedup_context).toBeDefined();
       expect(json.dedup_context!.fronts_in_prompt).toBe(3);
+      expect(json.dedup_context!.source).toBe('none');
     });
 
     it('merges server-side Supabase cards with client-provided fronts', async () => {
@@ -1604,6 +1607,255 @@ describe('POST /cards/generate', () => {
       expect(json.dedup_context).toBeDefined();
       // 2 from Supabase + 1 from client = 3
       expect(json.dedup_context!.fronts_in_prompt).toBe(3);
+      expect(json.dedup_context!.source).toBe('supabase');
+    });
+
+    // --- Vectorize (SP3) tests ---
+
+    const MOCK_EMBEDDING = new Array(1024).fill(0.1);
+
+    function createVectorizeEnv(overrides?: {
+      aiRun?: ReturnType<typeof vi.fn>;
+      vectorizeQuery?: ReturnType<typeof vi.fn>;
+    }) {
+      const mockAI = {
+        run: overrides?.aiRun ?? vi.fn().mockResolvedValue({ data: [MOCK_EMBEDDING] }),
+      };
+      const mockVectorize = {
+        query: overrides?.vectorizeQuery ?? vi.fn().mockResolvedValue({
+          matches: [
+            { id: 'test-user-id:c1', score: 0.8, metadata: { card_id: 'c1', front_preview: 'What is X?' } },
+            { id: 'test-user-id:c2', score: 0.6, metadata: { card_id: 'c2', front_preview: 'Define Y' } },
+          ],
+        }),
+      };
+      return {
+        envOverrides: { AI: mockAI, CARD_FRONTS_INDEX: mockVectorize } as unknown as Partial<Env>,
+        mockAI,
+        mockVectorize,
+      };
+    }
+
+    it('uses Vectorize path when bindings are available', async () => {
+      const { envOverrides } = createVectorizeEnv();
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      }, envOverrides);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context!.source).toBe('vectorize');
+      expect(json.dedup_context!.fronts_in_prompt).toBeGreaterThanOrEqual(2);
+    });
+
+    it('falls back to Supabase when Vectorize bindings are missing', async () => {
+      // Default TEST_ENV has no AI or CARD_FRONTS_INDEX
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      });
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      // No Vectorize, default Supabase returns empty → source is 'none'
+      expect(json.dedup_context!.source).toBe('none');
+    });
+
+    it('falls back to Supabase for PDF content even with Vectorize bindings', async () => {
+      const { envOverrides, mockAI } = createVectorizeEnv();
+
+      // PDF content must be valid base64
+      const pdfBase64 = btoa('x'.repeat(200));
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: pdfBase64,
+        content_type: 'pdf',
+        domain: 'lang',
+        product_source: 'web_app',
+      }, envOverrides);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context!.source).not.toBe('vectorize');
+      expect(mockAI.run).not.toHaveBeenCalled();
+    });
+
+    it('falls back to Supabase when Vectorize returns empty matches', async () => {
+      const { envOverrides } = createVectorizeEnv({
+        vectorizeQuery: vi.fn().mockResolvedValue({ matches: [] }),
+      });
+
+      // Override cards mock to return Supabase results for the fallback
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'cards') {
+          return {
+            insert: () => Promise.resolve({ error: null }),
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  order: () => ({
+                    limit: () => Promise.resolve({
+                      data: [{ front: 'Supabase card 1' }],
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'users') {
+          return {
+            select: () => ({
+              eq: () => ({
+                single: () => Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'usage_records') {
+          return {
+            select: () => ({
+              eq: (_col: string, _val: string) => ({
+                eq: (_col2: string, _val2: string) => ({
+                  gte: () => Promise.resolve({ data: [], error: null }),
+                }),
+              }),
+            }),
+            insert: () => Promise.resolve({ error: null }),
+            update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+            delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+          };
+        }
+        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      });
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      }, envOverrides);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context!.source).toBe('supabase');
+    });
+
+    it('merges Vectorize results with client-provided fronts', async () => {
+      const { envOverrides } = createVectorizeEnv();
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'anki_addon',
+        existing_card_fronts: ['Client card 1', 'Client card 2'],
+      }, envOverrides);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context!.source).toBe('vectorize');
+      // 2 from Vectorize + 2 from client = 4
+      expect(json.dedup_context!.fronts_in_prompt).toBe(4);
+    });
+
+    it('degrades gracefully when Vectorize errors', async () => {
+      const { envOverrides } = createVectorizeEnv({
+        aiRun: vi.fn().mockRejectedValue(new Error('AI service unavailable')),
+      });
+
+      // Override cards mock to return Supabase results for the fallback
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'cards') {
+          return {
+            insert: () => Promise.resolve({ error: null }),
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  order: () => ({
+                    limit: () => Promise.resolve({
+                      data: [{ front: 'Supabase fallback card' }],
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'users') {
+          return {
+            select: () => ({
+              eq: () => ({
+                single: () => Promise.resolve({ data: DEFAULT_MOCK_USER, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'usage_records') {
+          return {
+            select: () => ({
+              eq: (_col: string, _val: string) => ({
+                eq: (_col2: string, _val2: string) => ({
+                  gte: () => Promise.resolve({ data: [], error: null }),
+                }),
+              }),
+            }),
+            insert: () => Promise.resolve({ error: null }),
+            update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+            delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+          };
+        }
+        return { select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) };
+      });
+
+      const cardOutput = makeValidCardOutput();
+      const claudeContent = makeClaudeOutput([cardOutput]);
+      mockFetch.mockResolvedValue(makeClaudeApiResponse(claudeContent));
+
+      const app = await createTestApp();
+      const res = await postGenerate(app, {
+        content: '食べる (たべる) - to eat',
+        content_type: 'text',
+        domain: 'lang',
+        product_source: 'web_app',
+      }, envOverrides);
+
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as GenerateResponseBody;
+      expect(json.dedup_context!.source).toBe('supabase');
     });
   });
 });

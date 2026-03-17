@@ -33,6 +33,7 @@ import { getUserLanguage } from '../services/user';
 import { detectContentLanguage, buildLanguageInstruction } from '../lib/prompts/hooks/detection';
 import { fetchAndExtractUrl, UrlFetchError, URL_ERROR_MESSAGES } from '../services/urlFetcher';
 import { buildDedupContext } from '../lib/prompts/dedup-context';
+import { findSimilarCards } from '../services/embeddings';
 
 /**
  * Compose a sub-hook with its parent domain config.
@@ -321,23 +322,52 @@ generateRoutes.post('/generate', async (c) => {
 
   // 5b. Collect existing card fronts for dedup context
   const allFronts: string[] = [];
+  let dedupSource: 'vectorize' | 'supabase' | 'none' = 'none';
 
-  // Server-side: query user's recent cards from Supabase (web users)
-  try {
-    const { data: recentCards } = await supabase
-      .from('cards')
-      .select('front')
-      .eq('user_id', userId)
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (recentCards) {
-      for (const row of recentCards) {
-        allFronts.push(row.front);
+  // Semantic retrieval via Vectorize (when available and content is text-based)
+  const canUseVectorize = !!(c.env.AI && c.env.CARD_FRONTS_INDEX);
+  const hasEmbeddableContent = content_type !== 'pdf';
+
+  if (canUseVectorize && hasEmbeddableContent) {
+    try {
+      const queryText = content.slice(0, 2000);
+      const similarCards = await findSimilarCards(userId, queryText, c.env, {
+        topK: 50,
+        threshold: 0.5,
+      });
+      // Filter to non-empty trimmed previews — frontPreview defaults to '' when metadata is absent
+      const usableFronts = similarCards.map((r) => r.frontPreview.trim()).filter(Boolean);
+      if (usableFronts.length > 0) {
+        allFronts.push(...usableFronts);
+        dedupSource = 'vectorize';
       }
+      // else: fall through to Supabase fallback
+    } catch {
+      // Non-fatal — fall through to Supabase fallback
     }
-  } catch {
-    // Non-fatal — dedup is best-effort
+  }
+
+  // Supabase fallback: when Vectorize unavailable, PDF content, or no usable Vectorize results
+  // Cards indexed via waitUntil() may not yet be in Vectorize on back-to-back
+  // generations. Supabase fallback only runs when Vectorize returns no usable fronts.
+  if (allFronts.length === 0) {
+    try {
+      const { data: recentCards } = await supabase
+        .from('cards')
+        .select('front')
+        .eq('user_id', userId)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (recentCards && recentCards.length > 0) {
+        for (const row of recentCards) {
+          allFronts.push(row.front);
+        }
+        dedupSource = 'supabase';
+      }
+    } catch {
+      // Non-fatal — dedup is best-effort
+    }
   }
 
   // Client-provided fronts (Anki add-on sends target deck fronts)
@@ -346,6 +376,13 @@ generateRoutes.post('/generate', async (c) => {
   }
 
   const dedupResult = buildDedupContext(allFronts);
+
+  console.warn(JSON.stringify({
+    event: 'dedup_retrieval',
+    request_id: requestId,
+    source: dedupSource,
+    fronts_in_prompt: dedupResult?.frontsInPrompt ?? 0,
+  }));
 
   // 5c. Build prompt using domain configuration
   let systemPrompt: string;
@@ -540,6 +577,7 @@ generateRoutes.post('/generate', async (c) => {
     detected_language: detectedLanguage,
     dedup_context: {
       fronts_in_prompt: dedupResult?.frontsInPrompt ?? 0,
+      source: dedupSource,
     },
     usage: {
       cards_generated: validCount,
