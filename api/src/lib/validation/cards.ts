@@ -1329,6 +1329,38 @@ export const MemGenerateOutputSchema = z.object({
 export type MemGenerateOutput = z.infer<typeof MemGenerateOutputSchema>;
 
 // ---------------------------------------------------------------------------
+// Import schemas
+// ---------------------------------------------------------------------------
+
+/**
+ * A single card in a POST /cards/import request.
+ */
+export const ImportCardSchema = z
+  .object({
+    front: z.string().min(1, 'Front is required').max(10_000),
+    back: z.string().min(1, 'Back is required').max(10_000),
+    tags: z.array(z.string().max(100)).max(50).default([]),
+    card_type: CardTypeSchema.default('basic'),
+  })
+  .strict();
+
+export type ImportCard = z.infer<typeof ImportCardSchema>;
+
+/**
+ * POST /cards/import request body.
+ */
+export const ImportRequestSchema = z
+  .object({
+    cards: z.array(ImportCardSchema).min(1).max(500),
+    domain: CardDomainSchema,
+    source_deck: z.string().max(500).optional(),
+    product_source: ProductSourceSchema,
+  })
+  .strict();
+
+export type ImportRequest = z.infer<typeof ImportRequestSchema>;
+
+// ---------------------------------------------------------------------------
 // API response schemas
 // ---------------------------------------------------------------------------
 

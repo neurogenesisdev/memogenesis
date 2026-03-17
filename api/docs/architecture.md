@@ -383,6 +383,7 @@ CREATE INDEX idx_cards_generation_request ON cards (generation_request_id);
 | `/cards/:id` | PATCH | Yes | 6 | ✅ |
 | `/cards/:id` | DELETE | Yes | 6 | ✅ |
 | `/cards` | DELETE | Yes | 6 | ✅ |
+| `/cards/import` | POST | Yes | SP4 | ✅ |
 | `/account` | DELETE | Yes | 6 | ✅ |
 | `/account/export` | GET | Yes | 6 | ✅ |
 | `/usage/current` | GET | Yes | 5b | ✅ |
