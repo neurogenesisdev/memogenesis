@@ -4,6 +4,8 @@ import type {
   GenerateResponse,
   EnhanceRequest,
   EnhanceResponse,
+  ImportRequest,
+  ImportResponse,
   LibraryResponse,
   CardFilters,
   UsageResponse,
@@ -235,6 +237,22 @@ export function enhanceCards(request: EnhanceRequest): Promise<EnhanceResponse> 
     method: "POST",
     body: request as unknown as Record<string, unknown>,
     timeout: 120_000,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Card import
+// ---------------------------------------------------------------------------
+
+export function importCards(
+  request: ImportRequest,
+  signal?: AbortSignal,
+): Promise<ImportResponse> {
+  return apiRequest<ImportResponse>("/cards/import", {
+    method: "POST",
+    body: request as unknown as Record<string, unknown>,
+    timeout: 60_000,
+    signal,
   });
 }
 

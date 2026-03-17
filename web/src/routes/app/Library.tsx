@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLibrary, useLibrarySelection, useLibraryUndoDelete, useExportCards } from "@/lib/hooks/useCards";
 import { EnhanceModal } from "@/components/cards/EnhanceModal";
+import { ImportDialog } from "@/components/import/ImportDialog";
 import { useSettingsStore } from "@/stores/settings";
 import * as api from "@/lib/api";
 import type { CardFilters, LibraryCard, UpdateCardRequest } from "@/types/cards";
@@ -31,6 +32,7 @@ import {
   ChevronRight,
   Trash2,
   Download,
+  Upload,
   AlertTriangle,
   RotateCcw,
 } from "lucide-react";
@@ -72,6 +74,7 @@ export default function Library() {
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [currentFilters, setCurrentFilters] = useState<CardFilters>(DEFAULT_FILTERS);
   const [enhanceModalOpen, setEnhanceModalOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   const handleToggleSelect = useCallback((id: string) => {
     toggleLibrarySelection(id);
@@ -260,12 +263,23 @@ export default function Library() {
               Generate your first flashcards and they&apos;ll appear here for review, editing, and export.
             </p>
           </div>
-          <Button asChild className="mt-2">
-            <Link to="/app">
-              <Sparkles className="mr-2 h-4 w-4" />
-              Generate your first cards
-            </Link>
-          </Button>
+          <div className="mt-2 flex gap-2">
+            <Button asChild>
+              <Link to="/app">
+                <Sparkles className="mr-2 h-4 w-4" />
+                Generate your first cards
+              </Link>
+            </Button>
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />
+              Import from Anki
+            </Button>
+          </div>
+          <ImportDialog
+            open={importDialogOpen}
+            onOpenChange={setImportDialogOpen}
+            onImportComplete={() => fetchLibrary(currentFilters)}
+          />
         </div>
       </div>
     );
@@ -338,6 +352,12 @@ export default function Library() {
               </AlertDialog>
             </>
           )}
+
+          {/* Import button — always visible */}
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportDialogOpen(true)}>
+            <Upload className="h-3.5 w-3.5" />
+            Import
+          </Button>
 
           {/* View mode toggle */}
           <div className="flex rounded-md border">
@@ -471,6 +491,12 @@ export default function Library() {
         open={enhanceModalOpen}
         onOpenChange={setEnhanceModalOpen}
         selectedCards={libraryCards.filter((c) => librarySelectedIds.has(c.id))}
+      />
+
+      <ImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImportComplete={() => fetchLibrary(currentFilters)}
       />
     </div>
   );

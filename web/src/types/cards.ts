@@ -71,6 +71,29 @@ export interface UpdateCardRequest {
   domain?: CardDomain;
 }
 
+/** A card prepared for import to backend */
+export interface ImportCard {
+  front: string;
+  back: string;
+  tags: string[];
+  card_type: CardType;
+}
+
+/** Request body for POST /cards/import */
+export interface ImportRequest {
+  cards: ImportCard[];
+  domain: CardDomain;
+  source_deck?: string;
+}
+
+/** Response from POST /cards/import */
+export interface ImportResponse {
+  request_id: string;
+  imported: number;
+  failed: number;
+  source_deck?: string;
+}
+
 /** Supported export formats */
 export type ExportFormat = "apkg" | "csv" | "markdown" | "json";
 
