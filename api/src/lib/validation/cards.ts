@@ -1361,6 +1361,42 @@ export const ImportRequestSchema = z
 export type ImportRequest = z.infer<typeof ImportRequestSchema>;
 
 // ---------------------------------------------------------------------------
+// Deck index schemas (SP5 — Anki deck indexing into Vectorize)
+// ---------------------------------------------------------------------------
+
+// Anki IDs are always integers — strict numeric pattern prevents LIKE wildcard injection
+const AnkiIdSchema = z.string().regex(/^\d+$/, 'Must be a numeric Anki ID').max(20);
+
+export const DeckIndexCardSchema = z
+  .object({
+    note_id: AnkiIdSchema,
+    front: z.string().min(1).max(10_000),
+  })
+  .strict();
+export type DeckIndexCard = z.infer<typeof DeckIndexCardSchema>;
+
+export const DeckIndexRequestSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('index'),
+      deck_id: AnkiIdSchema,
+      cards: z.array(DeckIndexCardSchema).min(1).max(500),
+      domain: CardDomainSchema,
+      product_source: ProductSourceSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('cleanup'),
+      deck_id: AnkiIdSchema,
+      all_note_ids: z.array(AnkiIdSchema).max(20_000),
+      product_source: ProductSourceSchema,
+    })
+    .strict(),
+]);
+export type DeckIndexRequest = z.infer<typeof DeckIndexRequestSchema>;
+
+// ---------------------------------------------------------------------------
 // API response schemas
 // ---------------------------------------------------------------------------
 

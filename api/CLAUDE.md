@@ -12,6 +12,7 @@ See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for rece
 - **ALWAYS** track `product_source` in UsageRecords
 - **ALWAYS** validate input with Zod before any processing
 - **Schema changes are breaking**: `.strict()` Zod rejects unknown fields. Deploy backend before any client. See root CLAUDE.md § Deployment Coordination.
+- **Entity-scope all bulk queries/deletes**: When querying or deleting by user + source type, ALWAYS scope to the specific entity (deck, batch, import). `WHERE source = 'anki'` hits ALL Anki vectors for the user — include entity identifiers in vector IDs, source_refs, and query filters. Validate identifiers with strict regex (e.g., `/^\d+$/` for Anki IDs used in LIKE clauses) to prevent wildcard injection.
 
 ## Commands
 ```bash

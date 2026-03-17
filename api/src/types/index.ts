@@ -79,7 +79,7 @@ export type SubscriptionTier = 'free' | 'plus' | 'pro';
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'unpaid';
 
 // Action types for usage tracking
-export type ActionType = 'generate' | 'enhance' | 'tts' | 'image';
+export type ActionType = 'generate' | 'enhance' | 'tts' | 'image' | 'import' | 'deck_index';
 
 // Card types
 export type CardType = 'basic' | 'cloze';

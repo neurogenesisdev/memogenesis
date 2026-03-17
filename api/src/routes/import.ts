@@ -3,6 +3,7 @@ import type { Env, Variables } from '../types';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import { ImportRequestSchema } from '../lib/validation/cards';
 import { indexCards } from '../services/embeddings';
+import { recordUsage } from '../services/usage';
 
 export const importRoutes = new Hono<{
   Bindings: Env;
@@ -109,13 +110,7 @@ importRoutes.post('/import', async (c) => {
   c.executionCtx.waitUntil(
     (async (): Promise<void> => {
       try {
-        await supabase.from('usage_records').insert({
-          user_id: userId,
-          action: 'import',
-          product_source,
-          cards_count: imported,
-          request_id: requestId,
-        });
+        await recordUsage(userId, 'import', product_source, imported, 0, supabase);
       } catch {
         // Non-blocking
       }

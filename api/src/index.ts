@@ -43,6 +43,7 @@ app.use('*', contentSize({
   overrides: {
     '/cards/generate': 15_000_000,
     '/cards/import': 5_000_000,
+    '/cards/deck-index': 2_000_000,
   },
 }));
 
