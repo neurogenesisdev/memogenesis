@@ -15,7 +15,9 @@ from aqt.qt import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
+    QProgressDialog,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -34,6 +36,7 @@ from ...api.client import (
     FlashcardApiClient,
     NetworkError,
 )
+from ...api.deck_indexer import DeckIndexer, DeckIndexProgress, DeckIndexResult
 from ...api.usage import UsageSummary, fetch_current_usage
 from ...api.worker import ApiWorker
 from ...utils.config import AddonConfig
@@ -72,6 +75,9 @@ class GenerateDialog(QDialog):
         self._config = config
         self._client = client
         self._worker: Optional[ApiWorker] = None
+        self._indexer: Optional[DeckIndexer] = None
+        self._indexing_in_progress = False
+        self._index_progress_dialog: Optional[QProgressDialog] = None
         self.result: Optional[GenerateWithAssetsResult] = None
         self._assets_requested = False
         self.max_cards_requested: Optional[int] = None
@@ -469,6 +475,45 @@ class GenerateDialog(QDialog):
             existing_card_fronts = self._read_deck_fronts(dedup_deck_id)
             self.selected_deck_id = dedup_deck_id
 
+            # Check if deck needs indexing for semantic dedup
+            if not self._indexing_in_progress:
+                try:
+                    if _mw is not None and _mw.col is not None:
+                        deck_obj = _mw.col.decks.get(dedup_deck_id)
+                        if deck_obj is not None:
+                            deck_name_str: str = deck_obj["name"]
+                            nids = _mw.col.find_notes(
+                                f'"deck:{deck_name_str}"'
+                            )
+                            note_count = len(nids)
+                        else:
+                            note_count = 0
+                    else:
+                        note_count = 0
+                except Exception:
+                    note_count = 0
+
+                if note_count > 0 and self._config.needs_reindex(
+                    dedup_deck_id, note_count
+                ):
+                    reply = QMessageBox.question(
+                        self,
+                        "Index Deck for Deduplication",
+                        f"This deck has {note_count:,} cards. "
+                        "Indexing enables better duplicate detection "
+                        "across all cards.\n\n"
+                        "Index now? (This may take a minute for "
+                        "large decks.)",
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.No,
+                    )
+                    if reply == QMessageBox.StandardButton.Yes:
+                        self._start_indexing(
+                            dedup_deck_id, domain, note_count
+                        )
+                        return
+                    # User declined — fall through with SP1 (200 fronts)
+
         # Persist checkbox state and content type
         self._config.set_generate_add_tts(add_tts)
         self._config.set_generate_add_images(add_images)
@@ -577,11 +622,111 @@ class GenerateDialog(QDialog):
         self._usage_label.hide()
 
     # ------------------------------------------------------------------
+    # Deck indexing
+    # ------------------------------------------------------------------
+
+    def _start_indexing(
+        self, deck_id: int, domain: str, note_count: int
+    ) -> None:
+        """Start deck indexing with progress dialog."""
+        self._indexing_in_progress = True
+        self._set_loading(True)
+        self._generate_button.setText("Indexing deck...")
+
+        self._index_progress_dialog = QProgressDialog(
+            "Preparing to index...", "Cancel", 0, note_count, self
+        )
+        self._index_progress_dialog.setWindowTitle("Indexing Deck")
+        self._index_progress_dialog.setMinimumDuration(0)
+        self._index_progress_dialog.setValue(0)
+        qconnect(
+            self._index_progress_dialog.canceled,
+            self._cancel_indexing,
+        )
+
+        self._indexer = DeckIndexer(
+            self._config,
+            self._client,
+            deck_id,
+            domain,
+            parent=self,
+        )
+        self._indexer.progress.connect(self._on_index_progress)
+        self._indexer.finished.connect(self._on_index_finished)
+        self._indexer.error.connect(self._on_index_error)
+        self._indexer.start()
+
+    def _cancel_indexing(self) -> None:
+        """Cancel indexing in progress."""
+        if self._indexer is not None:
+            self._indexer.cancel()
+
+    def _on_index_progress(self, progress: object) -> None:
+        """Update progress dialog during indexing."""
+        p: DeckIndexProgress = progress  # type: ignore[assignment]
+        if self._index_progress_dialog is not None:
+            self._index_progress_dialog.setLabelText(p.message)
+            self._index_progress_dialog.setValue(p.current)
+            if p.phase == "indexing":
+                self._index_progress_dialog.setMaximum(p.total)
+
+    def _on_index_finished(self, result: object) -> None:
+        """Handle indexing completion — re-enter generate."""
+        r: DeckIndexResult = result  # type: ignore[assignment]
+        self._indexing_in_progress = False
+        self._indexer = None
+
+        if self._index_progress_dialog is not None:
+            self._index_progress_dialog.close()
+            self._index_progress_dialog = None
+
+        self._set_loading(False)
+
+        if r.errors and "Cancelled" in r.errors[0]:
+            logger.info("Deck indexing cancelled by user")
+            return
+
+        logger.info(
+            "Deck indexing complete: %d indexed, %d failed, "
+            "%d stale deleted",
+            r.total_indexed, r.total_failed, r.stale_deleted,
+        )
+
+        # Re-enter generate flow (needs_reindex now returns False)
+        self._on_generate_clicked()
+
+    def _on_index_error(self, err: object) -> None:
+        """Handle indexing error — fall back to SP1."""
+        exc: Exception = err  # type: ignore[assignment]
+        self._indexing_in_progress = False
+        self._indexer = None
+
+        if self._index_progress_dialog is not None:
+            self._index_progress_dialog.close()
+            self._index_progress_dialog = None
+
+        self._set_loading(False)
+        logger.error("Deck indexing failed: %s", exc)
+        self._show_error(
+            "Deck indexing failed. Generating with basic "
+            "duplicate detection instead."
+        )
+        # Fall back: proceed with SP1 approach
+        self._on_generate_clicked()
+
+    # ------------------------------------------------------------------
     # Cancel-while-worker guard
     # ------------------------------------------------------------------
 
     def reject(self) -> None:
         """Override reject to disconnect worker signals before closing."""
+        if self._indexer is not None:
+            self._indexer.cancel()
+            self._indexer = None
+        if self._index_progress_dialog is not None:
+            self._index_progress_dialog.close()
+            self._index_progress_dialog = None
+        self._indexing_in_progress = False
         detach_worker(self, self._worker)
         self._worker = None
         super().reject()

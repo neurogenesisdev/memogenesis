@@ -55,6 +55,7 @@ _DEFAULTS: Dict[str, Any] = {
     "enhance_batch_size": 10,
     "styled_note_types": [],
     "auto_prompt_styles": True,
+    "indexed_decks": {},
 }
 
 
@@ -339,6 +340,58 @@ class AddonConfig:
 
     def set_auto_prompt_styles(self, value: bool) -> None:
         self._set("auto_prompt_styles", bool(value))
+
+    # --- Deck indexing config ---
+
+    def get_indexed_decks(self) -> Dict[str, Dict[str, Any]]:
+        val = self._get("indexed_decks", {})
+        if isinstance(val, dict):
+            return dict(val)
+        return {}
+
+    def get_indexed_deck(
+        self, deck_id: int
+    ) -> Optional[Dict[str, Any]]:
+        decks = self.get_indexed_decks()
+        return decks.get(str(deck_id))
+
+    def set_indexed_deck(
+        self, deck_id: int, card_count: int, last_indexed: str
+    ) -> None:
+        decks = self.get_indexed_decks()
+        decks[str(deck_id)] = {
+            "card_count": card_count,
+            "last_indexed": last_indexed,
+        }
+        self._set("indexed_decks", decks)
+
+    def needs_reindex(
+        self, deck_id: int, current_count: int
+    ) -> bool:
+        """Check if a deck needs re-indexing.
+
+        Returns True if: never indexed, count changed, or last
+        indexed >24h ago.
+        """
+        info = self.get_indexed_deck(deck_id)
+        if info is None:
+            return True
+        if info.get("card_count") != current_count:
+            return True
+        last = info.get("last_indexed", "")
+        if not last:
+            return True
+        try:
+            from datetime import datetime, timezone
+            indexed_at = datetime.fromisoformat(last)
+            if indexed_at.tzinfo is None:
+                indexed_at = indexed_at.replace(
+                    tzinfo=timezone.utc
+                )
+            now = datetime.now(timezone.utc)
+            return (now - indexed_at).total_seconds() > 86400
+        except (ValueError, TypeError):
+            return True
 
     def get_defaults(self) -> Dict[str, Any]:
         """Return a copy of the built-in defaults."""

@@ -173,6 +173,7 @@ class TestConfigSetters:
             "generate_add_tts", "generate_add_images",
             "auto_enhance_on_review", "enhance_batch_size",
             "styled_note_types", "auto_prompt_styles",
+            "indexed_decks",
         }
         assert expected_keys == set(defaults.keys())
 
