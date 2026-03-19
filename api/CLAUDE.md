@@ -1,7 +1,7 @@
 # Flashcard Tools Backend
 Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, enhancement, TTS/images, and usage-based billing.
 
-See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for recent context.
+See `BACKLOG.md` (repo root) for planned work and `memogenesis-vault/sessions/_index.md` for session history.
 
 **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 
@@ -57,7 +57,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 3. `npm run test` — all tests pass
 4. If schema changed: `npm run db:generate`
 5. **If validation schemas changed**: deploy backend to staging before any client deploy
-6. Append to `docs/session-log.md`
+6. Create vault session note via `/session-end` (vault: `memogenesis-vault/sessions/`)
 7. Update `docs/architecture.md` if structure changed
 8. Update `BACKLOG.md` (repo root) — mark done items, add new items
 9. **Commit and push** — work is not complete until pushed
@@ -67,6 +67,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 |----------|---------|
 | `../../PRD.md` | Source of truth for requirements (PRD 1) |
 | `docs/architecture.md` | Living system state |
-| `docs/session-log.md` | Append-only session notes |
+| `../../memogenesis-vault/sessions/` | Session notes (vault) |
+| `docs/session-log.md` | Archived — pre-vault session history |
 
 **Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
