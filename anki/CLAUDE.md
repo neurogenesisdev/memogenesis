@@ -1,7 +1,7 @@
 # Flashcard Tools — Anki Add-on
 Python-based Anki add-on for AI-powered card generation and enhancement: create cards from content, add context, tags, formatting fixes, TTS, and images.
 
-See `BACKLOG.md` (repo root) for planned work and `docs/session-log.md` for recent context.
+See `BACKLOG.md` (repo root) for planned work and `memogenesis-vault/sessions/_index.md` for session history.
 
 **Backend URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 
@@ -46,7 +46,7 @@ python tools/package.py        # Build .ankiaddon
 1. `flake8 src/` — no warnings
 2. `mypy src/` — no errors
 3. `pytest tests/` — all tests pass
-4. Append to `docs/session-log.md`
+4. Create vault session note via `/session-end` (vault: `memogenesis-vault/sessions/`)
 5. Update `docs/architecture.md` if structure changed
 6. Update `BACKLOG.md` (repo root) — mark done items, add new items
 7. **Commit and push** — work is not complete until pushed
@@ -56,6 +56,7 @@ python tools/package.py        # Build .ankiaddon
 |----------|---------|
 | `../../PRD.md` | Source of truth for requirements (PRD 2) |
 | `docs/architecture.md` | Living system state |
-| `docs/session-log.md` | Append-only session notes |
+| `../../memogenesis-vault/sessions/` | Session notes (vault) |
+| `docs/session-log.md` | Archived — pre-vault session history |
 
 **Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
