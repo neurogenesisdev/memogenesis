@@ -111,7 +111,7 @@ export function LibraryToolbar({
             onFilterChange({ domain: value === "all" ? undefined : (value as CardDomain) })
           }
         >
-          <SelectTrigger className="h-8 w-[140px] text-xs">
+          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
             <SelectValue placeholder="All domains" />
           </SelectTrigger>
           <SelectContent>
@@ -125,13 +125,13 @@ export function LibraryToolbar({
         </Select>
 
         {/* Search input */}
-        <div className="relative">
+        <div className="relative min-w-0 flex-1 sm:w-auto sm:flex-none">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchValue}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search cards..."
-            className="h-8 w-[180px] pl-8 pr-7 text-xs"
+            className="h-8 w-full pl-8 pr-7 text-xs"
           />
           {searchValue && (
             <button
@@ -302,7 +302,7 @@ export function LibraryToolbar({
             }
           }}
         >
-          <SelectTrigger className="h-8 w-[140px] text-xs">
+          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
             <SelectValue>{sortLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>

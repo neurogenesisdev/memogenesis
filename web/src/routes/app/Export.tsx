@@ -389,7 +389,7 @@ function OptionField({
             />
             {recentDeckNames && recentDeckNames.length > 0 && (
               <Select onValueChange={onChange}>
-                <SelectTrigger className="h-9 w-[140px] shrink-0">
+                <SelectTrigger className="h-9 w-[120px] shrink-0 sm:w-[140px]">
                   <SelectValue placeholder="Recent..." />
                 </SelectTrigger>
                 <SelectContent>

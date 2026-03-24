@@ -99,11 +99,11 @@ const CardItem = memo(function CardItem({
         </div>
 
         {/* Actions */}
-        <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex gap-1 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7"
+            className="h-8 w-8"
             onClick={() => onEdit(card.id)}
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -112,7 +112,7 @@ const CardItem = memo(function CardItem({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-destructive hover:text-destructive"
+            className="h-8 w-8 text-destructive hover:text-destructive"
             onClick={() => onDelete(card.id)}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -250,7 +250,7 @@ export function CardReview({
             {response.usage.cards_remaining} remaining this period
           </span>
         )}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
           {onExportSelected && selectedCardIds.size > 0 && (
             <Button variant="default" size="sm" className="gap-1.5" onClick={onExportSelected}>
               <Download className="h-3.5 w-3.5" />

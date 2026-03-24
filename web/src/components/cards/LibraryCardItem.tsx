@@ -68,18 +68,18 @@ export const LibraryCardItem = memo(function LibraryCardItem({
           />
           <Badge
             variant="secondary"
-            className={cn("text-[10px] font-semibold uppercase tracking-wider border-0", domainColor)}
+            className={cn("text-[11px] font-semibold uppercase tracking-wider border-0", domainColor)}
           >
             {domainLabel}
           </Badge>
-          <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
             {timeAgo}
           </span>
-          <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <div className="flex gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="h-8 w-8"
               onClick={() => onEdit(card.id)}
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -88,7 +88,7 @@ export const LibraryCardItem = memo(function LibraryCardItem({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-destructive hover:text-destructive"
+              className="h-8 w-8 text-destructive hover:text-destructive"
               onClick={() => onDelete(card.id)}
             >
               <Trash2 className="h-3.5 w-3.5" />

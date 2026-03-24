@@ -159,7 +159,7 @@ export default function AppLayout() {
       <aside className="hidden w-64 flex-col border-r bg-background md:flex">
         <div className="flex h-16 items-center px-6">
           <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <img src="/logo.svg" alt="Memogenesis" className="h-7 w-7" />
+            <img src="/logo.svg" alt="Memogenesis" width={28} height={28} className="h-7 w-7 max-h-7 max-w-7 shrink-0" />
             Memogenesis
           </Link>
         </div>
@@ -190,7 +190,7 @@ export default function AppLayout() {
             <SheetContent side="left" className="w-64 p-0">
               <div className="flex h-16 items-center px-6">
                 <SheetTitle className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                  <img src="/logo.svg" alt="Memogenesis" className="h-7 w-7" />
+                  <img src="/logo.svg" alt="Memogenesis" width={28} height={28} className="h-7 w-7 max-h-7 max-w-7 shrink-0" />
                   Memogenesis
                 </SheetTitle>
               </div>
@@ -213,12 +213,12 @@ export default function AppLayout() {
             </SheetContent>
           </Sheet>
           <Link to="/" className="flex items-center gap-2 text-lg font-bold">
-            <img src="/logo.svg" alt="Memogenesis" className="h-7 w-7" />
+            <img src="/logo.svg" alt="Memogenesis" width={28} height={28} className="h-7 w-7 max-h-7 max-w-7 shrink-0" />
             Memogenesis
           </Link>
         </header>
 
-        <main id="main-content" className="flex-1 overflow-y-auto p-6">
+        <main id="main-content" className="flex-1 overflow-y-auto p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

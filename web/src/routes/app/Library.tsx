@@ -316,23 +316,23 @@ export default function Library() {
           {total} card{total !== 1 ? "s" : ""}
         </Badge>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {/* Bulk actions */}
           {someSelected && (
             <>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportSelected}>
+              <Button variant="outline" size="sm" className="gap-1.5" aria-label={`Export ${librarySelectedIds.size} cards`} onClick={handleExportSelected}>
                 <Download className="h-3.5 w-3.5" />
-                Export {librarySelectedIds.size}
+                <span className="hidden sm:inline">Export</span> {librarySelectedIds.size}
               </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEnhanceModalOpen(true)}>
+              <Button variant="outline" size="sm" className="gap-1.5" aria-label={`Enhance ${librarySelectedIds.size} cards`} onClick={() => setEnhanceModalOpen(true)}>
                 <Sparkles className="h-3.5 w-3.5" />
-                Enhance {librarySelectedIds.size}
+                <span className="hidden sm:inline">Enhance</span> {librarySelectedIds.size}
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm" className="gap-1.5">
+                  <Button variant="destructive" size="sm" className="gap-1.5" aria-label={`Delete ${librarySelectedIds.size} cards`}>
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete {librarySelectedIds.size}
+                    <span className="hidden sm:inline">Delete</span> {librarySelectedIds.size}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>

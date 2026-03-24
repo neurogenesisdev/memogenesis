@@ -25,7 +25,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <img src="/logo.svg" alt="Memogenesis" className="h-7 w-7" />
+            <img src="/logo.svg" alt="Memogenesis" width={28} height={28} className="h-7 w-7 max-h-7 max-w-7 shrink-0" />
             Memogenesis
           </Link>
 
@@ -64,7 +64,7 @@ export function MarketingLayout({ children }: { children: React.ReactNode }) {
                 <span className="sr-only">Open menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72">
+            <SheetContent side="right" className="w-[min(18rem,85vw)]">
               <SheetTitle className="text-lg font-bold">
                 Memogenesis
               </SheetTitle>
