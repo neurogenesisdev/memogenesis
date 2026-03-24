@@ -102,7 +102,6 @@ export const LibraryCardItem = memo(function LibraryCardItem({
           html={card.front}
           className={cn(
             "text-sm leading-relaxed",
-            "[&_.fc-word]:font-semibold [&_ruby_rt]:text-xs [&_ruby_rt]:text-muted-foreground",
             !expanded && "line-clamp-3",
           )}
         />
@@ -129,7 +128,7 @@ export const LibraryCardItem = memo(function LibraryCardItem({
           <div className="mt-2 rounded-md border border-dashed bg-muted/30 p-3">
             <SanitizedHTML
               html={card.back}
-              className="text-sm leading-relaxed [&_.fc-section]:mb-1 [&_.fc-heading]:font-medium [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs"
+              className="text-sm leading-relaxed"
             />
           </div>
         )}

@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { cn } from "@/lib/utils";
 
 export function SanitizedHTML({ html, className }: { html: string; className?: string }) {
   const clean = DOMPurify.sanitize(html, {
@@ -10,5 +11,5 @@ export function SanitizedHTML({ html, className }: { html: string; className?: s
     ALLOWED_ATTR: ["class", "lang"],
   });
   // Safe: content is sanitized by DOMPurify above with strict allowlists
-  return <div className={className} dangerouslySetInnerHTML={{ __html: clean }} />;
+  return <div className={cn("fc-card-content", className)} dangerouslySetInnerHTML={{ __html: clean }} />;
 }
