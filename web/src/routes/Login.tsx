@@ -30,7 +30,15 @@ export default function Login() {
   });
 
   if (authLoading) return null;
-  if (session) return <Navigate to="/app" replace />;
+  if (session) {
+    // Already authenticated — check for pending capture params
+    const captureParams = sessionStorage.getItem("memogenesis-capture-params");
+    if (captureParams) {
+      sessionStorage.removeItem("memogenesis-capture-params");
+      return <Navigate to={`/app/generate${captureParams}`} replace />;
+    }
+    return <Navigate to="/app" replace />;
+  }
 
   const onSubmit = async (values: LoginValues) => {
     setError(null);
@@ -43,7 +51,14 @@ export default function Login() {
       return;
     }
 
-    navigate("/app");
+    // Restore capture params from extension handoff (if saved by AuthGuard)
+    const captureParams = sessionStorage.getItem("memogenesis-capture-params");
+    if (captureParams) {
+      sessionStorage.removeItem("memogenesis-capture-params");
+      navigate(`/app/generate${captureParams}`);
+    } else {
+      navigate("/app");
+    }
   };
 
   return (

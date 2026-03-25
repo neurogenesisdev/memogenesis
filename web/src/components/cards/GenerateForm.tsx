@@ -137,6 +137,10 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
   const [pendingSelection, setPendingSelection] = useState("");
   const highlightDivRef = useRef<HTMLDivElement>(null);
 
+  // Extension capture metadata (UI-only — never sent to backend)
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null);
+  const [sourceTitle, setSourceTitle] = useState<string | null>(null);
+
   // Language state (not in react-hook-form)
   const [sourceLanguage, setSourceLanguage] = useState(() => useSettingsStore.getState().userLanguage ?? "");
   const [outputLanguage, setOutputLanguage] = useState("");
@@ -149,6 +153,8 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
   useEffect(() => {
     const content = searchParams.get("content");
     const domain = searchParams.get("domain");
+    const rawSourceUrl = searchParams.get("source_url");
+    const rawSourceTitle = searchParams.get("source_title");
 
     if (content) {
       setValue("content", content);
@@ -157,8 +163,21 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
       setValue("domain", domain as CardDomain);
     }
 
+    // Validate source_url scheme (http/https only)
+    if (rawSourceUrl) {
+      try {
+        const parsed = new URL(rawSourceUrl);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          setSourceUrl(rawSourceUrl);
+          setSourceTitle(rawSourceTitle || null);
+        }
+      } catch {
+        // Invalid URL — ignore silently
+      }
+    }
+
     // Clean URL params
-    if (content || domain) {
+    if (content || domain || rawSourceUrl || rawSourceTitle) {
       setSearchParams({}, { replace: true });
     }
 
@@ -358,6 +377,29 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
           )}
         />
       </div>
+
+      {/* Source badge (extension capture metadata — UI-only) */}
+      {sourceUrl && (
+        <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-sm">
+          <span className="text-muted-foreground">Captured from:</span>
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="truncate font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {sourceTitle || sourceUrl}
+          </a>
+          <button
+            type="button"
+            onClick={() => { setSourceUrl(null); setSourceTitle(null); }}
+            className="ml-auto shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+            aria-label="Dismiss source"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Content */}
       <div className="space-y-2">

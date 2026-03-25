@@ -60,6 +60,7 @@ export function App() {
             <Route path="/app" element={<AuthGuard />}>
               <Route element={<AppLayout />}>
                 <Route index element={<Generate />} />
+                <Route path="generate" element={<Generate />} />
                 <Route path="library" element={<Library />} />
                 <Route path="export" element={<Export />} />
                 <Route path="billing" element={<Billing />} />
