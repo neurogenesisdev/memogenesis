@@ -1,6 +1,6 @@
 # Anki Add-on Backlog
 
-Items specific to the Anki add-on. For cross-product features requiring API changes, see the Product Backlog section in the root PRD.md.
+Items specific to the Anki add-on. For cross-product features, see `memogenesis-vault/backlog/_index.md`.
 
 ## Pre-Release Polish
 - [ ] UI polish pass — review all dialogs for consistent spacing, labels, error states

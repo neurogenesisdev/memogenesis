@@ -5,7 +5,7 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - **Phase**: Feature-complete + audit hardened (Session 26)
 - **Backend**: https://flashcard-backend-staging.luiswgordon.workers.dev (Phases 1-7b complete)
 - **Audit**: 11 findings implemented in Session 26 (F1, F3, F6, F7, F8, F10, F13, F14, F16, F17, F18, F19). See `docs/session-log.md` Session 26 for details.
-- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context. Also check PRD.md status line for cross-project progress.
+- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context. Also check vault PRD status line for cross-project progress (`../../memogenesis-vault/prd/_index.md`).
 
 ## Next Session Tasks
 1. **Manual smoke test** — Profile close → reopen → verify add-on re-initializes
@@ -30,7 +30,7 @@ Python-based Anki add-on for AI-powered card generation and enhancement: create 
 - Testing: pytest + pytest-qt + requests-mock
 
 ## Backend API
-The add-on consumes the Flashcard Tools Backend (see PRD.md for full contracts).
+The add-on consumes the Flashcard Tools Backend (see `../../memogenesis-vault/prd/_index.md` for full contracts).
 
 **Base URL**: `https://flashcard-backend-staging.luiswgordon.workers.dev`
 
@@ -55,7 +55,7 @@ The add-on consumes the Flashcard Tools Backend (see PRD.md for full contracts).
 | `INTERNAL_ERROR` | 500 | Show "Something went wrong" with `request_id` for support |
 
 ## Session Workflow
-1. **Start**: Read @../../PRD.md (PRD 2) → identify current phase and acceptance criteria
+1. **Start**: Read `../../memogenesis-vault/prd/requirements/11-anki-addon.md` → identify current phase and acceptance criteria
 2. **During**: Follow conventions below → implement against PRD requirements
 3. **End**: Run Session Completion checklist below
 
@@ -90,12 +90,12 @@ python tools/package.py         # Creates .ankiaddon file
 ## Documentation
 | Document | Purpose | Update Frequency |
 |----------|---------|------------------|
-| @../../PRD.md | Source of truth (full ecosystem, PRD 2 = this add-on) | When scope changes |
+| `../../memogenesis-vault/prd/requirements/11-anki-addon.md` | Source of truth for this add-on | When scope changes |
 | @docs/architecture.md | Living system state for add-on | When structure changes |
 | docs/session-log.md | Append-only session notes | Every session |
 | README.md | Setup, commands, getting started | When setup/commands change |
 
-**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins. PRD lives at repo root: `../../PRD.md`
+**Rule**: If PRD and CLAUDE.md conflict, PRD wins. PRD lives at `../../memogenesis-vault/prd/_index.md`.
 
 ## Project Structure
 ```
