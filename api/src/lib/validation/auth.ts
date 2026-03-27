@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProductSourceSchema } from './cards';
 
 /**
  * Signup request validation schema.
@@ -10,6 +11,7 @@ export const SignupRequestSchema = z
       .string()
       .min(8, 'Password must be at least 8 characters')
       .max(72, 'Password must be at most 72 characters'), // bcrypt limit
+    product_source: ProductSourceSchema.optional(),
   })
   .strict();
 
@@ -22,6 +24,7 @@ export const LoginRequestSchema = z
   .object({
     email: z.string().email('Invalid email address'),
     password: z.string().min(1, 'Password is required'),
+    product_source: ProductSourceSchema.optional(),
   })
   .strict();
 
@@ -33,6 +36,7 @@ export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export const RefreshRequestSchema = z
   .object({
     refresh_token: z.string().min(1, 'Refresh token is required'),
+    product_source: ProductSourceSchema.optional(),
   })
   .strict();
 

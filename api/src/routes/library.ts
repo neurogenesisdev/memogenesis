@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../types';
 import { createSupabaseAdminClient } from '../lib/supabase';
 import { LibraryQuerySchema, DeleteCardParamsSchema, BulkDeleteRequestSchema, UpdateCardParamsSchema, UpdateCardBodySchema } from '../lib/validation/cards';
+import { indexCards, deleteCardVectors } from '../services/embeddings';
 
 export const libraryRoutes = new Hono<{
   Bindings: Env;
@@ -184,6 +185,14 @@ libraryRoutes.patch('/:id', async (c) => {
     );
   }
 
+  // Re-index if front or domain changed (fire-and-forget)
+  if ((front !== undefined || domain !== undefined) && c.env.CARD_FRONTS_INDEX && data) {
+    const cardData = data as { id: string; front: string; domain: string };
+    c.executionCtx.waitUntil(
+      indexCards(userId, [{ id: cardData.id, front: cardData.front, domain: cardData.domain }], c.env, supabase, 'generated'),
+    );
+  }
+
   return c.json({ request_id: requestId, card: data });
 });
 
@@ -230,6 +239,13 @@ libraryRoutes.delete('/:id', async (c) => {
     return c.json(
       { request_id: requestId, error: 'Card not found', code: 'NOT_FOUND' },
       404,
+    );
+  }
+
+  // Delete vector (fire-and-forget)
+  if (c.env.CARD_FRONTS_INDEX) {
+    c.executionCtx.waitUntil(
+      deleteCardVectors(userId, [parsed.data.id], c.env, supabase),
     );
   }
 
@@ -287,6 +303,13 @@ libraryRoutes.delete('/', async (c) => {
     return c.json(
       { request_id: requestId, error: 'Failed to delete cards', code: 'INTERNAL_ERROR' },
       500,
+    );
+  }
+
+  // Delete vectors (fire-and-forget)
+  if (c.env.CARD_FRONTS_INDEX) {
+    c.executionCtx.waitUntil(
+      deleteCardVectors(userId, parsed.data.ids, c.env, supabase),
     );
   }
 

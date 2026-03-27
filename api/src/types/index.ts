@@ -31,6 +31,11 @@ export interface Env {
 
   // KV namespace for rate limiting (optional — absent in local dev, uses in-memory fallback)
   RATE_LIMIT_KV?: KVNamespace;
+
+  // Workers AI — embedding pipeline (SP2, optional — absent in local dev)
+  AI?: Ai;
+  // Vectorize index for card front embeddings (SP2, optional — absent in local dev)
+  CARD_FRONTS_INDEX?: VectorizeIndex;
 }
 
 // Hono context variables
@@ -74,7 +79,7 @@ export type SubscriptionTier = 'free' | 'plus' | 'pro';
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'unpaid';
 
 // Action types for usage tracking
-export type ActionType = 'generate' | 'enhance' | 'tts' | 'image';
+export type ActionType = 'generate' | 'enhance' | 'tts' | 'image' | 'import' | 'deck_index';
 
 // Card types
 export type CardType = 'basic' | 'cloze';

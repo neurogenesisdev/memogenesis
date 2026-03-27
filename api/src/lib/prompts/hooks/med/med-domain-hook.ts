@@ -183,14 +183,15 @@ export function buildMedOutputSchema(subHook?: DomainHook): Record<string, unkno
 /**
  * Build the user message for MED generation.
  */
-export function buildMedUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string): string {
+export function buildMedUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
   const difficulty = options.difficulty ?? 'board-prep';
   const includeContext = options.include_context ?? true;
   const includePearls = options.include_clinical_pearls ?? true;
+  const isDirective = directiveOptions?.isDirective ?? false;
 
-  return `Generate flashcards from the following medical content.
+  return `Generate flashcards ${isDirective ? 'based on the following medical directive' : 'from the following medical content'}.
 
 Configuration:
 - Maximum cards: ${maxCards}
@@ -199,7 +200,7 @@ Configuration:
 - Include context notes: ${includeContext}
 - Include clinical pearls: ${includePearls}
 ${languageInstruction ? `\n${languageInstruction}\n` : ''}
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

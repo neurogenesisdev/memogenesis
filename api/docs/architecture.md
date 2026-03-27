@@ -149,6 +149,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 | TTS service | ✅ Created | `src/services/tts.ts` — OpenAI TTS, R2 caching, 15s timeout |
 | Unsplash service | ✅ Created | `src/services/unsplash.ts` — 10s timeout, ToS compliance |
 | Image query extractor | ✅ Created | `src/services/imageQueryExtractor.ts` — non-Latin translation |
+| URL fetcher service | ✅ Created | `src/services/urlFetcher.ts` — fetch + HTML strip, 10s timeout, 100KB text limit |
 | Assets routes | ✅ Created | `src/routes/assets.ts` — POST /tts, GET /tts/:key, POST /image |
 | R2 TTS cache | ✅ Configured | Bucket: flashcard-tts-cache, 90-day lifecycle rule |
 | Enhance integration | ✅ Updated | Per-section TTS (front/answer/example), `tts_back_url` always null; tts_voice/tts_language/tts_speed params |
@@ -166,7 +167,7 @@ Spike code preserved at `docs/spikes/apkg-code/` for reference when building bro
 |-----------|--------|-------|
 | Hook type system | ✅ Created | `src/lib/prompts/hooks/types.ts` — `DomainHook`, `LangHook`, `FewShotExample`, `MismatchWarning` |
 | Language detection | ✅ Created | `src/lib/prompts/hooks/detection.ts` — Unicode-block detectors (JA, ZH, KO, Devanagari, Arabic, Cyrillic) |
-| Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly |
+| Master base prompt | ✅ Created | `src/lib/prompts/hooks/master-base.ts` — universal SRS rules, 14-step assembly, directive mode (`DIRECTIVE_FIDELITY_RULE`) |
 | Hook registry | ✅ Created | `src/lib/prompts/hooks/hook-registry.ts` — `getHook()`, `getHookOptionsForUI()`, `detectHookMismatch()` |
 | LANG domain hook | ✅ Created | `src/lib/prompts/hooks/lang/lang-domain-hook.ts` — language-universal rules, schema builder, `image_search_query` in JSON Schema |
 | Japanese sub-hook | ✅ Created | `src/lib/prompts/hooks/lang/ja.ts` — furigana (explicit section enumeration), JLPT, ruby annotations, 6 examples with `image_search_query` |
@@ -320,7 +321,7 @@ CREATE INDEX idx_usage_records_billing
 CREATE TABLE public.generation_requests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf')),
+  content_type TEXT NOT NULL CHECK (content_type IN ('text', 'url', 'pdf', 'prompt')),
   domain TEXT NOT NULL,
   content_size_bytes INTEGER NOT NULL,
   source_content_hash TEXT NOT NULL,
@@ -382,6 +383,7 @@ CREATE INDEX idx_cards_generation_request ON cards (generation_request_id);
 | `/cards/:id` | PATCH | Yes | 6 | ✅ |
 | `/cards/:id` | DELETE | Yes | 6 | ✅ |
 | `/cards` | DELETE | Yes | 6 | ✅ |
+| `/cards/import` | POST | Yes | SP4 | ✅ |
 | `/account` | DELETE | Yes | 6 | ✅ |
 | `/account/export` | GET | Yes | 6 | ✅ |
 | `/usage/current` | GET | Yes | 5b | ✅ |

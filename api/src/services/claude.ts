@@ -8,6 +8,8 @@ const TIMEOUT_MS = 60_000;
 export interface ClaudeRequest {
   systemPrompt: string;
   userContent: string;
+  /** Multimodal content blocks (e.g., PDF document + text). Overrides userContent when provided. */
+  userContentBlocks?: Array<Record<string, unknown>>;
   promptVersion: string;
   requestId: string;
   maxTokens?: number;
@@ -26,6 +28,7 @@ export class ClaudeError extends Error {
   constructor(
     message: string,
     public readonly code: 'CLAUDE_TIMEOUT' | 'CLAUDE_UNAVAILABLE' | 'CLAUDE_REQUEST_ERROR',
+    public readonly details?: string,
   ) {
     super(message);
     this.name = 'ClaudeError';
@@ -50,7 +53,12 @@ export async function generateCompletion(
     model: CLAUDE_MODEL,
     max_tokens: maxTokens,
     system: request.systemPrompt,
-    messages: [{ role: 'user', content: request.userContent }],
+    messages: [{
+      role: 'user',
+      content: request.userContentBlocks?.length
+        ? request.userContentBlocks
+        : request.userContent,
+    }],
   };
 
   const headers: Record<string, string> = {
@@ -107,6 +115,7 @@ export async function generateCompletion(
     throw new ClaudeError(
       'Claude API request error',
       'CLAUDE_REQUEST_ERROR',
+      result.errorBody,
     );
   }
 
@@ -128,7 +137,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 type AttemptResult =
   | { type: 'success'; response: ClaudeResponse; latencyMs: number }
   | { type: 'timeout'; latencyMs: number }
-  | { type: 'client_error'; latencyMs: number }
+  | { type: 'client_error'; latencyMs: number; errorBody?: string }
   | { type: 'server_error'; latencyMs: number }
   | { type: 'overloaded'; latencyMs: number };
 
@@ -166,7 +175,7 @@ async function attemptRequest(
         status: res.status,
         error_body: errorBody,
       }));
-      return { type: 'client_error', latencyMs };
+      return { type: 'client_error', latencyMs, errorBody };
     }
 
     const data = (await res.json()) as {

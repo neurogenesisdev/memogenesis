@@ -30,7 +30,7 @@ const TEST_ENV: Env = {
 
 // --- Helpers ---
 
-function createTestApp() {
+function createTestApp(overrides?: Record<string, number>) {
   const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
   // Simulate requestId middleware (contentSize reads requestId for 413 responses)
@@ -39,9 +39,10 @@ function createTestApp() {
     await next();
   });
 
-  app.use('*', contentSize());
+  app.use('*', contentSize(overrides ? { overrides } : undefined));
 
   app.post('/test', (c) => c.json({ ok: true }));
+  app.post('/cards/generate', (c) => c.json({ ok: true }));
   app.put('/test', (c) => c.json({ ok: true }));
   app.patch('/test', (c) => c.json({ ok: true }));
   app.get('/test', (c) => c.json({ ok: true }));
@@ -72,14 +73,15 @@ function makeRequest(
     method?: string;
     contentLength?: string;
     contentType?: string;
+    path?: string;
   } = {},
 ) {
-  const { method = 'POST', contentLength, contentType } = options;
+  const { method = 'POST', contentLength, contentType, path = '/test' } = options;
   const headers: Record<string, string> = {};
   if (contentLength !== undefined) headers['Content-Length'] = contentLength;
   if (contentType) headers['Content-Type'] = contentType;
 
-  const req = new Request('http://localhost/test', {
+  const req = new Request(`http://localhost${path}`, {
     method,
     headers,
     body: method !== 'GET' && method !== 'HEAD' ? '{}' : undefined,
@@ -228,6 +230,53 @@ describe('contentSize middleware', () => {
       const app = createTestApp();
       const res = await makeRequest(app, {
         contentLength: '256',
+        contentType: 'application/json',
+      });
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe('per-route overrides', () => {
+    it('uses override limit for matching path', async () => {
+      const app = createTestApp({ '/cards/generate': 15_000_000 });
+      // 500KB — over default 100KB but under 15MB override
+      const res = await makeRequest(app, {
+        path: '/cards/generate',
+        contentLength: (500 * 1024).toString(),
+        contentType: 'application/json',
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('rejects when override limit is exceeded', async () => {
+      const app = createTestApp({ '/cards/generate': 15_000_000 });
+      const res = await makeRequest(app, {
+        path: '/cards/generate',
+        contentLength: '15000001',
+        contentType: 'application/json',
+      });
+      expect(res.status).toBe(413);
+      const json = (await res.json()) as ContentSizeResponse;
+      expect(json.code).toBe('CONTENT_TOO_LARGE');
+      expect(json.details?.max_bytes).toBe(15_000_000);
+    });
+
+    it('uses default limit for non-matching path', async () => {
+      const app = createTestApp({ '/cards/generate': 15_000_000 });
+      // 500KB — over default 100KB limit
+      const res = await makeRequest(app, {
+        path: '/test',
+        contentLength: (500 * 1024).toString(),
+        contentType: 'application/json',
+      });
+      expect(res.status).toBe(413);
+    });
+
+    it('matches path suffix correctly', async () => {
+      const app = createTestApp({ '/cards/generate': 15_000_000 });
+      const res = await makeRequest(app, {
+        path: '/cards/generate',
+        contentLength: (14_000_000).toString(),
         contentType: 'application/json',
       });
       expect(res.status).toBe(200);

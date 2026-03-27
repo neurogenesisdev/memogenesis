@@ -28,7 +28,7 @@
 				"LOG_LEVEL": "debug",
 				"RATE_LIMIT_ENABLED": "false",
 				"FREE_TIER_ENABLED": "false",
-				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev"
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:3000,https://memogenesis-web.luiswgordon.workers.dev,https://memogenesis-web-staging.luiswgordon.workers.dev"
 			},
 			"r2_buckets": [
 				{
@@ -40,6 +40,17 @@
 				{
 					"binding": "RATE_LIMIT_KV",
 					"id": "d8b7a9f91dac4f0ea423620af03601f6"
+				}
+			],
+			// Workers AI — embedding pipeline (SP2)
+			"ai": {
+				"binding": "AI"
+			},
+			// Vectorize index for card front embeddings (SP2)
+			"vectorize": [
+				{
+					"binding": "CARD_FRONTS_INDEX",
+					"index_name": "card-fronts-staging"
 				}
 			]
 		},
@@ -61,6 +72,17 @@
 				{
 					"binding": "RATE_LIMIT_KV",
 					"id": "2ec4f707e4824bc3916f1c0be981e9da"
+				}
+			],
+			// Workers AI — embedding pipeline (SP3)
+			"ai": {
+				"binding": "AI"
+			},
+			// Vectorize index for card front embeddings (SP3)
+			"vectorize": [
+				{
+					"binding": "CARD_FRONTS_INDEX",
+					"index_name": "card-fronts-production"
 				}
 			]
 		}

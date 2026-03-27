@@ -3,6 +3,14 @@ import { Hono } from 'hono';
 import type { Env, Variables } from '../../src/types';
 import { createMockExecutionContext } from '../helpers/mock-ctx';
 
+const mockIndexCards = vi.fn().mockResolvedValue({ indexed: 1, failed: 0 });
+const mockDeleteCardVectors = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('../../src/services/embeddings', () => ({
+  indexCards: (...args: unknown[]) => mockIndexCards(...args),
+  deleteCardVectors: (...args: unknown[]) => mockDeleteCardVectors(...args),
+}));
+
 // --- Mocks ---
 
 const mockSupabase = {
@@ -32,6 +40,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   mockSupabase.from.mockReset();
+  mockIndexCards.mockReset().mockResolvedValue({ indexed: 1, failed: 0 });
+  mockDeleteCardVectors.mockReset().mockResolvedValue(undefined);
 });
 
 // --- Test env ---
@@ -620,5 +630,162 @@ describe('GET /cards — enhanced filters', () => {
     expect(res.status).toBe(400);
     const json = (await res.json()) as LibraryResponseBody;
     expect(json.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+// --- Vector sync tests (SP2) ---
+
+const VECTORIZE_ENV: Env = {
+  ...TEST_ENV,
+  AI: {} as unknown as Ai,
+  CARD_FRONTS_INDEX: {} as unknown as VectorizeIndex,
+};
+
+describe('PATCH /cards/:id — vector sync (SP2)', () => {
+  it('calls indexCards via waitUntil when front changes', async () => {
+    const updatedCard = { ...MOCK_CARDS[0], front: 'New front' };
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(updatedCard, 1));
+
+    const app = await createTestApp();
+    const ctx = createMockExecutionContext();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ front: 'New front', product_source: 'web_app' }),
+      }),
+      VECTORIZE_ENV,
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(ctx.waitUntil).toHaveBeenCalled();
+    // Await the waitUntil promise to trigger the mock
+    const waitUntilCall = (ctx.waitUntil as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    if (waitUntilCall) await waitUntilCall;
+    expect(mockIndexCards).toHaveBeenCalledWith(
+      'test-user-id',
+      expect.arrayContaining([expect.objectContaining({ front: 'New front' })]),
+      expect.anything(),
+      expect.anything(),
+      'generated',
+    );
+  });
+
+  it('calls indexCards via waitUntil when domain changes', async () => {
+    const updatedCard = { ...MOCK_CARDS[0], domain: 'med' };
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(updatedCard, 1));
+
+    const app = await createTestApp();
+    const ctx = createMockExecutionContext();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain: 'med', product_source: 'web_app' }),
+      }),
+      VECTORIZE_ENV,
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(ctx.waitUntil).toHaveBeenCalled();
+    const waitUntilCall = (ctx.waitUntil as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    if (waitUntilCall) await waitUntilCall;
+    expect(mockIndexCards).toHaveBeenCalled();
+  });
+
+  it('does NOT call indexCards when only back/tags/notes change', async () => {
+    const updatedCard = { ...MOCK_CARDS[0], back: 'New back', tags: ['updated'] };
+    mockSupabase.from.mockReturnValue(mockUpdateSelectChain(updatedCard, 1));
+
+    const app = await createTestApp();
+    const ctx = createMockExecutionContext();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ back: 'New back', tags: ['updated'], product_source: 'web_app' }),
+      }),
+      VECTORIZE_ENV,
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockIndexCards).not.toHaveBeenCalled();
+  });
+});
+
+describe('DELETE /cards — vector sync (SP2)', () => {
+  it('calls deleteCardVectors via waitUntil on single delete', async () => {
+    mockSupabase.from.mockReturnValue({
+      update: () => ({
+        eq: () => ({
+          eq: () => ({
+            eq: () => Promise.resolve({ error: null, count: 1 }),
+          }),
+        }),
+      }),
+    });
+
+    const app = await createTestApp();
+    const ctx = createMockExecutionContext();
+    const res = await app.fetch(
+      new Request('http://localhost/cards/11111111-1111-4111-8111-111111111111', {
+        method: 'DELETE',
+      }),
+      VECTORIZE_ENV,
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(ctx.waitUntil).toHaveBeenCalled();
+    const waitUntilCall = (ctx.waitUntil as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    if (waitUntilCall) await waitUntilCall;
+    expect(mockDeleteCardVectors).toHaveBeenCalledWith(
+      'test-user-id',
+      ['11111111-1111-4111-8111-111111111111'],
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('calls deleteCardVectors via waitUntil on bulk delete with all IDs', async () => {
+    mockSupabase.from.mockReturnValue({
+      update: () => ({
+        in: () => ({
+          eq: () => ({
+            eq: () => Promise.resolve({ error: null, count: 2 }),
+          }),
+        }),
+      }),
+    });
+
+    const app = await createTestApp();
+    const ctx = createMockExecutionContext();
+    const ids = [
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
+    ];
+    const res = await app.fetch(
+      new Request('http://localhost/cards', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      }),
+      VECTORIZE_ENV,
+      ctx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(ctx.waitUntil).toHaveBeenCalled();
+    const waitUntilCall = (ctx.waitUntil as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    if (waitUntilCall) await waitUntilCall;
+    expect(mockDeleteCardVectors).toHaveBeenCalledWith(
+      'test-user-id',
+      ids,
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });

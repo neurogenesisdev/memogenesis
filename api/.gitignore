@@ -22,8 +22,9 @@ dist/
 Thumbs.db
 nul
 
-# Claude Code
-.claude/
+# AI CLI local settings (may contain tokens)
+.claude/settings.local.json
+.gemini/settings.local.json
 
 # Supabase CLI temp
 supabase/.temp/

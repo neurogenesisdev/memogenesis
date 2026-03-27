@@ -10,6 +10,7 @@
  */
 
 import type { DomainHook, LangHook } from '../types';
+import { getLanguageDisplayName } from './language-names';
 
 export const LANG_DOMAIN_HOOK: DomainHook = {
   hookKey: 'lang',
@@ -234,24 +235,40 @@ export function buildLangUserMessage(
     include_context: boolean;
   },
   sourceLanguage?: string,
+  directiveOptions?: { isDirective?: boolean },
+  targetLanguage?: string,
 ): string {
+  const isDirective = directiveOptions?.isDirective ?? false;
   const sourceLangLine = sourceLanguage
     ? `- Source/explanation language: ${sourceLanguage} (use this language for meanings, translations, notes, and production card fronts)`
     : '- Source/explanation language: English (default)';
 
-  return `Generate flashcards from the following ${subHook.displayName} learning content.
+  // When using the default (generic) hook with a specific target_language,
+  // override the display name and lang code so the prompt uses the actual language.
+  const langDisplayName = (subHook.hookKey === 'default' && targetLanguage)
+    ? getLanguageDisplayName(targetLanguage)
+    : subHook.displayName;
+  const langCode = (subHook.hookKey === 'default' && targetLanguage)
+    ? targetLanguage
+    : subHook.langCode;
+
+  const inputLine = isDirective
+    ? `The directive describes what ${langDisplayName} (${langCode}) flashcards to generate.`
+    : `Input content may be in any language. Extract target-language (${langCode}) vocabulary and concepts regardless of input language.`;
+
+  return `Generate flashcards ${isDirective ? 'based on the following' : 'from the following'} ${langDisplayName} ${isDirective ? 'directive' : 'learning content'}.
 
 Configuration:
-- Target language: ${subHook.displayName} (${subHook.langCode})
+- Target language: ${langDisplayName} (${langCode})
 - Maximum cards: ${options.max_cards}
 - Card style preference: ${options.card_style}
 - Target difficulty: ${options.difficulty}
 - Include context notes: ${options.include_context}
 ${sourceLangLine}
 
-Input content may be in any language. Extract target-language (${subHook.langCode}) vocabulary and concepts regardless of input language.
+${inputLine}
 
-Source content:
+${isDirective ? 'Directive' : 'Source content'}:
 """
 ${content}
 """

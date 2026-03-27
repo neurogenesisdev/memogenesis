@@ -28,7 +28,7 @@ export type CardDomain = z.infer<typeof CardDomainSchema>;
 
 export const CardStyleSchema = z.enum(['basic', 'cloze', 'mixed']);
 export const DifficultySchema = z.enum(['beginner', 'intermediate', 'advanced']);
-export const ContentTypeSchema = z.enum(['text', 'url', 'pdf']);
+export const ContentTypeSchema = z.enum(['text', 'url', 'pdf', 'prompt']);
 export const ProductSourceSchema = z.enum([
   'anki_addon',
   'browser_extension',
@@ -72,7 +72,7 @@ export const Bcp47Schema = z.string().regex(
  */
 export const GenerateRequestSchema = z
   .object({
-    content: z.string().min(1, 'Content is required').max(102400, 'Content exceeds 100KB limit'),
+    content: z.string().min(1, 'Content is required'),
     content_type: ContentTypeSchema,
     domain: CardDomainSchema,
     product_source: ProductSourceSchema,
@@ -86,8 +86,87 @@ export const GenerateRequestSchema = z
     user_guidance: z.string().max(500).optional(),
     source_language: Bcp47Schema.optional(),
     output_language: Bcp47Schema.optional(),
+    target_language: Bcp47Schema.optional(),
+    existing_card_fronts: z.array(z.string().max(500)).max(200).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const { content, content_type } = data;
+    const contentBytes = new TextEncoder().encode(content).length;
+
+    switch (content_type) {
+      case 'text':
+      case 'prompt': {
+        if (content.length < 10) {
+          ctx.addIssue({
+            code: 'too_small',
+            minimum: 10,
+            origin: 'string',
+            inclusive: true,
+            message: content_type === 'prompt'
+              ? 'Directive must be at least 10 characters'
+              : 'Content must be at least 10 characters',
+            path: ['content'],
+          });
+        }
+        if (contentBytes > 102_400) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Content exceeds 100KB limit',
+            path: ['content'],
+          });
+        }
+        break;
+      }
+      case 'url': {
+        if (content.length > 2048) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'URL exceeds 2048 character limit',
+            path: ['content'],
+          });
+        }
+        try {
+          const parsed = new URL(content);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'URL must use http or https protocol',
+              path: ['content'],
+            });
+          }
+        } catch {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Content must be a valid URL when content_type is "url"',
+            path: ['content'],
+          });
+        }
+        break;
+      }
+      case 'pdf': {
+        // ~13.9MB: ceil(10MB / 3) * 4 for base64 encoding overhead
+        if (contentBytes > 14_680_064) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'PDF content exceeds maximum size (~10MB file)',
+            path: ['content'],
+          });
+        }
+        if (content.length < 100) {
+          ctx.addIssue({
+            code: 'too_small',
+            minimum: 100,
+            origin: 'string',
+            inclusive: true,
+            message: 'PDF content is too short to be valid',
+            path: ['content'],
+          });
+        }
+        break;
+      }
+    }
+  });
 
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
 
@@ -1248,6 +1327,74 @@ export const MemGenerateOutputSchema = z.object({
 });
 
 export type MemGenerateOutput = z.infer<typeof MemGenerateOutputSchema>;
+
+// ---------------------------------------------------------------------------
+// Import schemas
+// ---------------------------------------------------------------------------
+
+/**
+ * A single card in a POST /cards/import request.
+ */
+export const ImportCardSchema = z
+  .object({
+    front: z.string().min(1, 'Front is required').max(10_000),
+    back: z.string().min(1, 'Back is required').max(10_000),
+    tags: z.array(z.string().max(100)).max(50).default([]),
+    card_type: CardTypeSchema.default('basic'),
+  })
+  .strict();
+
+export type ImportCard = z.infer<typeof ImportCardSchema>;
+
+/**
+ * POST /cards/import request body.
+ */
+export const ImportRequestSchema = z
+  .object({
+    cards: z.array(ImportCardSchema).min(1).max(500),
+    domain: CardDomainSchema,
+    source_deck: z.string().max(500).optional(),
+    product_source: ProductSourceSchema,
+  })
+  .strict();
+
+export type ImportRequest = z.infer<typeof ImportRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Deck index schemas (SP5 — Anki deck indexing into Vectorize)
+// ---------------------------------------------------------------------------
+
+// Anki IDs are always integers — strict numeric pattern prevents LIKE wildcard injection
+const AnkiIdSchema = z.string().regex(/^\d+$/, 'Must be a numeric Anki ID').max(20);
+
+export const DeckIndexCardSchema = z
+  .object({
+    note_id: AnkiIdSchema,
+    front: z.string().min(1).max(10_000),
+  })
+  .strict();
+export type DeckIndexCard = z.infer<typeof DeckIndexCardSchema>;
+
+export const DeckIndexRequestSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('index'),
+      deck_id: AnkiIdSchema,
+      cards: z.array(DeckIndexCardSchema).min(1).max(500),
+      domain: CardDomainSchema,
+      product_source: ProductSourceSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('cleanup'),
+      deck_id: AnkiIdSchema,
+      all_note_ids: z.array(AnkiIdSchema).max(20_000),
+      product_source: ProductSourceSchema,
+    })
+    .strict(),
+]);
+export type DeckIndexRequest = z.infer<typeof DeckIndexRequestSchema>;
 
 // ---------------------------------------------------------------------------
 // API response schemas

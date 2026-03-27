@@ -38,7 +38,14 @@ app.use('*', (c, next) => {
 app.use('*', requestId());
 
 // Content size validation for POST/PUT/PATCH
-app.use('*', contentSize());
+// /cards/generate needs 15MB to accommodate base64-encoded PDFs (~13.8MB) inside JSON
+app.use('*', contentSize({
+  overrides: {
+    '/cards/generate': 15_000_000,
+    '/cards/import': 5_000_000,
+    '/cards/deck-index': 2_000_000,
+  },
+}));
 
 // Global error handler
 app.onError(errorHandler());

@@ -280,6 +280,23 @@ describe('POST /auth/login', () => {
     expect(json.user).toHaveProperty('id');
     expect(json.user).toHaveProperty('email');
   });
+
+  it('accepts product_source field', async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        user: { id: TEST_USER.id, email: TEST_USER.email },
+        session: TEST_SESSION,
+      },
+      error: null,
+    });
+
+    const { status } = await postJson('/auth/login', {
+      email: 'test@example.com',
+      password: 'securepass123',
+      product_source: 'anki_addon',
+    });
+    expect(status).toBe(200);
+  });
 });
 
 describe('POST /auth/refresh', () => {
