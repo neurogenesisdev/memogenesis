@@ -33,6 +33,7 @@ from ...api.cards import GeneratedCard
 from ...api.generate_with_assets import CardMedia, GenerateWithAssetsResult
 from ...generate.processor import create_notes_in_anki, create_notes_with_media
 from ...utils.logging import logger
+from .review_utils import build_header_text
 
 
 # Try to import multimedia support — not available on all platforms
@@ -245,11 +246,15 @@ class ReviewDialog(QDialog):
         self,
         result: GenerateWithAssetsResult,
         mw_ref: Any,
+        max_cards_requested: Optional[int] = None,
+        default_deck_id: Optional[int] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(parent)
         self._result = result
         self._mw = mw_ref
+        self._max_cards_requested = max_cards_requested
+        self._default_deck_id = default_deck_id
         self._card_widgets: List[_CardWidget] = []
         self._created_cards: List[GeneratedCard] = []
 
@@ -267,17 +272,15 @@ class ReviewDialog(QDialog):
         layout = QVBoxLayout()
         self.setLayout(layout)
 
-        # Header
-        usage = self._result.usage
-        if usage.free_remaining is not None:
-            remaining_text = f"({usage.free_remaining} free remaining)"
-        else:
-            remaining_text = "(paid plan)"
-
-        header = QLabel(
-            f"Generated {len(self._result.cards)} cards "
-            f"{remaining_text}"
+        # Header — "Generated X of Y" with shortfall explanation
+        header_text = build_header_text(
+            cards_count=len(self._result.cards),
+            max_cards_requested=self._max_cards_requested,
+            rejected_count=len(self._result.rejected),
+            unsuitable_count=len(self._result.unsuitable_content),
+            cards_remaining=self._result.usage.cards_remaining,
         )
+        header = QLabel(header_text)
         header.setStyleSheet("font-size: 14px; font-weight: bold;")
         header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(header)
@@ -303,6 +306,55 @@ class ReviewDialog(QDialog):
             )
             asset_label.setWordWrap(True)
             layout.addWidget(asset_label)
+
+        # Unsuitable content section
+        if self._result.unsuitable_content:
+            unsuitable_lines: List[str] = []
+            for u in self._result.unsuitable_content:
+                unsuitable_lines.append(
+                    f"<b>{html.escape(u.reason)}</b>: "
+                    f"{html.escape(u.explanation)}"
+                )
+                if u.content:
+                    unsuitable_lines.append(
+                        f"&nbsp;&nbsp;Content: "
+                        f"<i>{html.escape(u.content[:200])}</i>"
+                    )
+            unsuitable_label = QLabel("<br>".join(unsuitable_lines))
+            unsuitable_label.setStyleSheet(
+                "background-color: #FFEEBA; color: #856404; "
+                "padding: 8px; border-radius: 4px;"
+            )
+            unsuitable_label.setWordWrap(True)
+            unsuitable_label.setTextFormat(
+                Qt.TextFormat.RichText
+            )
+            layout.addWidget(unsuitable_label)
+
+        # Rejected cards section
+        if self._result.rejected:
+            rejected_lines: List[str] = []
+            for r in self._result.rejected:
+                front_preview = html.escape(r.card_front[:100])
+                errors_str = ", ".join(
+                    html.escape(e) for e in r.errors
+                )
+                rejected_lines.append(
+                    f"<b>{front_preview}</b>: {errors_str}"
+                )
+            rejected_label = QLabel(
+                "<b>Rejected cards:</b><br>"
+                + "<br>".join(rejected_lines)
+            )
+            rejected_label.setStyleSheet(
+                "background-color: #F8D7DA; color: #721C24; "
+                "padding: 8px; border-radius: 4px;"
+            )
+            rejected_label.setWordWrap(True)
+            rejected_label.setTextFormat(
+                Qt.TextFormat.RichText
+            )
+            layout.addWidget(rejected_label)
 
         layout.addSpacing(5)
 
@@ -343,6 +395,12 @@ class ReviewDialog(QDialog):
         self._deck_combo = QComboBox()
         self._deck_combo.addItem("-- Select Deck --", None)
         self._populate_decks()
+        # Pre-select deck from generate dialog's dedup selection
+        if self._default_deck_id is not None:
+            for i in range(self._deck_combo.count()):
+                if self._deck_combo.itemData(i) == self._default_deck_id:
+                    self._deck_combo.setCurrentIndex(i)
+                    break
         deck_layout.addWidget(self._deck_combo)
         layout.addLayout(deck_layout)
 

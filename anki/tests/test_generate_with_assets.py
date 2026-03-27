@@ -627,3 +627,109 @@ class TestGenerateWithAssets:
             media = result.media[0]
             assert media is not None
             assert media.tts_front_data == b"en-front"
+
+    def test_content_type_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """content_type='prompt' is forwarded to generate_cards."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_with_assets(
+                api_client_authed,
+                "Create 5 cards.",
+                "general",
+                self._default_options(),
+                content_type="prompt",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["content_type"] == "prompt"
+
+    def test_language_params_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """source_language and output_language forwarded."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_with_assets(
+                api_client_authed,
+                "German content.",
+                "general",
+                self._default_options(),
+                source_language="de",
+                output_language="en",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["source_language"] == "de"
+            assert sent_body["output_language"] == "en"
+
+    def test_user_guidance_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """user_guidance forwarded to generate_cards."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            generate_with_assets(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                user_guidance="focus on mechanisms",
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["user_guidance"] == "focus on mechanisms"
+
+    def test_existing_card_fronts_passed_through(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """existing_card_fronts forwarded to generate_cards."""
+        with rm.Mocker() as m:
+            m.post(
+                f"{BASE_URL}/cards/generate",
+                json=make_generate_response(),
+            )
+            fronts = ["What is X?", "Define Y"]
+            generate_with_assets(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+                existing_card_fronts=fronts,
+            )
+            sent_body = m.last_request.json()
+            assert sent_body["existing_card_fronts"] == fronts
+
+    def test_rejected_propagated(
+        self, api_client_authed: FlashcardApiClient,
+    ) -> None:
+        """Rejected/unsuitable from generate propagated to result."""
+        resp = make_generate_response()
+        resp["rejected"] = [{
+            "card": {"front": "Bad", "back": "Card", "card_type": "basic"},
+            "errors": ["Invalid"],
+        }]
+        resp["unsuitable_content"] = [{
+            "content": "Bad text",
+            "reason": "off_topic",
+            "explanation": "Not relevant.",
+        }]
+        with rm.Mocker() as m:
+            m.post(f"{BASE_URL}/cards/generate", json=resp)
+            result = generate_with_assets(
+                api_client_authed,
+                "Content.",
+                "general",
+                self._default_options(),
+            )
+            assert len(result.rejected) == 1
+            assert result.rejected[0].card_front == "Bad"
+            assert len(result.unsuitable_content) == 1
+            assert result.unsuitable_content[0].reason == "off_topic"

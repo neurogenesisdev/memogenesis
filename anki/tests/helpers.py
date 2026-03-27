@@ -153,8 +153,9 @@ def make_generate_response(
     if usage is None:
         usage = {
             "cards_generated": len(cards),
-            "free_remaining": 48,
+            "cards_remaining": 48,
             "cost_cents": 0,
+            "cards_rejected": 0,
         }
     if warnings is None:
         warnings = []

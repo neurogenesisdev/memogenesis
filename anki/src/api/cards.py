@@ -27,8 +27,9 @@ class GeneratedCard:
 class UsageInfo:
     """Usage information from a generation response."""
     cards_generated: int
-    free_remaining: Optional[int]
+    cards_remaining: Optional[int]
     cost_cents: int
+    cards_rejected: int = 0
 
 
 @dataclass
@@ -38,6 +39,27 @@ class GenerateResult:
     cards: List[GeneratedCard]
     usage: UsageInfo
     warnings: List[str] = field(default_factory=list)
+    rejected: List["RejectedCard"] = field(default_factory=list)
+    unsuitable_content: List["UnsuitableContent"] = field(
+        default_factory=list
+    )
+
+
+@dataclass
+class RejectedCard:
+    """A card rejected by the backend during validation."""
+    card_front: str
+    card_back: str
+    card_type: str
+    errors: List[str]
+
+
+@dataclass
+class UnsuitableContent:
+    """Content flagged as unsuitable for card generation."""
+    content: str
+    reason: str
+    explanation: str
 
 
 def generate_cards(
@@ -46,6 +68,11 @@ def generate_cards(
     domain: str,
     options: Dict[str, Any],
     hook_key: Optional[str] = None,
+    content_type: str = "text",
+    source_language: Optional[str] = None,
+    output_language: Optional[str] = None,
+    user_guidance: Optional[str] = None,
+    existing_card_fronts: Optional[List[str]] = None,
 ) -> GenerateResult:
     """
     Generate flashcards from content via the backend API.
@@ -66,7 +93,7 @@ def generate_cards(
     """
     body: Dict[str, Any] = {
         "content": content,
-        "content_type": "text",
+        "content_type": content_type,
         "domain": domain,
         "options": {
             "max_cards": options.get("max_cards", 10),
@@ -77,6 +104,14 @@ def generate_cards(
     }
     if hook_key is not None:
         body["hook_key"] = hook_key
+    if source_language:
+        body["source_language"] = source_language
+    if output_language:
+        body["output_language"] = output_language
+    if user_guidance:
+        body["user_guidance"] = user_guidance
+    if existing_card_fronts:
+        body["existing_card_fronts"] = existing_card_fronts
 
     response: Dict[str, Any] = client.request(
         "POST",
@@ -97,17 +132,42 @@ def generate_cards(
         ))
 
     raw_usage = response.get("usage", {})
-    free_remaining = raw_usage.get("free_remaining")
+    cards_remaining_raw = raw_usage.get("cards_remaining")
     usage = UsageInfo(
         cards_generated=int(raw_usage.get("cards_generated", 0)),
-        free_remaining=(
-            int(free_remaining) if free_remaining is not None else None
+        cards_remaining=(
+            int(cards_remaining_raw)
+            if cards_remaining_raw is not None else None
         ),
         cost_cents=int(raw_usage.get("cost_cents", 0)),
+        cards_rejected=int(raw_usage.get("cards_rejected", 0)),
     )
 
+    # Parse rejected cards (nested { card: {...}, errors: [] } shape)
+    raw_rejected = response.get("rejected", [])
+    rejected: List[RejectedCard] = []
+    for r in raw_rejected:
+        card_obj = r.get("card", {})
+        rejected.append(RejectedCard(
+            card_front=str(card_obj.get("front", "")),
+            card_back=str(card_obj.get("back", "")),
+            card_type=str(card_obj.get("card_type", "basic")),
+            errors=list(r.get("errors", [])),
+        ))
+
+    # Parse unsuitable content
+    unsuitable: List[UnsuitableContent] = [
+        UnsuitableContent(
+            content=str(u.get("content", "")),
+            reason=str(u.get("reason", "")),
+            explanation=str(u.get("explanation", "")),
+        )
+        for u in response.get("unsuitable_content", [])
+    ]
+
     logger.info(
-        "Generated %d cards (domain=%s)", len(cards), domain
+        "Generated %d cards (domain=%s, rejected=%d, unsuitable=%d)",
+        len(cards), domain, len(rejected), len(unsuitable),
     )
 
     return GenerateResult(
@@ -115,4 +175,6 @@ def generate_cards(
         cards=cards,
         usage=usage,
         warnings=list(response.get("warnings", [])),
+        rejected=rejected,
+        unsuitable_content=unsuitable,
     )
