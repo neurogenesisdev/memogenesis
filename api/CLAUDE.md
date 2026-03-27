@@ -5,7 +5,7 @@ Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, 
 - **Phase**: Phases 1-4 (Setup/Auth, Generation, Enhancement, Assets) complete. Phase 5a (Export) postponed — client-side .apkg. Phase 5b (Billing) complete — all migrations applied to production. Phase 6 (Card Library & GDPR) complete — cards table, CRUD, DELETE /account, GET /account/export. Phase 7a-7b (Structured HTML + Furigana) complete across all 10 domains. All Priority 1-3 sub-hooks complete (13 sub-hooks across 5 domains). Test suite split: unit tests run in Node pool, integration tests in Workers pool. `user_guidance` field added to generation. Session 54: codebase audit — 10 findings. Session 55: multi-language support — all 10 domains accept `source_language`/`output_language`, `user_language` DB column, `detected_language` in response.
 - **Staging URL**: https://flashcard-backend-staging.luiswgordon.workers.dev
 - **Stripe account**: `acct_1Szh7MAN8DCenR0O` ("neurogenesis") — test-mode `sk_test_` key on production
-- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context
+- **Start of session**: Read the last 1-2 entries in `docs/session-log.md` for recent context. Also check vault PRD status line for cross-project progress (`../../memogenesis-vault/prd/_index.md`).
 
 ## Next Session Tasks
 1. **Deploy to production** — Backend code deployment when ready (`npm run deploy:production`)
@@ -27,7 +27,7 @@ Serverless API powering the **Memogenesis** ecosystem: AI flashcard generation, 
 | PDF extracted | 100KB | Truncate + warn |
 
 ## Session Workflow
-1. **Start**: Read @../../PRD.md (PRD 1) → identify current phase and acceptance criteria
+1. **Start**: Read `../../memogenesis-vault/prd/_index.md` → identify current phase and acceptance criteria
 2. **During**: Follow conventions below → implement against PRD requirements
 3. **End**: Run Session Completion checklist below
 
@@ -50,12 +50,12 @@ npm run db:generate            # Generate types → src/types/database.ts
 ## Documentation
 | Document | Purpose | Update Frequency |
 |----------|---------|------------------|
-| @../../PRD.md | Source of truth for requirements (PRD 1) | When scope changes |
+| `../../memogenesis-vault/prd/_index.md` | Source of truth for requirements | When scope changes |
 | @docs/architecture.md | Living system state | When structure changes |
 | docs/session-log.md | Append-only session notes | Every session |
 | README.md | Setup, commands, getting started | When setup/commands change |
 
-**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins. PRD lives at repo root: `../../PRD.md`
+**Rule**: If PRD and CLAUDE.md conflict, PRD wins. PRD lives at `../../memogenesis-vault/prd/_index.md`.
 
 ## Tech Stack
 - Runtime: Cloudflare Workers
@@ -136,7 +136,7 @@ All generation and enhancement prompts must output structured HTML with `fc-*` C
 - **Section pattern**: `<div class="fc-section fc-{type}"><div class="fc-heading">...</div><div class="fc-content">...</div></div>`
 - **Valid section types**: `fc-meaning`, `fc-example`, `fc-notes`, `fc-meta`, `fc-formula`, `fc-code`, `fc-source`
 - **Tags**: `<span class="fc-tag">namespace::value</span>` inside `fc-meta`
-- **Domain-specific sections**: See PRD "Domain-specific section types" table
+- **Domain-specific sections**: See vault PRD (`../../memogenesis-vault/prd/requirements/`) for "Domain-specific section types" table
 - **NEVER** use inline styles — all styling via CSS classes
 - **NEVER** invent new `fc-*` classes without updating the add-on's `FC_STYLESHEET`
 

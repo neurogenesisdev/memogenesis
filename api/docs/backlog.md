@@ -1,6 +1,6 @@
 # Backend Backlog
 
-Items specific to the backend. For product context, see the Product Backlog section in the root PRD.md.
+Items specific to the backend. For product context, see `memogenesis-vault/backlog/_index.md` and `memogenesis-vault/prd/_index.md`.
 
 ## Planned API Changes
 - [ ] Duplicate detection context — add optional `existing_cards` field (array of strings or hashes) to POST /cards/generate. Pass to prompt as "do not generate cards for these concepts." See PRD Product Backlog item 3. Consider token budget implications.
