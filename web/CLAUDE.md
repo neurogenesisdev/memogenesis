@@ -1,7 +1,7 @@
 # Flashcard Tools Web App
 React SPA for card generation, library management, .apkg export, and billing. Vite + TypeScript + Cloudflare Workers.
 
-See `BACKLOG.md` (repo root) for planned work and `memogenesis-vault/sessions/_index.md` for session history.
+See `memogenesis-vault/backlog/_index.md` for planned work and `memogenesis-vault/sessions/_index.md` for session history.
 
 ## CRITICAL Constraints
 - **NEVER** handle credit card details — Stripe Checkout (redirect) only
@@ -49,15 +49,15 @@ npm run deploy:staging           # Build --mode staging + deploy
 5. **Deploy with correct mode**: Use `npm run deploy:staging` (not manual `build` + `deploy`)
 6. Create vault session note via `/session-end` (vault: `memogenesis-vault/sessions/`)
 7. Update `docs/architecture.md` if structure changed
-8. Update `BACKLOG.md` (repo root) — mark done items, add new items
+8. Update `memogenesis-vault/backlog/` — update relevant item notes and `_index.md`
 9. **Commit and push** — work is not complete until pushed
 
 ## Documentation
 | Document | Purpose |
 |----------|---------|
-| `../../PRD.md` | Source of truth for requirements (Web App section) |
+| `../../memogenesis-vault/prd/_index.md` | Source of truth for requirements (Web App section) |
 | `docs/architecture.md` | Living system state |
 | `../../memogenesis-vault/sessions/` | Session notes (vault) |
 | `docs/session-log.md` | Archived — pre-vault session history |
 
-**Rule**: If PRD.md and CLAUDE.md conflict, PRD.md wins.
+**Rule**: If PRD and CLAUDE.md conflict, PRD wins. PRD lives at `../../memogenesis-vault/prd/_index.md`.
