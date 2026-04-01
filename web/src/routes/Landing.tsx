@@ -63,7 +63,7 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6 sm:py-32 lg:py-40">
           <div className="mx-auto max-w-3xl text-center">
             <Badge variant="secondary" className="mb-6">
-              <Sparkles className="mr-1 h-3 w-3" />
+              <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />
               AI-powered flashcard generation
             </Badge>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
@@ -81,7 +81,7 @@ export default function Landing() {
               <Button size="lg" asChild>
                 <Link to="/signup">
                   Get Started Free
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
@@ -114,7 +114,7 @@ export default function Landing() {
                 key={label}
                 className="flex flex-col items-center gap-2 rounded-lg border bg-background p-4 text-center transition-colors hover:border-primary/50"
               >
-                <Icon className="h-6 w-6 text-primary" />
+                <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
                 <p className="text-sm font-medium">{label}</p>
                 <p className="text-xs text-muted-foreground">{detail}</p>
               </div>
@@ -129,7 +129,7 @@ export default function Landing() {
           <div className="grid gap-12 md:grid-cols-3">
             <div className="flex flex-col items-start gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <Wand2 className="h-5 w-5 text-primary" />
+                <Wand2 className="h-5 w-5 text-primary" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-semibold">Smart Enhancement</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -139,7 +139,7 @@ export default function Landing() {
             </div>
             <div className="flex flex-col items-start gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <Download className="h-5 w-5 text-primary" />
+                <Download className="h-5 w-5 text-primary" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-semibold">.apkg Export</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -150,7 +150,7 @@ export default function Landing() {
             </div>
             <div className="flex flex-col items-start gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                <Zap className="h-5 w-5 text-primary" />
+                <Zap className="h-5 w-5 text-primary" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-semibold">Usage-Based Pricing</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -199,7 +199,7 @@ export default function Landing() {
               <Button size="lg" asChild>
                 <Link to="/signup">
                   Create Free Account
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
             </div>
