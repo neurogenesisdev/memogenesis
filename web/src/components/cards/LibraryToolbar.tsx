@@ -111,7 +111,7 @@ export function LibraryToolbar({
             onFilterChange({ domain: value === "all" ? undefined : (value as CardDomain) })
           }
         >
-          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
+          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs" aria-label="Filter by domain">
             <SelectValue placeholder="All domains" />
           </SelectTrigger>
           <SelectContent>
@@ -302,7 +302,7 @@ export function LibraryToolbar({
             }
           }}
         >
-          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
+          <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs" aria-label="Sort order">
             <SelectValue>{sortLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
