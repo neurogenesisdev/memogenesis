@@ -72,7 +72,7 @@ export const LibraryCardItem = memo(function LibraryCardItem({
           >
             {domainLabel}
           </Badge>
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
             {timeAgo}
           </span>
           <div className="flex gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
