@@ -131,11 +131,14 @@ describe('SKILL Prompt Assembly', () => {
     expect(words).toBeLessThan(5000);
   });
 
-  it('contains all 4 few-shot examples', () => {
+  it('contains all 3 few-shot examples', () => {
     expect(prompt).toContain('chess_situation_response');
     expect(prompt).toContain('cooking_situation_response');
-    expect(prompt).toContain('photography_technique');
     expect(prompt).toContain('unsuitable_requires_practice');
+  });
+
+  it('does not contain removed photography_technique example', () => {
+    expect(prompt).not.toContain('photography_technique');
   });
 
   it('contains OUTPUT SCHEMA section with embedded JSON', () => {
