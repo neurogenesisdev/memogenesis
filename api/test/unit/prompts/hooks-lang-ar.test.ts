@@ -102,6 +102,12 @@ describe('AR Prompt Assembly', () => {
     expect(prompt).toContain('Dialect Labeling');
   });
 
+  it('contains compressed Morphosyntax rule', () => {
+    expect(AR_HOOK.specializedRules).toContain('Morphosyntax');
+    expect(AR_HOOK.specializedRules).toContain('nominative');
+    expect(AR_HOOK.specializedRules).toContain('masculine');
+  });
+
   it('does NOT contain JA/KO/RU-specific content', () => {
     const prompt = buildARPrompt();
 
@@ -251,8 +257,8 @@ describe('AR Hook Interface', () => {
 // ---------------------------------------------------------------------------
 
 describe('AR Few-Shot Examples', () => {
-  it('has exactly 6 examples', () => {
-    expect(AR_HOOK.fewShotExamples).toHaveLength(6);
+  it('has exactly 3 examples', () => {
+    expect(AR_HOOK.fewShotExamples).toHaveLength(3);
   });
 
   it('simple_vocabulary example has bidirectional pair with direction tags', () => {

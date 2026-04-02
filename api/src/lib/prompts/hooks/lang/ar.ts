@@ -51,19 +51,12 @@ export const AR_HOOK: LangHook = {
 - Default to \`'msa'\` (Modern Standard Arabic) unless the source content is explicitly dialectal.
 - When dialect-specific vocabulary appears, note the MSA equivalent in the notes section.
 
-### Rule: Grammatical Case (I\u02bfr\u0101b)
-- Arabic has three grammatical cases: nominative (marf\u016b\u02bf), accusative (man\u1e63\u016bb), genitive (ma\u01e7r\u016br).
-- For grammar cards involving case usage, identify the case and explain the governing factor.
-- For construct state (i\u1e0d\u0101fa), note that the second noun is always genitive.
-
-### Rule: Gender and Number Agreement
-- Arabic has masculine/feminine gender and singular/dual/plural number.
-- Include gender in notes for noun cards: (\u0645.) masculine, (\u0645\u0624.) feminine.
-- For verb cards, note the conjugation pattern (past/present) relevant to the example.
+### Rule: Morphosyntax (Case, Gender, Number)
+- Three cases: nominative (marf\u016b\u02bf), accusative (man\u1e63\u016bb), genitive (ma\u01e7r\u016br). Identify case and governing factor in grammar cards. In i\u1e0d\u0101fa, the second noun is always genitive.
+- Masculine/feminine gender, singular/dual/plural number. Include gender in notes: (\u0645.) masculine, (\u0645\u0624.) feminine. Note conjugation pattern for verb cards.
 
 ### Rule: Hamza Seating
-- Hamza (\u0621) changes its seat (\u0623, \u0625, \u0624, \u0626) based on surrounding vowels.
-- When hamza seating is pedagogically relevant (e.g., verb conjugation, word derivation), explain the rule briefly in notes.`,
+- Hamza (\u0621) seat (\u0623, \u0625, \u0624, \u0626) varies by surrounding vowels. When pedagogically relevant, explain briefly in notes.`,
 
   cardTypeRules: '',
 
@@ -239,41 +232,6 @@ Back:
         'Grammar cloze for idafa construct. ONE card only (no bidirectional). RTL dir attribute on fc-target inside cloze. image_search_query is null for abstract grammar.',
     },
     {
-      name: 'expression',
-      input:
-        '\u0625\u0650\u0646\u0652 \u0634\u064e\u0627\u0621\u064e \u0627\u0644\u0644\u0651\u064e\u0647 (in \u0161\u0101\u02bea ll\u0101h) - God willing\nUsed when speaking about future plans or intentions.\nRegister: Neutral, CEFR A1',
-      output: {
-        cards: [
-          {
-            front:
-              '<div class="fc-front"><div class="fc-word"><span class="fc-target" dir="rtl" lang="ar">\u0625\u0650\u0646\u0652 \u0634\u064e\u0627\u0621\u064e \u0627\u0644\u0644\u0651\u064e\u0647</span></div><div class="fc-reading">in \u0161\u0101\u02bea ll\u0101h</div></div>',
-            back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">"God willing" \u2014 used when speaking about future plans or hopes.</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-target" dir="rtl" lang="ar">\u0633\u064e\u0623\u064f\u0633\u064e\u0627\u0641\u0650\u0631\u064f \u063a\u064e\u062f\u064b\u0627\u060c \u0625\u0650\u0646\u0652 \u0634\u064e\u0627\u0621\u064e \u0627\u0644\u0644\u0651\u064e\u0647.</span><span class="fc-en">I will travel tomorrow, God willing.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">cefr::a1</span><span class="fc-tag">pos::expression</span></div></div>',
-            card_type: 'basic',
-            tags: ['cefr::a1', 'pos::expression', 'topic::daily_life'],
-            notes: 'One of the most common Arabic expressions. Used across all dialects and registers.',
-            source_quote: '\u0625\u0650\u0646\u0652 \u0634\u064e\u0627\u0621\u064e \u0627\u0644\u0644\u0651\u064e\u0647 - God willing',
-            confidence_scores: { atomicity: 1.0, self_contained: 1.0 },
-            lang_metadata: {
-              reading: 'in \u0161\u0101\u02bea ll\u0101h',
-              example_sentence: '\u0633\u064e\u0623\u064f\u0633\u064e\u0627\u0641\u0650\u0631\u064f \u063a\u064e\u062f\u064b\u0627\u060c \u0625\u0650\u0646\u0652 \u0634\u064e\u0627\u0621\u064e \u0627\u0644\u0644\u0651\u064e\u0647.',
-              example_translation: 'I will travel tomorrow, God willing.',
-              register: 'neutral',
-              target_language: 'ar',
-              proficiency_level: 'A1',
-              dialect: 'msa',
-              word_type: 'expression',
-              image_recommended: true,
-              image_search_query: 'person looking forward at airport departure board',
-            },
-          },
-        ],
-        unsuitable_content: [],
-      },
-      explanation:
-        'Expressions produce ONE card (not bidirectional). Front has fc-target with dir="rtl" lang="ar" + fc-reading with DIN 31635 transliteration.',
-    },
-    {
       name: 'unsuitable_abstract',
       input:
         'The Arabic concept of \u0645\u064f\u0631\u064f\u0648\u0621\u064e\u0629 (mur\u016b\u02bea, chivalry/manliness) encompasses a complex set of tribal and Islamic virtues that evolved over centuries. Understanding \u0645\u0631\u0648\u0621\u0629 requires deep familiarity with pre-Islamic poetry and prophetic traditions.',
@@ -291,83 +249,6 @@ Back:
       },
       explanation:
         'Abstract cultural content is filtered, not converted to poor-quality cards.',
-    },
-    {
-      name: 'insufficient_detail',
-      input: '\u0643\u064e\u0628\u0650\u064a\u0631 (kab\u012br) - big',
-      output: {
-        cards: [],
-        unsuitable_content: [
-          {
-            content: '\u0643\u064e\u0628\u0650\u064a\u0631 (kab\u012br) - big',
-            reason: 'insufficient_detail',
-            explanation:
-              'This entry lacks an example sentence and usage context. Please provide an example sentence.',
-          },
-        ],
-      },
-      explanation:
-        'Vocabulary without example sentences is rejected as insufficient_detail.',
-    },
-    {
-      name: 'polysemous_word',
-      input:
-        '\u0639\u064e\u064a\u0652\u0646 (\u02bfayn) - multiple meanings:\n1. eye (body part)\n   Example: \u0639\u064e\u064a\u0652\u0646\u064f\u0647\u064e\u0627 \u062c\u064e\u0645\u0650\u064a\u0644\u064e\u0629\u064c. (Her eye is beautiful.)\n2. spring (water source)\n   Example: \u0634\u064e\u0631\u0650\u0628\u0652\u0646\u064e\u0627 \u0645\u0650\u0646\u064e \u0627\u0644\u0652\u0639\u064e\u064a\u0652\u0646\u0650. (We drank from the spring.)\nRoot: \u0639-\u064a-\u0646\nRegister: Neutral, CEFR A2',
-      output: {
-        cards: [
-          {
-            front:
-              '<div class="fc-front"><div class="fc-word"><span class="fc-target" dir="rtl" lang="ar">\u0639\u064e\u064a\u0652\u0646</span></div><div class="fc-reading">\u02bfayn \u2014 eye</div></div>',
-            back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Meaning</div><div class="fc-content">eye (body part)</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-target" dir="rtl" lang="ar">\u0639\u064e\u064a\u0652\u0646\u064f\u0647\u064e\u0627 \u062c\u064e\u0645\u0650\u064a\u0644\u064e\u0629\u064c.</span><span class="fc-en">Her eye is beautiful.</span></div></div><div class="fc-section fc-notes"><div class="fc-heading">Notes</div><div class="fc-content">Root: \u0639-\u064a-\u0646 (\u02bfa-y-n). Polysemous: also means \u201cspring\u201d (water) \u2014 see separate card. Plural: \u0639\u064f\u064a\u064f\u0648\u0646 (\u02bfuy\u016bn). (\u0645\u0624.) feminine.</div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">cefr::a2</span><span class="fc-tag">pos::noun</span></div></div>',
-            card_type: 'basic',
-            tags: ['cefr::a2', 'pos::noun', 'topic::body', 'direction::recognition'],
-            notes: 'Root: \u0639-\u064a-\u0646 (\u02bfa-y-n). Polysemous: also means "spring" (water) \u2014 see separate card.',
-            source_quote: '\u0639\u064e\u064a\u0652\u0646 (\u02bfayn) - 1. eye (body part)',
-            confidence_scores: { atomicity: 1.0, self_contained: 0.95 },
-            lang_metadata: {
-              reading: '\u02bfayn',
-              example_sentence: '\u0639\u064e\u064a\u0652\u0646\u064f\u0647\u064e\u0627 \u062c\u064e\u0645\u0650\u064a\u0644\u064e\u0629\u064c.',
-              example_translation: 'Her eye is beautiful.',
-              register: 'neutral',
-              target_language: 'ar',
-              proficiency_level: 'A2',
-              root: '\u0639-\u064a-\u0646',
-              dialect: 'msa',
-              word_type: 'vocab',
-              image_recommended: true,
-              image_search_query: 'close up of human eye',
-            },
-          },
-          {
-            front:
-              '<div class="fc-front"><div class="fc-word">eye (body part)</div></div>',
-            back:
-              '<div class="fc-back"><div class="fc-section fc-meaning"><div class="fc-heading">Answer</div><div class="fc-content"><span class="fc-target" dir="rtl" lang="ar">\u0639\u064e\u064a\u0652\u0646</span> (\u02bfayn)</div></div><div class="fc-section fc-example"><div class="fc-heading">Example</div><div class="fc-content"><span class="fc-target" dir="rtl" lang="ar">\u0639\u064e\u064a\u0652\u0646\u064f\u0647\u064e\u0627 \u062c\u064e\u0645\u0650\u064a\u0644\u064e\u0629\u064c.</span><span class="fc-en">Her eye is beautiful.</span></div></div><div class="fc-section fc-meta"><span class="fc-register">neutral</span><span class="fc-tag">cefr::a2</span><span class="fc-tag">pos::noun</span></div></div>',
-            card_type: 'basic',
-            tags: ['cefr::a2', 'pos::noun', 'topic::body', 'direction::production'],
-            notes: 'Root: \u0639-\u064a-\u0646 (\u02bfa-y-n). Polysemous: also means "spring" (water) \u2014 see separate card.',
-            source_quote: '\u0639\u064e\u064a\u0652\u0646 (\u02bfayn) - 1. eye (body part)',
-            confidence_scores: { atomicity: 1.0, self_contained: 0.95 },
-            lang_metadata: {
-              reading: '\u02bfayn',
-              example_sentence: '\u0639\u064e\u064a\u0652\u0646\u064f\u0647\u064e\u0627 \u062c\u064e\u0645\u0650\u064a\u0644\u064e\u0629\u064c.',
-              example_translation: 'Her eye is beautiful.',
-              register: 'neutral',
-              target_language: 'ar',
-              proficiency_level: 'A2',
-              root: '\u0639-\u064a-\u0646',
-              dialect: 'msa',
-              word_type: 'vocab',
-              image_recommended: true,
-              image_search_query: 'close up of human eye',
-            },
-          },
-        ],
-        unsuitable_content: [],
-      },
-      explanation:
-        'Polysemous word: each meaning gets its own bidirectional pair. Shows only the first meaning pair (eye) for brevity. Both cards share image_search_query.',
     },
   ],
 
