@@ -3,7 +3,7 @@ import type { Env } from '../types';
 const CLAUDE_MODEL = 'claude-sonnet-4-5-20250929';
 const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 const DEFAULT_MAX_TOKENS = 4096;
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 75_000;
 
 export interface ClaudeRequest {
   systemPrompt: string;

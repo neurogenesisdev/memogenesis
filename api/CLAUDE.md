@@ -46,7 +46,7 @@ npm run db:generate            # Generate types → src/types/database.ts
 ## External API Patterns
 | Service | Timeout | Notes |
 |---------|---------|-------|
-| Claude API | 60s | Retry once on 5xx (2s sleep on 529) |
+| Claude API | 75s | Retry once on 5xx (2s sleep on 529) |
 | OpenAI TTS | 15s | Cache in R2 first |
 | Stripe | 25s | Idempotency keys |
 | Unsplash | 10s | Always include `image_attribution` |
