@@ -70,7 +70,7 @@ function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string
       _languageInstruction?: string,
       directiveOptions?: { isDirective?: boolean },
     ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions, targetLanguage),
-    promptVersion: '2.0.0',
+    promptVersion: '2.1.0',
     zodSchema: LANGv2GenerateOutputSchema,
     validateAndFilter: (output, options): FilterResult => {
       const parsed = LANGv2GenerateOutputSchema.parse(output);

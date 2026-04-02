@@ -39,7 +39,7 @@ export class ClaudeError extends Error {
  * Sends a completion request to the Claude API.
  *
  * - Model: claude-sonnet-4-5-20250929
- * - Timeout: 60 seconds via AbortController
+ * - Timeout: 75 seconds via AbortController
  * - Retry: Once on 5xx, no retry on 4xx or timeout
  * - Logs observability data on every call (success and failure)
  */

@@ -12,6 +12,7 @@ prompts/
 │   ├── med-v1.2.0.ts
 │   ├── stem-m-v1.2.0.ts
 │   ├── stem-cs-v1.2.0.ts
+│   ├── stem-cs-v1.3.0.ts
 │   ├── fin-v1.2.0.ts
 │   ├── law-v1.2.0.ts
 │   ├── arts-v1.2.0.ts
