@@ -2,7 +2,7 @@
  * STEM-CS Domain Hook
  *
  * Computer science domain-specific rules for flashcard generation.
- * Extracts domain logic from the monolithic stem-cs-v1.2.0.ts into the
+ * Extracts domain logic from the stem-cs-v1.3.0.ts template into the
  * composable hook architecture. Universal rules (atomicity, self-containment,
  * source fidelity, confidence scoring, HTML base) come from master-base.ts.
  *
@@ -12,11 +12,11 @@
  */
 
 import type { DomainHook, FewShotExample } from '../types';
-import { STEM_CS_OUTPUT_JSON_SCHEMA, FEW_SHOT_EXAMPLES } from '../../generation/stem-cs-v1.2.0';
-import type { GenerateOptions } from '../../generation/stem-cs-v1.2.0';
+import { STEM_CS_OUTPUT_JSON_SCHEMA, FEW_SHOT_EXAMPLES } from '../../generation/stem-cs-v1.3.0';
+import type { GenerateOptions } from '../../generation/stem-cs-v1.3.0';
 
 // Re-export helpers for external use
-export { detectLanguage, detectCSField } from '../../generation/stem-cs-v1.2.0';
+export { detectLanguage, detectCSField } from '../../generation/stem-cs-v1.3.0';
 
 // ---------------------------------------------------------------------------
 // Domain Hook
@@ -59,6 +59,12 @@ Before outputting, verify:
 - [ ] Output prediction cards show EXACT expected output
 - [ ] No IDE-answerable trivia
 - [ ] Version noted if behavior is version-dependent
+
+### JSON String Escaping for Code
+- Code inside front/back HTML strings MUST use escaped newlines (\\n), NOT raw line breaks.
+- Correct: "front": "...<pre><code>x = 1\\ny = 2</code></pre>..."
+- WRONG: Placing raw newline characters inside JSON string values breaks parsing.
+- This applies to ALL string values in the output JSON.
 
 ### Philosophy
 Prefer OUTPUT PREDICTION cards over syntax trivia. All code must be syntactically valid and runnable.

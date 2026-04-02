@@ -114,11 +114,19 @@ describe('STEM-CS Prompt Assembly', () => {
     expect(prompt).toContain('Set to null for general CS concepts');
   });
 
-  it('contains all 4 few-shot examples', () => {
+  it('contains all 3 few-shot examples', () => {
     expect(prompt).toContain('output_prediction_list_reference');
-    expect(prompt).toContain('gotcha_card_float_comparison');
     expect(prompt).toContain('complexity_card');
     expect(prompt).toContain('unsuitable_ide_trivia');
+  });
+
+  it('does not contain removed gotcha_card_float_comparison example', () => {
+    expect(prompt).not.toContain('gotcha_card_float_comparison');
+  });
+
+  it('contains JSON escaping instruction for code blocks', () => {
+    expect(prompt).toContain('JSON String Escaping for Code');
+    expect(prompt).toContain('escaped newlines');
   });
 
   it('contains OUTPUT SCHEMA section with STEM-CS metadata fields', () => {

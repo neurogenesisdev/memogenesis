@@ -140,7 +140,7 @@ registry.set('stem-m', {
 registry.set('stem-cs', {
   buildSystemPrompt: (opts) => buildMasterPrompt(STEM_CS_DOMAIN_HOOK, undefined, buildStemCSOutputSchema(), opts),
   buildUserMessage: (content, options, langInst, dirOpts) => buildStemCSUserMessage(content, options, langInst, dirOpts),
-  promptVersion: '2.0.0',
+  promptVersion: '2.1.0',
   zodSchema: StemCSGenerateOutputSchema,
   validateAndFilter: (output, options): FilterResult => {
     const parsed = StemCSGenerateOutputSchema.parse(output);
