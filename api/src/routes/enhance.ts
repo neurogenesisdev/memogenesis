@@ -17,6 +17,7 @@ import { generateTTS, TTSError } from '../services/tts';
 import { searchImages, triggerDownload, UnsplashError } from '../services/unsplash';
 import { extractSearchQuery } from '../services/imageQueryExtractor';
 import { extractTtsContent, extractBackTtsSections, stripHtmlTags, redactClozeForTts } from '../lib/htmlUtils';
+import { sanitizeClaudeJson } from '../lib/jsonRepair';
 
 /**
  * Extract the primary term from a card's HTML content.
@@ -213,11 +214,7 @@ enhanceRoutes.post('/enhance', async (c) => {
     // Parse Claude output
     let outputParsed;
     try {
-      let content = claudeResponse.content.trim();
-      if (content.startsWith('```')) {
-        content = content.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
-      }
-      const rawOutput: unknown = JSON.parse(content);
+      const rawOutput: unknown = JSON.parse(sanitizeClaudeJson(claudeResponse.content));
       outputParsed = EnhanceClaudeOutputSchema.safeParse(rawOutput);
     } catch {
       console.error(
@@ -227,7 +224,7 @@ enhanceRoutes.post('/enhance', async (c) => {
           prompt_version: enhanceDomainConfig.promptVersion,
           domain,
           raw_length: claudeResponse.content.length,
-          raw_preview: claudeResponse.content.slice(0, 200),
+          raw_preview: claudeResponse.content.slice(0, 500),
         }),
       );
       return c.json(

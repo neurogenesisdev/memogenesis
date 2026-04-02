@@ -13,6 +13,7 @@ import {
 } from '../services/usage';
 import { filterAndValidateLANGv2Cards } from '../services/cardValidator';
 import { createSupabaseAdminClient } from '../lib/supabase';
+import { sanitizeClaudeJson } from '../lib/jsonRepair';
 import { getHook, getHookOptionsForUI } from '../lib/prompts/hooks/hook-registry';
 import { buildMasterPrompt } from '../lib/prompts/hooks/master-base';
 import {
@@ -470,12 +471,7 @@ generateRoutes.post('/generate', async (c) => {
   // 7. Parse Claude output
   let rawOutput: unknown;
   try {
-    // Strip markdown code fences if present
-    let responseContent = claudeResponse.content.trim();
-    if (responseContent.startsWith('```')) {
-      responseContent = responseContent.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
-    }
-    rawOutput = JSON.parse(responseContent);
+    rawOutput = JSON.parse(sanitizeClaudeJson(claudeResponse.content));
   } catch {
     // Cancel reservation on parse failure
     if (reservation?.reservationId) {
@@ -488,7 +484,7 @@ generateRoutes.post('/generate', async (c) => {
         prompt_version: domainConfig.promptVersion,
         domain,
         raw_length: claudeResponse.content.length,
-        raw_preview: claudeResponse.content.slice(0, 200),
+        raw_preview: claudeResponse.content.slice(0, 500),
       }),
     );
     return c.json(
