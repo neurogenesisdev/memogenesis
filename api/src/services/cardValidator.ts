@@ -33,6 +33,10 @@ import type {
 } from '../lib/validation/cards';
 import type { LangHook } from '../lib/prompts/hooks/types';
 
+// Quality gates filter cards independently of max_cards.
+// A request for max_cards=10 may return 3-15 cards depending on
+// content density and quality gate pass rate. See max_cards contract
+// in memogenesis-vault/features/card-generation.md.
 export interface ValidationResult {
   valid: boolean;
   errors: string[];

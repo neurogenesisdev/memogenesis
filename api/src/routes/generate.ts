@@ -390,6 +390,9 @@ generateRoutes.post('/generate', async (c) => {
   let userMessage: string;
   try {
     systemPrompt = domainConfig.buildSystemPrompt({ isDirective });
+    // max_cards is a SOFT TARGET — passed to Claude as a preference ("Maximum cards: N").
+    // The response may contain fewer cards (quality gates reject some) or more cards
+    // (Claude generates above target and all pass validation). No post-response trimming.
     const baseUserMessage = domainConfig.buildUserMessage(content, options, languageInstruction, { isDirective });
     // Skip user_guidance in directive mode — the directive IS the guidance
     userMessage = !isDirective && user_guidance
