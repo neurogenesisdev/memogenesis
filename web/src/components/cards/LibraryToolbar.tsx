@@ -50,6 +50,11 @@ export function LibraryToolbar({
   useEffect(() => {
     // Sync external filter changes (e.g., clear filters) back to local state
     setSearchValue(filters.search ?? "");
+    // Cancel any pending debounce to prevent stale filter updates
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
   }, [filters.search]);
 
   useEffect(() => {
