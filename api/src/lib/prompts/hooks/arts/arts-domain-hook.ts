@@ -361,7 +361,7 @@ export function buildArtsOutputSchema(subHook?: DomainHook): Record<string, unkn
 export function buildArtsUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
-  const difficulty = options.difficulty ?? 'survey';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const fieldFocus = options.field_focus ?? 'auto-detect';
   const includeDates = options.include_dates ?? true;

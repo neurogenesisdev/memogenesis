@@ -186,7 +186,7 @@ export function buildMedOutputSchema(subHook?: DomainHook): Record<string, unkno
 export function buildMedUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
-  const difficulty = options.difficulty ?? 'board-prep';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const includePearls = options.include_clinical_pearls ?? true;
   const isDirective = directiveOptions?.isDirective ?? false;

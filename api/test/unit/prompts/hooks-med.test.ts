@@ -234,7 +234,7 @@ describe('buildMedUserMessage', () => {
     expect(message).toContain('medical content');
     expect(message).toContain('no limit');
     expect(message).toContain('mixed');
-    expect(message).toContain('board-prep');
+    expect(message).toContain('intermediate');
     expect(message).toContain('educational');
   });
 
@@ -247,7 +247,7 @@ describe('buildMedUserMessage', () => {
     });
     expect(message).toContain('5');
     expect(message).toContain('basic');
-    expect(message).toContain('preclinical');
+    expect(message).toContain('intermediate');
     expect(message).toContain('false');
   });
 });

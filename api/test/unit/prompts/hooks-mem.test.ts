@@ -208,7 +208,7 @@ describe('buildMemUserMessage', () => {
     });
     expect(message).toContain('10');
     expect(message).toContain('basic');
-    expect(message).toContain('advanced');
+    expect(message).toContain('intermediate');
     expect(message).toContain('pao_system');
     expect(message).toContain('false');
   });

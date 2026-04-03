@@ -330,7 +330,7 @@ export function buildLawOutputSchema(): Record<string, unknown> {
 export function buildLawUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
-  const difficulty = options.difficulty ?? 'bar_prep';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const jurisdiction = options.jurisdiction ?? 'mbe';
   const includeCitations = options.include_citations ?? true;

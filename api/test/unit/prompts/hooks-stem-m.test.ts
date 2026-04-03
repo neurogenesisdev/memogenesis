@@ -253,7 +253,7 @@ describe('buildStemMUserMessage', () => {
     expect(message).toContain('mathematics');
     expect(message).toContain('no limit');
     expect(message).toContain('mixed');
-    expect(message).toContain('undergraduate');
+    expect(message).toContain('intermediate');
     expect(message).toContain('true');
   });
 
@@ -265,7 +265,7 @@ describe('buildStemMUserMessage', () => {
       latex_format: 'display',
     });
     expect(message).toContain('8');
-    expect(message).toContain('graduate');
+    expect(message).toContain('intermediate');
     expect(message).toContain('false');
     expect(message).toContain('display');
   });

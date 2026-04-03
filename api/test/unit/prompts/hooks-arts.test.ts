@@ -212,7 +212,7 @@ describe('buildArtsUserMessage', () => {
     expect(message).toContain('arts/humanities');
     expect(message).toContain('no limit');
     expect(message).toContain('basic');
-    expect(message).toContain('survey');
+    expect(message).toContain('intermediate');
     expect(message).toContain('auto-detect');
     expect(message).toContain('Facts only');
   });
@@ -229,7 +229,7 @@ describe('buildArtsUserMessage', () => {
     });
     expect(message).toContain('5');
     expect(message).toContain('mixed');
-    expect(message).toContain('specialized');
+    expect(message).toContain('intermediate');
     expect(message).toContain('false');
     expect(message).toContain('music');
   });

@@ -189,7 +189,7 @@ describe('buildGeneralUserMessage', () => {
     });
     expect(message).toContain('5');
     expect(message).toContain('mixed');
-    expect(message).toContain('advanced');
+    expect(message).toContain('intermediate');
     expect(message).toContain('false');
   });
 });

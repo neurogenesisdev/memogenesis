@@ -231,7 +231,7 @@ export function buildLangUserMessage(
   options: {
     max_cards: number;
     card_style: string;
-    difficulty: string;
+    difficulty?: string;
     include_context: boolean;
   },
   sourceLanguage?: string,
@@ -262,7 +262,7 @@ Configuration:
 - Target language: ${langDisplayName} (${langCode})
 - Maximum cards: ${options.max_cards}
 - Card style preference: ${options.card_style}
-- Target difficulty: ${options.difficulty}
+- Target difficulty: intermediate
 - Include context notes: ${options.include_context}
 ${sourceLangLine}
 

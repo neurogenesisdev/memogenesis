@@ -233,7 +233,7 @@ export function buildStemMOutputSchema(subHook?: DomainHook): Record<string, unk
 export function buildStemMUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
-  const difficulty = options.difficulty ?? 'undergraduate';
+  const difficulty = 'intermediate';
   const includeApplications = options.include_applications ?? true;
   const latexFormat = options.latex_format ?? 'mixed';
   const isDirective = directiveOptions?.isDirective ?? false;

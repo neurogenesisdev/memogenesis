@@ -66,7 +66,7 @@ function getLangGenerationPromptConfig(hookKey?: string, sourceLanguage?: string
     buildSystemPrompt: (opts) => buildMasterPrompt(LANG_DOMAIN_HOOK, subHook, schema, opts),
     buildUserMessage: (
       content: string,
-      options: { max_cards: number; card_style: string; difficulty: string; include_context: boolean },
+      options: { max_cards: number; card_style: string; difficulty?: string; include_context: boolean },
       _languageInstruction?: string,
       directiveOptions?: { isDirective?: boolean },
     ) => buildLangHookUserMessage(content, subHook, options, sourceLanguage, directiveOptions, targetLanguage),

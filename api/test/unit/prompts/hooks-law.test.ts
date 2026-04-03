@@ -262,7 +262,7 @@ describe('buildLawUserMessage', () => {
     expect(message).toContain('legal content');
     expect(message).toContain('no limit');
     expect(message).toContain('mixed');
-    expect(message).toContain('bar_prep');
+    expect(message).toContain('intermediate');
     expect(message).toContain('mbe');
     expect(message).toContain('Holdings only');
     expect(message).toContain('jurisdiction');
@@ -280,7 +280,7 @@ describe('buildLawUserMessage', () => {
     });
     expect(message).toContain('5');
     expect(message).toContain('basic');
-    expect(message).toContain('1L');
+    expect(message).toContain('intermediate');
     expect(message).toContain('false');
     expect(message).toContain('california');
   });

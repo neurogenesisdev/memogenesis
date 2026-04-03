@@ -49,7 +49,7 @@ export const GenerateOptionsSchema = z
   .object({
     max_cards: z.number().int().min(1).max(50).default(10),
     card_style: CardStyleSchema.default('mixed'),
-    difficulty: DifficultySchema.default('intermediate'),
+    difficulty: DifficultySchema.optional().default('intermediate'),
     include_context: z.boolean().default(false),
   })
   .strict();

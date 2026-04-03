@@ -292,7 +292,7 @@ export function buildSkillOutputSchema(): Record<string, unknown> {
 export function buildSkillUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
-  const difficulty = options.difficulty ?? 'intermediate';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const category = options.category ?? 'auto-detect';
   const includeSafetyNotes = options.include_safety_notes ?? true;

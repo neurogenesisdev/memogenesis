@@ -228,7 +228,7 @@ export function buildFinOutputSchema(subHook?: DomainHook): Record<string, unkno
 export function buildFinUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'mixed';
-  const difficulty = options.difficulty ?? 'intermediate';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const certFocus = options.certification_focus ?? 'general';
   const standardPref = options.standard_preference ?? 'auto-detect';

@@ -369,7 +369,7 @@ export function buildMemOutputSchema(): Record<string, unknown> {
 export function buildMemUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
-  const difficulty = options.difficulty ?? 'beginner';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const techniqueFocus = options.technique_focus ?? 'auto-detect';
   const includeHistory = options.include_history ?? true;

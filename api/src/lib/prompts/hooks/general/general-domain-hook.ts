@@ -279,7 +279,7 @@ export function buildGeneralOutputSchema(): Record<string, unknown> {
 export function buildGeneralUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
-  const difficulty = options.difficulty ?? 'intermediate';
+  const difficulty = 'intermediate';
   const includeContext = options.include_context ?? true;
   const isDirective = directiveOptions?.isDirective ?? false;
 

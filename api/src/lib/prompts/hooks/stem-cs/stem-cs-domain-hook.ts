@@ -223,7 +223,7 @@ export function buildStemCSOutputSchema(): Record<string, unknown> {
 export function buildStemCSUserMessage(content: string, options: GenerateOptions = {}, languageInstruction?: string, directiveOptions?: { isDirective?: boolean }): string {
   const maxCards = options.max_cards ?? 'no limit';
   const cardStyle = options.card_style ?? 'basic';
-  const difficulty = options.difficulty ?? 'intermediate';
+  const difficulty = 'intermediate';
   const targetLanguage = options.target_language ?? 'auto-detect';
   const includeGotchas = options.include_gotchas ?? true;
   const isDirective = directiveOptions?.isDirective ?? false;
