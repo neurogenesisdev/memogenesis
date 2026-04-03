@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useCards, useExportCards } from "@/lib/hooks/useCards";
 import { GenerateForm } from "@/components/cards/GenerateForm";
@@ -22,21 +22,17 @@ export default function Generate() {
   const { setExportCards } = useExportCards();
   const [showUpgrade, setShowUpgrade] = useState(false);
 
-  // Track whether to show the form or review panel
-  // After generation completes, auto-switch to review
   const hasResults =
     (pendingCards.length > 0 || rejectedCards.length > 0 || unsuitableContent.length > 0)
     && lastGenerateResponse !== null;
-  const prevHasResults = useRef(hasResults);
   const [forceForm, setForceForm] = useState(false);
 
   useEffect(() => {
-    // When new results arrive, switch to review
-    if (hasResults && !prevHasResults.current) {
+    // Auto-switch to review when new generation arrives
+    if (lastGenerateResponse !== null) {
       setForceForm(false);
     }
-    prevHasResults.current = hasResults;
-  }, [hasResults]);
+  }, [lastGenerateResponse?.request_id]);
 
   const handleExportSelected = () => {
     const selected = pendingCards.filter((c) => selectedCardIds.has(c.id));
