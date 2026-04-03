@@ -15,29 +15,8 @@ import { useSettingsStore } from "@/stores/settings";
 import type { CardFilters, UpdateCardRequest } from "@/types/cards";
 import { LibraryCardItem } from "@/components/cards/LibraryCardItem";
 import { LibraryToolbar } from "@/components/cards/LibraryToolbar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import {
-  LayoutGrid,
-  List,
-  Sparkles,
-  Trash2,
-  Download,
-  Upload,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { LibraryHeader } from "@/components/cards/LibraryHeader";
 import { toast } from "sonner";
 
 const DEFAULT_FILTERS: CardFilters = {
@@ -153,85 +132,17 @@ export default function Library() {
   // --- Main library view ---
   return (
     <div className="mx-auto max-w-6xl">
-      {/* Page header */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Card Library</h1>
-        <Badge variant="secondary" className="tabular-nums">
-          {total} card{total !== 1 ? "s" : ""}
-        </Badge>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {/* Bulk actions */}
-          {someSelected && (
-            <>
-              <Button variant="outline" size="sm" className="gap-1.5" aria-label={`Export ${librarySelectedIds.size} cards`} onClick={handleExportSelected}>
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Export</span> {librarySelectedIds.size}
-              </Button>
-              <Button variant="outline" size="sm" className="gap-1.5" aria-label={`Enhance ${librarySelectedIds.size} cards`} onClick={() => setEnhanceModalOpen(true)}>
-                <Sparkles className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Enhance</span> {librarySelectedIds.size}
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm" className="gap-1.5" aria-label={`Delete ${librarySelectedIds.size} cards`}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Delete</span> {librarySelectedIds.size}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete {librarySelectedIds.size} card{librarySelectedIds.size > 1 ? "s" : ""}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This action cannot be undone. The selected cards will be permanently deleted.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleBulkDelete}>
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </>
-          )}
-
-          {/* Import button — always visible */}
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportDialogOpen(true)}>
-            <Upload className="h-3.5 w-3.5" />
-            Import
-          </Button>
-
-          {/* View mode toggle */}
-          <div className="flex rounded-md border">
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                "h-8 w-8 rounded-r-none",
-                libraryViewMode === "grid" && "bg-accent",
-              )}
-              onClick={() => setLibraryViewMode("grid")}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="sr-only">Grid view</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                "h-8 w-8 rounded-l-none",
-                libraryViewMode === "list" && "bg-accent",
-              )}
-              onClick={() => setLibraryViewMode("list")}
-            >
-              <List className="h-3.5 w-3.5" />
-              <span className="sr-only">List view</span>
-            </Button>
-          </div>
-        </div>
-      </div>
+      <LibraryHeader
+        total={total}
+        someSelected={someSelected}
+        selectedCount={librarySelectedIds.size}
+        libraryViewMode={libraryViewMode}
+        onSetViewMode={setLibraryViewMode}
+        onExportSelected={handleExportSelected}
+        onEnhanceSelected={() => setEnhanceModalOpen(true)}
+        onBulkDelete={handleBulkDelete}
+        onImport={() => setImportDialogOpen(true)}
+      />
 
       {/* Filter toolbar */}
       <div className="mb-4">
