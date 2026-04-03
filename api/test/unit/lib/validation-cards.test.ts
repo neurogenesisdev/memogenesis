@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GenerateRequestSchema } from '../../../src/lib/validation/cards';
+import { GenerateRequestSchema, GenerateOptionsSchema } from '../../../src/lib/validation/cards';
 
 describe('GenerateRequestSchema — user_guidance field', () => {
   const validBase = {
@@ -48,6 +48,43 @@ describe('GenerateRequestSchema — user_guidance field', () => {
     const result = GenerateRequestSchema.safeParse({
       ...validBase,
       user_guidance: 42,
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('GenerateOptionsSchema — difficulty field', () => {
+  it('defaults to intermediate when omitted', () => {
+    const result = GenerateOptionsSchema.safeParse({
+      max_cards: 10,
+      card_style: 'mixed',
+      include_context: false,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.difficulty).toBe('intermediate');
+    }
+  });
+
+  it('accepts valid difficulty value (backward compat)', () => {
+    const result = GenerateOptionsSchema.safeParse({
+      max_cards: 10,
+      card_style: 'mixed',
+      difficulty: 'beginner',
+      include_context: false,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.difficulty).toBe('beginner');
+    }
+  });
+
+  it('rejects unknown difficulty value', () => {
+    const result = GenerateOptionsSchema.safeParse({
+      max_cards: 10,
+      card_style: 'mixed',
+      difficulty: 'expert',
+      include_context: false,
     });
     expect(result.success).toBe(false);
   });
