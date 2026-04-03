@@ -119,7 +119,6 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
       domain: undefined,
       hookKey: undefined,
       cardStyle: "mixed",
-      difficulty: "intermediate",
       maxCards: 10,
     },
   });
@@ -302,7 +301,6 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
         content: values.content,
         domain: values.domain,
         cardStyle: values.cardStyle,
-        difficulty: values.difficulty,
         maxCards: values.maxCards,
         hookKey,
         userGuidance,
@@ -694,63 +692,33 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
         )}
       </div>
 
-      {/* Card style + Difficulty row */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label>Card style</Label>
-          <Controller
-            name="cardStyle"
-            control={control}
-            render={({ field }) => (
-              <ToggleGroup
-                type="single"
-                value={field.value}
-                onValueChange={(val) => {
-                  if (val) field.onChange(val);
-                }}
-                className="justify-start"
-              >
-                <ToggleGroupItem value="basic" className="text-xs">
-                  Basic
-                </ToggleGroupItem>
-                <ToggleGroupItem value="cloze" className="text-xs">
-                  Cloze
-                </ToggleGroupItem>
-                <ToggleGroupItem value="mixed" className="text-xs">
-                  Mixed
-                </ToggleGroupItem>
-              </ToggleGroup>
-            )}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label>Difficulty</Label>
-          <Controller
-            name="difficulty"
-            control={control}
-            render={({ field }) => (
-              <ToggleGroup
-                type="single"
-                value={field.value}
-                onValueChange={(val) => {
-                  if (val) field.onChange(val);
-                }}
-                className="justify-start"
-              >
-                <ToggleGroupItem value="beginner" className="text-xs">
-                  Beginner
-                </ToggleGroupItem>
-                <ToggleGroupItem value="intermediate" className="text-xs">
-                  Intermediate
-                </ToggleGroupItem>
-                <ToggleGroupItem value="advanced" className="text-xs">
-                  Advanced
-                </ToggleGroupItem>
-              </ToggleGroup>
-            )}
-          />
-        </div>
+      {/* Card style */}
+      <div className="space-y-2">
+        <Label>Card style</Label>
+        <Controller
+          name="cardStyle"
+          control={control}
+          render={({ field }) => (
+            <ToggleGroup
+              type="single"
+              value={field.value}
+              onValueChange={(val) => {
+                if (val) field.onChange(val);
+              }}
+              className="justify-start"
+            >
+              <ToggleGroupItem value="basic" className="text-xs">
+                Basic
+              </ToggleGroupItem>
+              <ToggleGroupItem value="cloze" className="text-xs">
+                Cloze
+              </ToggleGroupItem>
+              <ToggleGroupItem value="mixed" className="text-xs">
+                Mixed
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
+        />
       </div>
 
       {/* Max cards slider */}

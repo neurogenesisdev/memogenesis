@@ -41,7 +41,6 @@ const baseParams = {
   content: "Some content",
   domain: "lang" as const,
   cardStyle: "mixed" as const,
-  difficulty: "intermediate" as const,
   maxCards: 10,
 };
 

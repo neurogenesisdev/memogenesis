@@ -22,7 +22,6 @@ export const generateFormSchema = z.object({
   domain: z.enum(CARD_DOMAINS, { message: "Please select a domain" }),
   hookKey: z.string().optional(),
   cardStyle: z.enum(["basic", "cloze", "mixed"]),
-  difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   maxCards: z.number().int().min(1).max(50),
 }).superRefine((data, ctx) => {
   if (data.content.length < 10) {

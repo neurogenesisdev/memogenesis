@@ -3,7 +3,6 @@ import type {
   Card,
   CardDomain,
   CardStyle,
-  Difficulty,
   RejectedCard,
   UnsuitableContent,
   GenerateResponse,
@@ -49,7 +48,6 @@ interface CardState {
     content: string;
     domain: CardDomain;
     cardStyle: CardStyle;
-    difficulty: Difficulty;
     maxCards: number;
     hookKey?: string;
     userGuidance?: string;
@@ -100,7 +98,7 @@ export const useCardStore = create<CardState>((set, get) => ({
   enhanceError: null,
   exportCards: [],
 
-  generateCards: async ({ content, domain, cardStyle, difficulty, maxCards, hookKey, userGuidance, sourceLanguage, outputLanguage, targetLanguage, contentType }) => {
+  generateCards: async ({ content, domain, cardStyle, maxCards, hookKey, userGuidance, sourceLanguage, outputLanguage, targetLanguage, contentType }) => {
     set({ isGenerating: true, generateError: null });
 
     try {
@@ -111,7 +109,6 @@ export const useCardStore = create<CardState>((set, get) => ({
         options: {
           max_cards: maxCards,
           card_style: cardStyle,
-          difficulty,
         },
         ...(hookKey ? { hook_key: hookKey } : {}),
         ...(userGuidance ? { user_guidance: userGuidance } : {}),

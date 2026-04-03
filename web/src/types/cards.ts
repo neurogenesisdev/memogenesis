@@ -12,7 +12,6 @@ export type CardDomain =
   | "mem";
 
 export type CardStyle = "basic" | "cloze" | "mixed";
-export type Difficulty = "beginner" | "intermediate" | "advanced";
 export type CardType = "basic" | "cloze";
 
 /** A generated card (from backend response) */
@@ -124,7 +123,6 @@ export interface GenerateRequest {
   options: {
     max_cards: number;
     card_style: CardStyle;
-    difficulty: Difficulty;
   };
   hook_key?: string;
   user_guidance?: string;

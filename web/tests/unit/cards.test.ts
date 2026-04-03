@@ -99,7 +99,7 @@ describe("useCardStore", () => {
       content: "Biology content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
@@ -128,7 +128,7 @@ describe("useCardStore", () => {
       content: "Content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
@@ -149,7 +149,7 @@ describe("useCardStore", () => {
         content: "Content",
         domain: "general",
         cardStyle: "mixed",
-        difficulty: "intermediate",
+  
         maxCards: 10,
       }),
     ).rejects.toThrow("Usage limit exceeded");
@@ -166,7 +166,7 @@ describe("useCardStore", () => {
       content: "Content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
@@ -183,7 +183,7 @@ describe("useCardStore", () => {
       content: "Content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
@@ -204,7 +204,7 @@ describe("useCardStore", () => {
       content: "Content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
@@ -225,7 +225,7 @@ describe("useCardStore", () => {
       content: "Content",
       domain: "general",
       cardStyle: "mixed",
-      difficulty: "intermediate",
+
       maxCards: 10,
     });
 
