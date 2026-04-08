@@ -55,9 +55,9 @@ npm run deploy:staging           # Build --mode staging + deploy
 ## Documentation
 | Document | Purpose |
 |----------|---------|
-| `../../memogenesis-vault/prd/_index.md` | Source of truth for requirements (Web App section) |
+| `../../memogenesis-vault/requirements/_index.md` | Source of truth for requirements (Web App section) |
 | `docs/architecture.md` | Living system state |
 | `../../memogenesis-vault/sessions/` | Session notes (vault) |
 | `docs/session-log.md` | Archived — pre-vault session history |
 
-**Rule**: If PRD and CLAUDE.md conflict, PRD wins. PRD lives at `../../memogenesis-vault/prd/_index.md`.
+**Rule**: If PRD and CLAUDE.md conflict, PRD wins. PRD lives at `../../memogenesis-vault/requirements/_index.md`.
