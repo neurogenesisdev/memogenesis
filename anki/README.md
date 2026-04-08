@@ -64,7 +64,7 @@ pip install pytest pytest-qt requests-mock flake8 mypy
 
 | Document | Purpose |
 |----------|---------|
-| [PRD](../memogenesis-vault/prd/_index.md) | Product requirements (full ecosystem, in vault) |
+| [PRD](../memogenesis-vault/requirements/_index.md) | Product requirements (full ecosystem, in vault) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant context |
 | [docs/architecture.md](./docs/architecture.md) | Add-on architecture |
 | [docs/session-log.md](./docs/session-log.md) | Development history |
