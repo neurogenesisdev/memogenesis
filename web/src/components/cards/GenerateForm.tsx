@@ -92,6 +92,29 @@ const MAX_HIGHLIGHTS = 5;
 const MAX_HIGHLIGHT_LENGTH = 80;
 const MAX_GUIDANCE_LENGTH = 500;
 
+// Extension storage-handoff contract (see flashcard-extension/src/lib/storage.ts).
+const CAPTURE_PAYLOAD_STORAGE_KEY = "memogenesis-capture-payload";
+
+interface ExtensionCapturePayload {
+  content: string;
+  sourceUrl?: string;
+  sourceTitle?: string;
+  domain?: string;
+  mode?: string;
+  languageHint?: string;
+  timestamp?: number;
+}
+
+function formatExtensionContent(
+  content: string,
+  mode: string | null,
+  languageHint: string | null,
+): string {
+  if (mode !== "code") return content;
+  const fenceLang = (languageHint ?? "").replace(/[\r\n]/g, "");
+  return `\`\`\`${fenceLang}\n${content}\n\`\`\``;
+}
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -154,9 +177,11 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
     const domain = searchParams.get("domain");
     const rawSourceUrl = searchParams.get("source_url");
     const rawSourceTitle = searchParams.get("source_title");
+    const mode = searchParams.get("mode");
+    const languageHint = searchParams.get("language_hint");
 
     if (content) {
-      setValue("content", content);
+      setValue("content", formatExtensionContent(content, mode, languageHint));
     }
     if (domain && DOMAIN_OPTIONS.some((d) => d.value === domain)) {
       setValue("domain", domain as CardDomain);
@@ -176,10 +201,107 @@ export function GenerateForm({ onUsageExceeded }: GenerateFormProps) {
     }
 
     // Clean URL params
-    if (content || domain || rawSourceUrl || rawSourceTitle) {
+    if (
+      content ||
+      domain ||
+      rawSourceUrl ||
+      rawSourceTitle ||
+      mode ||
+      languageHint
+    ) {
       setSearchParams({}, { replace: true });
     }
 
+  }, []);
+
+  // Extension storage handoff via ?capture_key=<uuid>. Extension-injected
+  // content script dispatches `memogenesis-capture` with the payload; we
+  // populate the form and ack so it can clean up. 5s timeout falls back to
+  // sessionStorage (auth-redirect scenario) or a toast.
+  useEffect(() => {
+    const captureKey = searchParams.get("capture_key");
+    if (!captureKey) return;
+    // Clean URL immediately
+    setSearchParams({}, { replace: true });
+
+    let processed = false;
+    const applyPayload = (payload: ExtensionCapturePayload) => {
+      if (processed) return;
+      processed = true;
+
+      if (typeof payload.content === "string" && payload.content.length > 0) {
+        setValue(
+          "content",
+          formatExtensionContent(
+            payload.content,
+            payload.mode ?? null,
+            payload.languageHint ?? null,
+          ),
+        );
+      }
+      if (
+        payload.domain &&
+        DOMAIN_OPTIONS.some((d) => d.value === payload.domain)
+      ) {
+        setValue("domain", payload.domain as CardDomain);
+      }
+      if (typeof payload.sourceUrl === "string") {
+        try {
+          const parsed = new URL(payload.sourceUrl);
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            setSourceUrl(payload.sourceUrl);
+            setSourceTitle(payload.sourceTitle ?? null);
+          }
+        } catch {
+          // ignore malformed url
+        }
+      }
+
+      try {
+        sessionStorage.setItem(
+          CAPTURE_PAYLOAD_STORAGE_KEY,
+          JSON.stringify(payload),
+        );
+      } catch {
+        // quota exceeded or private mode — best-effort only
+      }
+    };
+
+    const onData = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        captureKey?: string;
+        payload?: ExtensionCapturePayload;
+      }>).detail;
+      if (!detail?.payload || detail.captureKey !== captureKey) return;
+      if (processed) return;
+      applyPayload(detail.payload);
+      document.dispatchEvent(
+        new CustomEvent("memogenesis-capture-ack", {
+          detail: { captureKey },
+        }),
+      );
+    };
+    document.addEventListener("memogenesis-capture", onData);
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (processed) return;
+      try {
+        const raw = sessionStorage.getItem(CAPTURE_PAYLOAD_STORAGE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw) as ExtensionCapturePayload;
+          applyPayload(cached);
+          return;
+        }
+      } catch {
+        // malformed cached payload — fall through to toast
+      }
+      toast.error("Capture timed out — paste your content directly.");
+    }, 5_000);
+
+    return () => {
+      document.removeEventListener("memogenesis-capture", onData);
+      window.clearTimeout(fallbackTimer);
+    };
   }, []);
 
   // Unified selection detection (desktop + mobile)

@@ -5,8 +5,17 @@ import { describe, it, expect, beforeEach } from "vitest";
  * These are pure logic tests — no React rendering.
  */
 
-const CAPTURE_PARAMS = ["content", "domain", "source_url", "source_title"];
+const CAPTURE_PARAMS = [
+  "content",
+  "domain",
+  "source_url",
+  "source_title",
+  "mode",
+  "language_hint",
+  "capture_key",
+];
 const CAPTURE_STORAGE_KEY = "memogenesis-capture-params";
+const CAPTURE_PAYLOAD_STORAGE_KEY = "memogenesis-capture-payload";
 
 describe("source_url validation", () => {
   function isValidSourceUrl(raw: string): boolean {
@@ -95,5 +104,120 @@ describe("capture param preservation", () => {
       "?content=hello&source_url=https%3A%2F%2Fexample.com&source_title=Example";
     saveCaptureParams(search);
     expect(sessionStorage.getItem(CAPTURE_STORAGE_KEY)).toBe(search);
+  });
+
+  it("triggers preservation when capture_key is present", () => {
+    saveCaptureParams(
+      "?capture_key=6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    );
+    expect(sessionStorage.getItem(CAPTURE_STORAGE_KEY)).toBe(
+      "?capture_key=6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    );
+  });
+
+  it("triggers preservation when mode/language_hint are present", () => {
+    saveCaptureParams("?content=code&mode=code&language_hint=rust");
+    expect(sessionStorage.getItem(CAPTURE_STORAGE_KEY)).toBe(
+      "?content=code&mode=code&language_hint=rust",
+    );
+  });
+});
+
+describe("code fence formatting for mode=code", () => {
+  function formatExtensionContent(
+    content: string,
+    mode: string | null,
+    languageHint: string | null,
+  ): string {
+    if (mode !== "code") return content;
+    const fenceLang = (languageHint ?? "").replace(/[\r\n]/g, "");
+    return `\`\`\`${fenceLang}\n${content}\n\`\`\``;
+  }
+
+  it("wraps code content with a language fence", () => {
+    expect(formatExtensionContent("const x = 1;", "code", "ts")).toBe(
+      "```ts\nconst x = 1;\n```",
+    );
+  });
+
+  it("wraps code content with an empty fence when no languageHint", () => {
+    expect(formatExtensionContent("fn main() {}", "code", null)).toBe(
+      "```\nfn main() {}\n```",
+    );
+  });
+
+  it("leaves text-mode content untouched", () => {
+    expect(formatExtensionContent("hello world", "text", null)).toBe(
+      "hello world",
+    );
+  });
+
+  it("leaves content untouched when mode is null", () => {
+    expect(formatExtensionContent("plain", null, null)).toBe("plain");
+  });
+
+  it("strips newlines from languageHint to prevent fence injection", () => {
+    const malicious = "ts\n```\nconsole.log('pwned')\n```";
+    const output = formatExtensionContent("safe", "code", malicious);
+    expect(output).not.toContain("\n```\nconsole.log");
+  });
+});
+
+describe("capture payload sessionStorage round-trip", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  function persistPayload(payload: unknown): void {
+    sessionStorage.setItem(CAPTURE_PAYLOAD_STORAGE_KEY, JSON.stringify(payload));
+  }
+
+  function recoverPayload(): unknown | null {
+    const raw = sessionStorage.getItem(CAPTURE_PAYLOAD_STORAGE_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  it("persists and recovers a payload", () => {
+    const payload = {
+      content: "hello",
+      sourceUrl: "https://example.com",
+      mode: "text",
+      timestamp: 123,
+    };
+    persistPayload(payload);
+    expect(recoverPayload()).toEqual(payload);
+  });
+
+  it("returns null for missing payload", () => {
+    expect(recoverPayload()).toBeNull();
+  });
+
+  it("returns null for malformed JSON", () => {
+    sessionStorage.setItem(CAPTURE_PAYLOAD_STORAGE_KEY, "{not json");
+    expect(recoverPayload()).toBeNull();
+  });
+});
+
+describe("capture_key idempotency guard", () => {
+  it("ignores a second dispatch for the same key", () => {
+    let processedCount = 0;
+    let processed = false;
+
+    const receive = (_payload: unknown) => {
+      if (processed) return;
+      processed = true;
+      processedCount += 1;
+    };
+
+    receive({ content: "first" });
+    receive({ content: "second" });
+    receive({ content: "third" });
+
+    expect(processedCount).toBe(1);
   });
 });

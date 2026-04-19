@@ -1,7 +1,15 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useAuthStore } from "@/stores/auth";
 
-const CAPTURE_PARAMS = ["content", "domain", "source_url", "source_title"];
+const CAPTURE_PARAMS = [
+  "content",
+  "domain",
+  "source_url",
+  "source_title",
+  "mode",
+  "language_hint",
+  "capture_key",
+];
 const CAPTURE_STORAGE_KEY = "memogenesis-capture-params";
 
 export function AuthGuard() {
