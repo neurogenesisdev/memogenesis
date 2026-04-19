@@ -2,8 +2,8 @@
 Thin capture shim for the **Memogenesis** ecosystem: captures web content and hands off to the web app via URL params. Makes **zero API calls**.
 
 ## Current Status
-- **Phase**: Phase 1 (Core Capture) — text selection, floating button, context menu, keyboard shortcut
-- **Web App Target**: https://memogenesis-web-staging.luiswgordon.workers.dev
+- **Phase**: Phase 2 (Enhanced Capture) — storage handoff, code-block detection, auto-domain hints, popup settings
+- **Web App Target**: driven by `WXT_WEB_APP_URL` env var (`.env` default: staging); `host_permissions` derived from same constant
 - **Start of session**: Read `memogenesis-vault/sessions/_index.md` for recent context
 
 ## CRITICAL Constraints
@@ -36,21 +36,28 @@ npm run lint:fix               # eslint src/ --fix
 ```
 src/
 ├── entrypoints/
-│   ├── content.ts              # Selection detection + floating button (Shadow DOM)
-│   ├── background.ts           # Service worker: context menu, shortcuts, messaging
+│   ├── content.ts              # Selection detection + floating button (Shadow DOM) + capture-large dispatch
+│   ├── content-bridge.content.ts  # Runs on {WEB_APP_URL}/*; reads ?capture_key, dispatches CustomEvent to web app
+│   ├── background.ts           # Service worker: context menu, shortcuts, messaging, storage+alarm TTL
 │   └── popup/
 │       ├── index.html
-│       ├── App.tsx             # Popup UI (React)
+│       ├── App.tsx             # Popup UI (React): domain picker + floating-button toggle
 │       └── main.tsx
 ├── components/
 ├── lib/
-│   ├── constants.ts            # WEB_APP_URL, limits
-│   └── url-builder.ts          # Web app URL construction + encoding
+│   ├── constants.ts            # WEB_APP_URL, byte limits, event names, AVAILABLE_DOMAINS
+│   ├── url-builder.ts          # Small-payload URL construction + encoding
+│   ├── domain-hints.ts         # Hostname → domain (22 anchored patterns)
+│   ├── selection.ts            # extractSelection() — text/code mode + language hint
+│   ├── storage.ts              # Session (capture payloads) + sync (settings) wrappers
+│   └── messaging.ts            # @webext-core/messaging typed protocol
 ├── assets/                     # Icons (16, 32, 48, 128px)
 ├── public/                     # Static assets served by extension
 └── styles/
-tests/unit/                     # url-builder, constants tests
+tests/unit/                     # constants, url-builder, domain-hints, selection, storage
 docs/architecture.md
+.env                            # WXT_WEB_APP_URL — staging default (committed)
+.env.*.local                    # local overrides (gitignored)
 ```
 
 ## Architecture
@@ -62,10 +69,14 @@ User selects text → Content script detects selection (≥10 chars)
     → browser.tabs.create({ url }) opens web app
 ```
 
-Three capture paths, all delegating to background:
-1. **Floating button**: Content script → `{ type: 'open-handoff' }` → background
-2. **Context menu**: `browser.contextMenus.onClicked` → background builds URL
-3. **Keyboard shortcut**: `browser.commands.onCommand` → background asks content script for selection → builds URL
+Three capture paths, all delegating to background; each branches on payload size:
+1. **Floating button**: Content script → `{ type: 'open-handoff' }` (small) OR `{ type: 'capture-large' }` (> 2 KB) → background
+2. **Context menu**: `browser.contextMenus.onClicked` → background branches in place (always `mode: "text"`, no code detection on this path)
+3. **Keyboard shortcut**: `browser.commands.onCommand` → background asks content script for selection → background branches in place
+
+Large-payload handoff path:
+- Background generates UUID, stores payload in `browser.storage.session` under `memogenesis-capture:<uuid>`, opens `?capture_key=<uuid>`, and schedules a `browser.alarms` cleanup after `CAPTURE_TTL_MS`.
+- `content-bridge.ts` (web-app-only content script) reads `?capture_key`, fetches the payload via `@webext-core/messaging`, and dispatches `memogenesis-capture` (CustomEvent) every 200 ms up to 5 s until the web app acks with `memogenesis-capture-ack`.
 
 ## Boundaries
 

@@ -1,11 +1,28 @@
-import { WEB_APP_URL } from "@/lib/constants";
+import { useEffect, useState } from "react";
+import { AVAILABLE_DOMAINS, WEB_APP_URL } from "@/lib/constants";
+import { getSettings, saveSettings } from "@/lib/storage";
+import type { ExtensionSettings } from "@/lib/storage";
 
 const isMac =
   typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 const shortcut = isMac ? "⌘+Shift+F" : "Ctrl+Shift+F";
 
+const NO_DEFAULT = "__none__";
+
 export default function App() {
   const version = browser.runtime.getManifest().version;
+  const [settings, setSettings] = useState<ExtensionSettings | null>(null);
+
+  useEffect(() => {
+    void getSettings().then(setSettings);
+  }, []);
+
+  async function updateSettings(partial: Partial<ExtensionSettings>) {
+    if (!settings) return;
+    const next = { ...settings, ...partial };
+    setSettings(next);
+    await saveSettings(partial);
+  }
 
   return (
     <div
@@ -62,7 +79,79 @@ export default function App() {
         </kbd>
       </p>
 
-      <p style={{ fontSize: 10, color: "#bbb", margin: "8px 0 0" }}>
+      {settings && (
+        <div
+          style={{
+            marginTop: 16,
+            paddingTop: 12,
+            borderTop: "1px solid #eee",
+            textAlign: "left",
+          }}
+        >
+          <label
+            htmlFor="default-domain"
+            style={{
+              display: "block",
+              fontSize: 11,
+              fontWeight: 500,
+              color: "#555",
+              marginBottom: 4,
+            }}
+          >
+            Default domain
+          </label>
+          <select
+            id="default-domain"
+            value={settings.defaultDomain ?? NO_DEFAULT}
+            onChange={(e) => {
+              const value = e.target.value;
+              void updateSettings({
+                defaultDomain: value === NO_DEFAULT ? undefined : value,
+              });
+            }}
+            style={{
+              width: "100%",
+              padding: "6px 8px",
+              fontSize: 12,
+              borderRadius: 4,
+              border: "1px solid #ddd",
+              background: "#fff",
+              marginBottom: 10,
+            }}
+          >
+            <option value={NO_DEFAULT}>Auto-detect only</option>
+            {AVAILABLE_DOMAINS.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 11,
+              color: "#555",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={settings.floatingButtonEnabled}
+              onChange={(e) =>
+                void updateSettings({
+                  floatingButtonEnabled: e.target.checked,
+                })
+              }
+            />
+            Show floating button on selection
+          </label>
+        </div>
+      )}
+
+      <p style={{ fontSize: 10, color: "#bbb", margin: "12px 0 0" }}>
         v{version}
       </p>
     </div>

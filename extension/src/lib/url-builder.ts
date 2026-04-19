@@ -1,10 +1,13 @@
 import { WEB_APP_URL, MAX_URL_CONTENT_BYTES } from "./constants";
+import type { SelectionMode } from "./selection";
 
 export interface HandoffParams {
   content: string;
   sourceUrl: string;
   sourceTitle: string;
   domain?: string;
+  mode?: SelectionMode;
+  languageHint?: string;
 }
 
 export interface HandoffResult {
@@ -41,6 +44,14 @@ export function buildHandoffUrl(params: HandoffParams): HandoffResult {
 
   if (params.domain) {
     searchParams.set("domain", params.domain);
+  }
+
+  if (params.mode === "code") {
+    searchParams.set("mode", "code");
+  }
+
+  if (params.languageHint) {
+    searchParams.set("language_hint", params.languageHint);
   }
 
   const url = `${WEB_APP_URL}/app/generate?${searchParams.toString()}`;
