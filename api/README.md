@@ -23,10 +23,9 @@ npm run deploy:staging
 
 | Document | Purpose |
 |----------|---------|
-| [PRD](../memogenesis-vault/requirements/_index.md) | Product requirements (source of truth, in vault) |
+| PRD | Product requirements (in the private workspace repository) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant context |
 | [docs/architecture.md](./docs/architecture.md) | System architecture |
-| [docs/session-log.md](./docs/session-log.md) | Development history |
 
 ## Tech Stack
 
@@ -174,7 +173,6 @@ test/
 
 docs/
 ├── architecture.md       # System documentation
-├── session-log.md        # Development history
 └── spikes/               # Technical spike docs
 ```
 

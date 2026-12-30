@@ -2,7 +2,7 @@
 
 React SPA serving as the central hub for the Memogenesis ecosystem. Handles user signup, subscription billing (via Stripe), card generation and management, and client-side .apkg export.
 
-Part of the [Flashcard Tools ecosystem](https://github.com/Luis-Gordon/flashcard-tools).
+Part of the [Memogenesis](../README.md) monorepo.
 
 ## Status
 
@@ -19,7 +19,7 @@ Part of the [Flashcard Tools ecosystem](https://github.com/Luis-Gordon/flashcard
 
 ```bash
 # Clone and navigate
-cd flashcard-web
+cd web
 
 # Install dependencies
 npm install
@@ -82,7 +82,7 @@ npm run typecheck    # TypeScript type checking
 | Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
 | Production | Not yet deployed |
 
-Backend source: [Luis-Gordon/flashcard-backend](https://github.com/Luis-Gordon/flashcard-backend)
+Backend source: [`../api/`](../api/)
 
 ## License
 

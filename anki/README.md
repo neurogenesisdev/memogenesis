@@ -2,7 +2,7 @@
 
 AI-powered Anki add-on for generating and enhancing flashcards. Create cards from any content across 10 knowledge domains, then enrich them with context, smart tags, formatting fixes, TTS audio, and images.
 
-Part of the [Memogenesis](../README.md) ecosystem — serverless API + Anki desktop add-on + web app.
+Part of the [Memogenesis](../README.md) monorepo — serverless API + Anki desktop add-on + web app.
 
 ## Features
 
@@ -29,13 +29,13 @@ Part of the [Memogenesis](../README.md) ecosystem — serverless API + Anki desk
 |------|---------|-------|
 | Anki | 2.1.50+ | Required for PyQt6 and updated add-on APIs |
 | Python | 3.9+ | Bundled with Anki |
-| Backend API | Running | See [flashcard-backend](../flashcard-backend/) |
+| Backend API | Running | See [api](../api/) |
 
 ## Development Setup
 
 ```bash
 # Enter project (monorepo layout)
-cd C:\Users\luisw\projects\flashcard-tools\flashcard-anki
+cd C:\path\to\memogenesis\anki
 
 # Create virtual environment for development tooling
 python -m venv venv
@@ -47,7 +47,7 @@ pip install pytest pytest-qt requests-mock flake8 mypy
 
 # Junction to Anki addons folder for live development
 # Windows (run as admin):
-# mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\Users\luisw\projects\flashcard-tools\flashcard-anki"
+# mklink /J "%APPDATA%\Anki2\addons21\flashcard-anki" "C:\path\to\memogenesis\anki"
 ```
 
 ## Commands
@@ -64,10 +64,9 @@ pip install pytest pytest-qt requests-mock flake8 mypy
 
 | Document | Purpose |
 |----------|---------|
-| [PRD](../memogenesis-vault/requirements/_index.md) | Product requirements (full ecosystem, in vault) |
+| PRD | Product requirements (in the private workspace repository) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant context |
 | [docs/architecture.md](./docs/architecture.md) | Add-on architecture |
-| [docs/session-log.md](./docs/session-log.md) | Development history |
 
 ## Backend
 
@@ -78,7 +77,7 @@ This add-on requires the Flashcard Tools Backend API.
 | Staging | https://flashcard-backend-staging.luiswgordon.workers.dev |
 | Production | Not yet deployed |
 
-Backend source: [`../flashcard-backend/`](../flashcard-backend/)
+Backend source: [`../api/`](../api/)
 
 ## License
 
