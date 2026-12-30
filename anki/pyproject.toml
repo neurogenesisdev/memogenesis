@@ -1,0 +1,21 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+
+[tool.flake8]
+max-line-length = 88
+
+[tool.mypy]
+python_version = "3.9"
+warn_return_any = true
+warn_unused_configs = true
+namespace_packages = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["aqt", "aqt.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["PyQt6.QtMultimedia", "PyQt6.QtCore"]
+ignore_missing_imports = true

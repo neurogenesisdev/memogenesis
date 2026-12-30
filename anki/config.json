@@ -1,0 +1,30 @@
+{
+    "api_base_url": "https://flashcard-backend-staging.luiswgordon.workers.dev",
+    "auth_token": "",
+    "refresh_token": "",
+    "token_expires_at": 0,
+    "user_email": "",
+    "user_id": "",
+    "default_enhancements": {
+        "add_context": true,
+        "add_tags": true,
+        "fix_formatting": true,
+        "add_tts": false,
+        "add_images": false
+    },
+    "default_domain": "general",
+    "default_lang_hook": "ja",
+    "default_card_style": "mixed",
+    "default_difficulty": "intermediate",
+    "default_max_cards": 10,
+    "generate_add_tts": false,
+    "generate_add_images": false,
+    "default_content_type": "text",
+    "default_source_language": "",
+    "default_output_language": "",
+    "web_app_url": "https://memogenesis.com",
+    "auto_enhance_on_review": false,
+    "enhance_batch_size": 10,
+    "styled_note_types": [],
+    "auto_prompt_styles": true
+}
