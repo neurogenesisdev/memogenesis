@@ -4,6 +4,8 @@ AI-generated flashcards from any text: paste or capture content, get structured 
 
 Memogenesis was my attempt at a software-as-a-service product, built solo between January and April 2026. It was never launched commercially: the product works end to end on a provisional deployment, but I stopped before buying a domain or opening sign-up, because I was not convinced by the output quality and had no clear business model. Development is paused. The code is public as a record of the work.
 
+![Start page of the Memogenesis web app](docs/web-home.png)
+
 ## What was built
 
 | Folder | Part | Stack |
